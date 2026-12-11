@@ -1,173 +1,112 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Dimensions, KeyboardAvoidingView, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
+import { View, Text, Switch, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Moon, KeyRound, ChevronRight } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { ChevronLeft, ChevronRight, User, Smartphone, Moon, Shield, FileText } from 'lucide-react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { Button } from '@/components/Button';
+import { Input } from '@/components/Input';
+import { Sheet } from '@/components/Sheet';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import Fonts from '@/constants/fonts';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { radius } from '@/constants/layout';
+import { validation } from '@/utils/validation';
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const { colors, isDark, toggleTheme } = useTheme();
-  const { user } = useAuth();
-  const tabBarHeight = useBottomTabBarHeight();
-  const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const { changePassword } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const close = () => {
+    if (saving) return;
+    setOpen(false);
+    setCurrent('');
+    setNext('');
+    setError(null);
+  };
+
+  const submit = async () => {
+    if (!current) {
+      setError('Enter your current password');
+      return;
+    }
+    const check = validation.password(next);
+    if (!check.valid) {
+      setError(check.error ?? 'Choose a stronger password');
+      return;
+    }
+    setSaving(true);
+    const result = await changePassword({ old_password: current, new_password: next, new_password2: next });
+    setSaving(false);
+    if (!result.success) {
+      setError('Could not change your password. Check your current password and try again.');
+      return;
+    }
+    close();
+    setDone(true);
+  };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      <View style={[styles.header, { borderBottomColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backBtn}>
-          <ChevronLeft size={24} color={colors.text} />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="" fallback="/(student)/profile" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 12 }}>
+        <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
+
+        <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Moon size={20} color={colors.goldInk} />
+          <Text style={[styles.label, { color: colors.text }]}>Dark mode</Text>
+          <Switch
+            value={isDark}
+            onValueChange={toggleTheme}
+            trackColor={{ false: colors.borderStrong, true: colors.primary }}
+            thumbColor="#FFFFFF"
+            accessibilityLabel="Dark mode"
+          />
+        </View>
+
+        <TouchableOpacity
+          style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          onPress={() => {
+            setDone(false);
+            setOpen(true);
+          }}
+          accessibilityRole="button"
+        >
+          <KeyRound size={20} color={colors.goldInk} />
+          <Text style={[styles.label, { color: colors.text }]}>Change password</Text>
+          <ChevronRight size={18} color={colors.textMuted} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>App Settings</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomDockOffset + 16 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Account</Text>
-        <View style={styles.section}>
-            <SettingsItem
-                icon={<User size={20} color={colors.text} />}
-                label="Edit Profile"
-                colors={colors}
-                isDark={isDark}
-            />
-            <SettingsItem
-                icon={<Smartphone size={20} color={colors.text} />}
-                label="Change Phone Number"
-                colors={colors}
-                isDark={isDark}
-            />
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
-        <View style={styles.section}>
-            <View style={[styles.item, { backgroundColor: colors.background }]}>
-                <View style={styles.itemLeft}>
-                    <View style={[styles.iconBox, { backgroundColor: isDark ? '#4a4121' : '#E5E7EB' }]}>
-                        <Moon size={20} color={colors.text} />
-                    </View>
-                    <Text style={[styles.itemLabel, { color: colors.text }]}>Dark Mode</Text>
-                </View>
-                <Switch
-                    value={isDark}
-                    onValueChange={toggleTheme}
-                    trackColor={{ false: '#E5E7EB', true: colors.primary }}
-                    thumbColor="#FFFFFF"
-                />
-            </View>
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Privacy & Security</Text>
-        <View style={styles.section}>
-            <SettingsItem
-                icon={<Shield size={20} color={colors.text} />}
-                label="Security Settings"
-                colors={colors}
-                isDark={isDark}
-            />
-            <SettingsItem
-                icon={<FileText size={20} color={colors.text} />}
-                label="Privacy Policy"
-                colors={colors}
-                isDark={isDark}
-            />
-        </View>
-
-        <View style={styles.versionSection}>
-            <Text style={[styles.versionText, { color: colors.textSecondary }]}>v1.0.4</Text>
-        </View>
+        {done ? <Text style={[styles.done, { color: colors.success }]}>Password changed.</Text> : null}
       </ScrollView>
+
+      <Sheet visible={open} title="Change password" onClose={close}>
+        <View style={{ gap: 12, marginVertical: 8 }}>
+          <Input label="Current password" value={current} onChangeText={(t) => { setCurrent(t); setError(null); }} secureTextEntry autoComplete="current-password" />
+          <Input
+            label="New password"
+            value={next}
+            onChangeText={(t) => { setNext(t); setError(null); }}
+            secureTextEntry
+            autoComplete="new-password"
+            helper="At least 8 characters, with upper and lower case letters and a number."
+            error={error ?? undefined}
+          />
+        </View>
+        <Button title="Update password" onPress={submit} loading={saving} />
+      </Sheet>
     </SafeAreaView>
   );
 }
 
-function SettingsItem({ icon, label, colors, isDark }: any) {
-    return (
-        <TouchableOpacity
-            style={[styles.item, { backgroundColor: colors.background }]}
-            activeOpacity={0.6}
-        >
-            <View style={styles.itemLeft}>
-                <View style={[styles.iconBox, { backgroundColor: isDark ? '#4a4121' : '#E5E7EB' }]}>
-                    {icon}
-                </View>
-                <Text style={[styles.itemLabel, { color: colors.text }]}>{label}</Text>
-            </View>
-            <ChevronRight size={22} color={isDark ? '#FFFFFF' : '#94A3B8'} />
-        </TouchableOpacity>
-    );
-}
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: Fonts.lexend.bold,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontFamily: Fonts.lexend.bold,
-    paddingHorizontal: 16,
-    marginTop: 24,
-    marginBottom: 8,
-  },
-  section: {
-    marginTop: 4,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    minHeight: 56,
-  },
-  itemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    flex: 1,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemLabel: {
-    fontSize: 16,
-    fontFamily: Fonts.lexend.regular,
-    flex: 1,
-  },
-  versionSection: {
-    marginTop: 'auto',
-    paddingVertical: 32,
-    alignItems: 'center',
-  },
-  versionText: {
-    fontSize: 14,
-    fontFamily: Fonts.lexend.regular,
-  }
+  container: { flex: 1 },
+  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold, marginBottom: 8 },
+  row: { borderRadius: radius.card, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 },
+  label: { flex: 1, fontSize: 16, fontFamily: Fonts.lexend.semiBold },
+  done: { fontSize: 14, fontFamily: Fonts.lexend.medium },
 });
