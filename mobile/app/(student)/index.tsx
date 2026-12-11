@@ -53,6 +53,14 @@ export default function StudentHome() {
             </Text>
           </View>
           <TouchableOpacity
+            style={[styles.bell, { backgroundColor: colors.goldSoft, borderColor: colors.border }]}
+            onPress={() => router.push('/(student)/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Text style={[styles.initials, { color: colors.goldInk }]}>{profile?.initials}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={[styles.bell, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/(student)/notifications')}
             accessibilityRole="button"
@@ -205,6 +213,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingBottom: 20, gap: 12 },
   hello: { fontSize: 14, fontFamily: Fonts.lexend.regular },
   name: { fontSize: 26, letterSpacing: -0.4, fontFamily: Fonts.lexend.extraBold },
+  initials: { fontSize: 15, fontFamily: Fonts.lexend.bold },
   bell: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5 },
   hero: { borderRadius: radius.hero, padding: 24, gap: 6 },
