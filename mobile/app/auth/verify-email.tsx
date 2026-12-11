@@ -1,400 +1,185 @@
-import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput, ScrollView, Animated, KeyboardAvoidingView, Platform } from 'react-native';
-import { useState, useRef, useEffect } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
-import { useAuth } from '@/contexts/AuthContext';
-import { ChevronLeft, Mail, CheckCircle, MailCheck, ClipboardPaste as ClipboardIcon } from 'lucide-react-native';
-import Fonts from '@/constants/fonts';
-import { Button } from '@/components/Button';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/hooks/useTheme';
+import { Button } from '@/components/Button';
+import { AuthScreen } from '@/components/AuthScreen';
+import Fonts from '@/constants/fonts';
 
+const LENGTH = 6;
+const RESEND_SECONDS = 30;
 
 export default function VerifyEmailScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { verifyEmail, resendOTP, user } = useAuth();
-  const params = useLocalSearchParams<{ step?: string; mode?: string }>();
+  const { verifyEmail, resendOTP, signOut, user } = useAuth();
+  const inputRef = useRef<TextInput>(null);
 
-  const [step, setStep] = useState<'sent' | 'otp'>(params.step === 'otp' ? 'otp' : 'sent');
-  const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [timer, setTimer] = useState(59);
-  const inputRefs = useRef<(TextInput | null)[]>([]);
-
-  useEffect(() => {
-    if (params.step === 'otp') {
-      setStep('otp');
-    }
-  }, [params.step]);
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [timer, setTimer] = useState(RESEND_SECONDS);
+  const submitting = useRef(false);
 
   useEffect(() => {
-    if (step === 'otp') {
-      const interval = setInterval(() => {
-        setTimer((prev) => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [step]);
+    if (timer <= 0) return;
+    const id = setTimeout(() => setTimer((t) => t - 1), 1000);
+    return () => clearTimeout(id);
+  }, [timer]);
 
-  const handleOtpChange = (index: number, value: string) => {
-    // Handle paste or multiple digits
-    if (value.length > 1) {
-      const pastedData = value.replace(/\D/g, '').slice(0, 6);
-      if (pastedData.length > 0) {
-        const newOtp = [...otp];
-        pastedData.split('').forEach((digit, i) => {
-          if (i < 6) newOtp[i] = digit;
-        });
-        setOtp(newOtp);
-        // Focus the last filled input or the first empty one
-        const nextIndex = Math.min(pastedData.length, 5);
-        inputRefs.current[nextIndex]?.focus();
-      }
-      return;
-    }
-
-    if (!/^\d*$/.test(value)) return;
-
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-
-    if (value && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handlePaste = async () => {
-    try {
-      const clipboardContent = await Clipboard.getStringAsync();
-      const pastedData = clipboardContent.replace(/\D/g, '').slice(0, 6);
-      if (pastedData.length > 0) {
-        const newOtp = [...otp];
-        pastedData.split('').forEach((digit, i) => {
-          if (i < 6) newOtp[i] = digit;
-        });
-        setOtp(newOtp);
-        const nextIndex = Math.min(pastedData.length, 5);
-        inputRefs.current[nextIndex]?.focus();
-      } else {
-        Alert.alert('Invalid Code', 'No valid numbers found in clipboard.');
-      }
-    } catch (e) {
-      console.log('Paste error', e);
-    }
-  };
-
-  const handleKeyPress = (index: number, key: string) => {
-    if (key === 'Backspace' && !otp[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleVerify = async () => {
-    const code = otp.join('');
-    if (code.length < 6) {
-      Alert.alert('Error', 'Please enter the 6-digit code');
-      return;
-    }
-
+  const submit = async (value: string) => {
+    if (submitting.current || value.length < LENGTH) return;
+    submitting.current = true;
     setLoading(true);
-    const result = await verifyEmail(code);
+    setError(null);
+    const result = await verifyEmail(value);
     setLoading(false);
+    submitting.current = false;
 
+    if (!result.success) {
+      setError(result.error || 'That code is not right. Check it and try again.');
+      setCode('');
+      inputRef.current?.focus();
+      return;
+    }
+    router.replace('/onboarding/school-info');
+  };
+
+  const onChange = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, LENGTH);
+    setCode(digits);
+    if (error) setError(null);
+    if (digits.length === LENGTH) submit(digits);
+  };
+
+  const paste = async () => {
+    const text = await Clipboard.getStringAsync();
+    onChange(text);
+  };
+
+  const resend = async () => {
+    if (timer > 0) return;
+    setNotice(null);
+    const result = await resendOTP();
     if (result.success) {
-      const isSignupFlow = params.mode === 'signup';
-      const destination = isSignupFlow
-        ? '/onboarding/role-selection'
-        : user?.onboardingCompleted
-          ? (user.role === 'admin' ? '/(admin)' : user.role === 'lecturer' ? '/(lecturer)' : '/(student)')
-          : '/onboarding/role-selection';
-
-      router.replace(destination);
+      setTimer(RESEND_SECONDS);
+      setNotice('A new code is on its way.');
     } else {
-      Alert.alert('Error', result.error || 'Invalid code');
+      setError(result.error || 'Could not resend the code. Try again shortly.');
     }
   };
 
-  if (step === 'sent') {
-      return (
-        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-            <View style={styles.headerBar}>
-                <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backButton}>
-                <ChevronLeft size={24} color={colors.text} />
-                </TouchableOpacity>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>Verification</Text>
-                <TouchableOpacity onPress={() => {}} style={styles.helpButton}>
-                    <Text style={[styles.helpText, { color: colors.primary }]}>Help</Text>
-                </TouchableOpacity>
-            </View>
-
-            <View style={styles.sentContent}>
-                <View style={styles.iconContainer}>
-                    <View style={styles.glowCircle} />
-                    <View style={[styles.iconCircle, { backgroundColor: colors.primary + '1A', borderColor: colors.primary + '4D' }]}>
-                        <Mail size={64} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                </View>
-
-                <View style={styles.textSection}>
-                    <Text style={[styles.sentTitle, { color: colors.primary }]}>Verify your Email</Text>
-                    <Text style={[styles.sentSubtitle, { color: colors.textSecondary }]}>
-                        We{"'"}ve sent a secure verification link to your university email address.
-                    </Text>
-                </View>
-
-                <View style={styles.buttonSection}>
-                    <Button
-                        title="Check Inbox"
-                        onPress={() => setStep('otp')}
-                        style={styles.primaryBtn}
-                    />
-                    <TouchableOpacity
-                        style={[styles.secondaryBtn, { borderColor: colors.border }]}
-                        onPress={() => resendOTP()}
-                    >
-                        <Text style={[styles.secondaryBtnText, { color: colors.text }]}>Resend Email</Text>
-                    </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.footerNote, { color: colors.textSecondary }]}>
-                    Didn{"'"}t receive the email? Check your spam folder or <Text style={{ color: colors.primary, textDecorationLine: 'underline' }}>contact support</Text>.
-                </Text>
-            </View>
-        </SafeAreaView>
-      );
-  }
+  const changeEmail = async () => {
+    await signOut();
+    router.replace('/auth/sign-up');
+  };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-      <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => setStep('sent')} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.text} />
+    <AuthScreen
+      showBack={false}
+      title="Check your email"
+      subtitle={`We sent a 6-digit code to ${user?.email || 'your email'}.`}
+      footer={
+        <TouchableOpacity style={styles.link} onPress={changeEmail} accessibilityRole="button">
+          <Text style={[styles.linkText, { color: colors.textSecondary }]}>Wrong email? Start again</Text>
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Verification</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>Enter the 6-digit code</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          We sent a code to your registered device.
-        </Text>
-
-        <TouchableOpacity 
-          style={[styles.pasteButton, { backgroundColor: colors.cardBg }]} 
-          onPress={handlePaste}
-          activeOpacity={0.7}
-        >
-          <ClipboardIcon size={16} color={colors.text} />
-          <Text style={[styles.pasteButtonText, { color: colors.text }]}>Paste Code</Text>
-        </TouchableOpacity>
-
-        <View style={styles.otpContainer}>
-          {otp.map((digit, index) => (
-            <TextInput
-              key={index}
-              ref={(ref) => { if (ref) inputRefs.current[index] = ref; }}
-              style={[
-                styles.otpInput,
-                {
-                  backgroundColor: colors.input,
-                  color: colors.text,
-                  borderColor: digit || index === 0 ? colors.primary : 'rgba(255,255,255,0.1)',
-                  borderWidth: 1,
-                },
-              ]}
-              value={digit}
-              onChangeText={(text) => handleOtpChange(index, text)}
-              onKeyPress={({ nativeEvent: { key } }) => handleKeyPress(index, key)}
-              keyboardType="number-pad"
-              maxLength={index === 0 ? 6 : 1}
-              accessible={true}
-              accessibilityLabel={`OTP Digit ${index + 1}`}
-              accessibilityHint="Enter one digit of the verification code"
-              selectTextOnFocus
-            />
-          ))}
+      }
+    >
+      <Pressable onPress={() => inputRef.current?.focus()} accessibilityLabel="Enter the 6-digit code">
+        <View style={styles.boxes}>
+          {Array.from({ length: LENGTH }).map((_, i) => {
+            const active = i === Math.min(code.length, LENGTH - 1);
+            return (
+              <View
+                key={i}
+                style={[
+                  styles.box,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: error ? colors.error : active ? colors.primary : colors.border,
+                    borderWidth: active || error ? 2 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.digit, { color: colors.text }]}>{code[i] ?? ''}</Text>
+              </View>
+            );
+          })}
         </View>
-
-        <View style={styles.timerContainer}>
-          <Text style={[styles.timerText, { color: colors.textSecondary }]}>Resend code in </Text>
-          <Text style={[styles.timerValue, { color: colors.primary }]}>
-            00:{timer < 10 ? `0${timer}` : timer}
-          </Text>
-        </View>
-
-        <Button
-            title="Verify"
-            onPress={handleVerify}
-            loading={loading}
+        <TextInput
+          ref={inputRef}
+          value={code}
+          onChangeText={onChange}
+          keyboardType="number-pad"
+          maxLength={LENGTH}
+          autoFocus
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          style={styles.hiddenInput}
+          caretHidden
         />
+      </Pressable>
+      {error ? (
+        <Text style={[styles.message, { color: colors.error }]} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+      {notice ? <Text style={[styles.message, { color: colors.success }]}>{notice}</Text> : null}
+      <Button title="Verify" onPress={() => submit(code)} loading={loading} disabled={code.length < LENGTH} />
+      <View style={styles.row}>
+        <TouchableOpacity style={styles.link} onPress={paste} accessibilityRole="button">
+          <Text style={[styles.linkText, { color: colors.goldInk }]}>Paste code</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.link} onPress={resend} disabled={timer > 0} accessibilityRole="button">
+          <Text style={[styles.linkText, { color: timer > 0 ? colors.textMuted : colors.goldInk }]}>
+            {timer > 0 ? `Resend in ${timer}s` : 'Resend code'}
+          </Text>
+        </TouchableOpacity>
       </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  headerBar: {
+  boxes: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: Fonts.lexend.bold,
-  },
-  helpButton: {
-      paddingHorizontal: 8,
-  },
-  helpText: {
-      fontSize: 16,
-      fontFamily: Fonts.lexend.bold,
-  },
-  sentContent: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 24,
-  },
-  iconContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 32,
-  },
-  glowCircle: {
-      position: 'absolute',
-      width: 200,
-      height: 200,
-      borderRadius: 100,
-      backgroundColor: 'rgba(249, 196, 6, 0.05)',
-      // @ts-ignore
-      filter: 'blur(30px)',
-  },
-  iconCircle: {
-      width: 128,
-      height: 128,
-      borderRadius: 64,
-      borderWidth: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-  },
-  textSection: {
-      alignItems: 'center',
-      marginBottom: 40,
-  },
-  sentTitle: {
-      fontSize: 28,
-      fontFamily: Fonts.lexend.bold,
-      marginBottom: 12,
-  },
-  sentSubtitle: {
-      fontSize: 16,
-      fontFamily: Fonts.lexend.regular,
-      textAlign: 'center',
-      lineHeight: 24,
-      maxWidth: 300,
-  },
-  buttonSection: {
-      width: '100%',
-      gap: 16,
-      marginBottom: 32,
-  },
-  primaryBtn: {
-      height: 56,
-      borderRadius: 16,
-  },
-  secondaryBtn: {
-      height: 56,
-      borderRadius: 16,
-      borderWidth: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-  },
-  secondaryBtnText: {
-      fontSize: 16,
-      fontFamily: Fonts.lexend.bold,
-  },
-  footerNote: {
-      fontSize: 14,
-      fontFamily: Fonts.lexend.regular,
-      textAlign: 'center',
-      paddingHorizontal: 20,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    paddingTop: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: Fonts.lexend.bold,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    fontFamily: Fonts.lexend.regular,
-    textAlign: 'center',
-    marginBottom: 40,
-    opacity: 0.6,
-  },
-  pasteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    marginBottom: 24,
   },
-  pasteButtonText: {
+  box: {
+    flex: 1,
+    height: 60,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  digit: {
+    fontSize: 26,
+    fontFamily: Fonts.lexend.bold,
+  },
+  hiddenInput: {
+    position: 'absolute',
+    opacity: 0,
+    height: 1,
+    width: 1,
+  },
+  message: {
     fontSize: 14,
     fontFamily: Fonts.lexend.medium,
   },
-  otpContainer: {
+  row: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 40,
+    justifyContent: 'space-between',
   },
-  otpInput: {
-    width: 44,
-    height: 56,
-    borderRadius: 12,
-    fontSize: 20,
-    fontFamily: Fonts.lexend.bold,
-    textAlign: 'center',
+  link: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
-  timerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  timerText: {
-    fontSize: 14,
-    fontFamily: Fonts.lexend.regular,
-  },
-  timerValue: {
-    fontSize: 14,
+  linkText: {
+    fontSize: 15,
     fontFamily: Fonts.lexend.bold,
   },
 });
