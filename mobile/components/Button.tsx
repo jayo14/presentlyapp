@@ -1,11 +1,13 @@
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle, TextStyle, View } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import Fonts from '@/constants/fonts';
+import { radius } from '@/constants/layout';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dark';
+  size?: 'md' | 'sm';
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -20,6 +22,7 @@ export function Button({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   loading = false,
   fullWidth = true,
@@ -31,39 +34,41 @@ export function Button({
 }: ButtonProps) {
   const { colors } = useTheme();
 
-  const getButtonStyle = () => {
+  const getButtonStyle = (): ViewStyle => {
     if (disabled) {
       return { backgroundColor: colors.border };
     }
     switch (variant) {
-      case 'primary':
-        return { backgroundColor: colors.primary };
       case 'secondary':
-        return { backgroundColor: colors.cardBg, borderWidth: 1, borderColor: colors.border };
+        return { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong };
       case 'outline':
         return { backgroundColor: 'transparent', borderWidth: 2, borderColor: colors.primary };
       case 'ghost':
         return { backgroundColor: 'transparent' };
+      case 'danger':
+        return { backgroundColor: colors.error };
+      case 'dark':
+        return { backgroundColor: colors.hero };
       default:
         return { backgroundColor: colors.primary };
     }
   };
 
-  const getTextColor = () => {
-    if (disabled) {
-      return colors.textSecondary;
-    }
+  const getTextColor = (): string => {
+    if (disabled) return colors.textMuted;
     switch (variant) {
-      case 'primary':
-        return '#231e0f'; // background-dark from design
       case 'secondary':
         return colors.text;
       case 'outline':
-        return colors.primary;
+        return colors.goldInk;
       case 'ghost':
-        return colors.textSecondary;
+        return colors.goldInk;
+      case 'danger':
+        return '#FFFFFF';
+      case 'dark':
+        return colors.heroText;
       default:
-        return '#231e0f';
+        return colors.onPrimary;
     }
   };
 
@@ -71,13 +76,14 @@ export function Button({
     <TouchableOpacity
       style={[
         styles.button,
+        size === 'sm' && styles.small,
         getButtonStyle(),
         fullWidth && styles.fullWidth,
         style,
       ]}
       onPress={onPress}
       disabled={disabled || loading}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
       accessible={true}
       accessibilityLabel={accessibilityLabel || title}
       accessibilityHint={accessibilityHint}
@@ -88,8 +94,8 @@ export function Button({
         <ActivityIndicator color={getTextColor()} />
       ) : (
         <View style={styles.content}>
-          <Text style={[styles.text, { color: getTextColor() }, textStyle]}>{title}</Text>
           {icon}
+          <Text style={[styles.text, size === 'sm' && styles.smallText, { color: getTextColor() }, textStyle]}>{title}</Text>
         </View>
       )}
     </TouchableOpacity>
@@ -99,10 +105,14 @@ export function Button({
 const styles = StyleSheet.create({
   button: {
     height: 56,
-    borderRadius: 12,
+    minWidth: 44,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
+  },
+  small: {
+    height: 48,
   },
   fullWidth: {
     width: '100%',
@@ -116,5 +126,8 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 16,
     fontFamily: Fonts.lexend.bold,
+  },
+  smallText: {
+    fontSize: 15,
   },
 });

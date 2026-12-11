@@ -1,8 +1,9 @@
-import { View, TextInput, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
-import { useState } from 'react';
+import { View, TextInput, Text, StyleSheet, TouchableOpacity, ViewStyle, TextInputProps } from 'react-native';
+import { forwardRef, useState } from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import { Eye, EyeOff } from 'lucide-react-native';
 import Fonts from '@/constants/fonts';
+import { radius } from '@/constants/layout';
 
 interface InputProps {
   label?: string;
@@ -13,119 +14,134 @@ interface InputProps {
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   error?: string;
+  helper?: string;
   editable?: boolean;
   icon?: React.ReactNode;
   containerStyle?: ViewStyle;
+  maxLength?: number;
+  returnKeyType?: TextInputProps['returnKeyType'];
+  onSubmitEditing?: () => void;
+  autoComplete?: TextInputProps['autoComplete'];
+  textContentType?: TextInputProps['textContentType'];
+  autoFocus?: boolean;
 }
 
-export function Input({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  secureTextEntry = false,
-  keyboardType = 'default',
-  autoCapitalize = 'none',
-  error,
-  editable = true,
-  icon,
-  containerStyle,
-}: InputProps) {
-  const { colors, isDark } = useTheme();
-  const [showPassword, setShowPassword] = useState(!secureTextEntry);
+export const Input = forwardRef<TextInput, InputProps>(function Input(
+  {
+    label,
+    value,
+    onChangeText,
+    placeholder,
+    secureTextEntry = false,
+    keyboardType = 'default',
+    autoCapitalize = 'none',
+    error,
+    helper,
+    editable = true,
+    icon,
+    containerStyle,
+    maxLength,
+    returnKeyType,
+    onSubmitEditing,
+    autoComplete,
+    textContentType,
+    autoFocus,
+  },
+  ref
+) {
+  const { colors } = useTheme();
+  const [hidden, setHidden] = useState(secureTextEntry);
   const [isFocused, setIsFocused] = useState(false);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && (
-        <Text style={[styles.label, { color: isDark ? '#ccbf8e' : '#666666' }]}>
-          {label}
-        </Text>
-      )}
+      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
       <View
         style={[
           styles.inputContainer,
           {
-            backgroundColor: isDark ? '#2d281a' : '#FFFFFF',
-            borderColor: error
-              ? '#EF4444'
-              : isFocused
-              ? colors.primary
-              : isDark
-              ? 'rgba(255,255,255,0.05)'
-              : '#E2E8F0',
+            backgroundColor: colors.input,
+            borderColor: error ? colors.error : isFocused ? colors.primary : colors.borderStrong,
+            borderWidth: isFocused ? 2 : 1,
+            opacity: editable ? 1 : 0.6,
           },
         ]}
       >
-        {icon && <View style={styles.iconContainer}>{icon}</View>}
+        {icon ? <View style={styles.icon}>{icon}</View> : null}
         <TextInput
+          ref={ref}
+          style={[styles.input, { color: colors.text }]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={isDark ? '#4a4225' : '#94A3B8'}
-          secureTextEntry={secureTextEntry && !showPassword}
+          placeholderTextColor={colors.textMuted}
+          secureTextEntry={hidden}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
+          autoCorrect={false}
           editable={editable}
+          maxLength={maxLength}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          autoComplete={autoComplete}
+          textContentType={textContentType}
+          autoFocus={autoFocus}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          style={[
-            styles.input,
-            { color: colors.text, fontFamily: Fonts.lexend.regular },
-          ]}
+          accessibilityLabel={label || placeholder}
         />
-        {secureTextEntry && (
+        {secureTextEntry ? (
           <TouchableOpacity
-            onPress={() => setShowPassword(!showPassword)}
-            style={styles.eyeIcon}
+            style={styles.eye}
+            onPress={() => setHidden((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
           >
-            {showPassword ? (
-              <EyeOff size={20} color={isDark ? '#4a4225' : '#94A3B8'} />
-            ) : (
-              <Eye size={20} color={isDark ? '#4a4225' : '#94A3B8'} />
-            )}
+            {hidden ? <Eye size={22} color={colors.textSecondary} /> : <EyeOff size={22} color={colors.textSecondary} />}
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error ? (
+        <Text style={[styles.note, { color: colors.error }]}>{error}</Text>
+      ) : helper ? (
+        <Text style={[styles.note, { color: colors.textMuted }]}>{helper}</Text>
+      ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
-    width: '100%',
-    marginBottom: 16,
+    gap: 8,
   },
   label: {
     fontSize: 14,
-    marginBottom: 8,
     fontFamily: Fonts.lexend.medium,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
+    borderRadius: radius.field,
+    paddingLeft: 16,
   },
-  iconContainer: {
-    marginRight: 12,
+  icon: {
+    marginRight: 10,
   },
   input: {
     flex: 1,
     height: '100%',
-    fontSize: 15,
+    fontSize: 16,
+    fontFamily: Fonts.lexend.regular,
   },
-  eyeIcon: {
-    padding: 4,
+  eye: {
+    width: 52,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  errorText: {
-    color: '#EF4444',
-    fontSize: 12,
-    marginTop: 4,
-    marginLeft: 4,
+  note: {
+    fontSize: 13,
     fontFamily: Fonts.lexend.regular,
   },
 });

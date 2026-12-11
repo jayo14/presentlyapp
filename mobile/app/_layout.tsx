@@ -14,17 +14,8 @@ import {
   Lexend_500Medium,
   Lexend_600SemiBold,
   Lexend_700Bold,
+  Lexend_800ExtraBold,
 } from '@expo-google-fonts/lexend';
-import {
-  NotoSans_400Regular,
-  NotoSans_700Bold,
-} from '@expo-google-fonts/noto-sans';
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_700Bold,
-  Manrope_800ExtraBold,
-} from '@expo-google-fonts/manrope';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,10 +35,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inAuth = topSegment === "auth";
     const inOnboarding = topSegment === "onboarding";
     const inSplash = topSegment === "splash";
-    const inProtected = ["(student)", "(lecturer)", "(admin)", "(tabs)"].includes(topSegment || "");
+    const inProtected = ["(student)", "(lecturer)", "(admin)"].includes(topSegment || "");
     const inUserOnboarding =
       inOnboarding &&
-      ["role-selection", "personal-info", "school-info", "success"].includes(secondSegment || "");
+      ["school-info", "success"].includes(secondSegment || "");
     const inPreOnboarding = inOnboarding && !inUserOnboarding;
 
     if (!user) {
@@ -70,7 +61,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     if (pathname === "/auth/verify-email") {
       if (!user.onboardingCompleted) {
-        router.replace("/onboarding/role-selection");
+        router.replace("/onboarding/school-info");
       } else {
         const roleRoot =
           user.role === "admin"
@@ -85,11 +76,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     if (!user.onboardingCompleted) {
       if (inPreOnboarding) {
-        router.replace("/onboarding/role-selection");
+        router.replace("/onboarding/school-info");
         return;
       }
       if (!inUserOnboarding) {
-        router.replace("/onboarding/role-selection");
+        router.replace("/onboarding/school-info");
       }
       return;
     }
@@ -106,7 +97,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       (topSegment === "(lecturer)" && user.role !== "lecturer") ||
       (topSegment === "(student)" && user.role !== "student");
 
-    if (inAuth || inOnboarding || inSplash || topSegment === "(tabs)" || inWrongRoleGroup) {
+    if (inAuth || inOnboarding || inSplash || inWrongRoleGroup) {
       if (pathname !== roleRoot) {
         router.replace(roleRoot as any);
       }
@@ -125,7 +116,6 @@ function RootLayoutNav() {
       <Stack.Screen name="(student)" options={{ headerShown: false }} />
       <Stack.Screen name="(lecturer)" options={{ headerShown: false }} />
       <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
   );
 }
@@ -137,12 +127,7 @@ export default function RootLayout() {
     Lexend_500Medium,
     Lexend_600SemiBold,
     Lexend_700Bold,
-    NotoSans_400Regular,
-    NotoSans_700Bold,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_700Bold,
-    Manrope_800ExtraBold,
+    Lexend_800ExtraBold,
   });
 
   useEffect(() => {

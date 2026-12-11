@@ -5,17 +5,8 @@ export const Fonts = {
     medium: 'Lexend_500Medium',
     semiBold: 'Lexend_600SemiBold',
     bold: 'Lexend_700Bold',
+    extraBold: 'Lexend_800ExtraBold',
   },
-  notoSans: {
-    regular: 'NotoSans_400Regular',
-    bold: 'NotoSans_700Bold',
-  },
-  manrope: {
-    regular: 'Manrope_400Regular',
-    medium: 'Manrope_500Medium',
-    bold: 'Manrope_700Bold',
-    extraBold: 'Manrope_800ExtraBold',
-  }
 };
 
 export default Fonts;
