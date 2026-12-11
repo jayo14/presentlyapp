@@ -1,495 +1,424 @@
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, ScrollView, Dimensions, Alert, Linking } from 'react-native';
-import { useState, useRef, useEffect } from 'react';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
-import { useAttendance } from '@/contexts/AttendanceContext';
-import { ChevronLeft, Keyboard, QrCode as QrIcon, Camera, X, Clipboard as ClipboardIcon, MapPin, ShieldCheck, AlertCircle } from 'lucide-react-native';
-import { CustomModal } from '@/components/CustomModal';
-import Fonts from '@/constants/fonts';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, Linking, ScrollView, Pressable } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { api } from '@/services/api';
-import { enrollmentsService } from '@/services/enrollments';
 import * as Location from 'expo-location';
 import * as Clipboard from 'expo-clipboard';
+import { MapPin, ShieldCheck, Check, AlertCircle, Clipboard as PasteIcon } from 'lucide-react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { useAttendance } from '@/contexts/AttendanceContext';
 import { useAttendanceSession } from '@/hooks/useAttendanceSession';
+import { api } from '@/services/api';
+import { enrollmentsService } from '@/services/enrollments';
 import type { SessionConfig } from '@/utils/attendanceScoring';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { Button } from '@/components/Button';
+import { Segmented } from '@/components/Chip';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import Fonts from '@/constants/fonts';
+import { radius } from '@/constants/layout';
 
-const { width, height } = Dimensions.get('window');
+const CODE_LENGTH = 8;
 
-export default function MarkAttendanceScreen() {
+const friendlyError = (e: any): string => {
+  const raw: string = e?.response?.data?.detail || e?.response?.data?.reason || e?.response?.data?.error || '';
+  const lower = raw.toLowerCase();
+  if (e?.response?.status === 429) return 'Too many attempts. Wait a moment and try again.';
+  if (e?.response?.status === 404) return 'That code was not found. Check it and try again.';
+  if (/closed|expired|ended|no longer active/.test(lower)) return 'This attendance session has closed. Ask your lecturer if you think this is a mistake.';
+  if (/distance|radius|far from venue|geofence|outside area/.test(lower)) return 'You seem to be outside the lecture hall. Move closer and try again.';
+  return raw || 'Could not start check-in. Check your connection and try again.';
+};
+
+export default function CheckInScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const { colors, isDark } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
-  const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
   const { refreshData } = useAttendance();
-  
-  const [activeTab, setActiveTab] = useState<'qr' | 'code'>(tab === 'code' ? 'code' : 'qr');
+
+  const [mode, setMode] = useState<'code' | 'qr'>(tab === 'qr' ? 'qr' : 'code');
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [locationPermission, setLocationPermission] = useState<Location.LocationPermissionResponse | null>(null);
+  const [locationGranted, setLocationGranted] = useState<boolean | null>(null);
+  const [locationBlocked, setLocationBlocked] = useState(false);
 
-  const [sessionCode, setSessionCode] = useState<string>('');
-  const [sessionConfig, setSessionConfig] = useState<SessionConfig | null>(null);
-  const [fetchingSession, setFetchingSession] = useState(false);
-  const [sessionInfo, setSessionInfo] = useState<any>(null);
-
-  const {
-    status,
-    windowProgress,
-    sampleCount,
-    error,
-    startSession,
-    cancelSession,
-  } = useAttendanceSession(sessionConfig);
-
+  const [code, setCode] = useState('');
+  const [fetching, setFetching] = useState(false);
+  const [info, setInfo] = useState<any>(null);
+  const [config, setConfig] = useState<SessionConfig | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
+  const startedFor = useRef<string | null>(null);
+  const scanning = useRef(false);
 
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'info' | 'error' | 'success';
-    onConfirm: () => void;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-    onConfirm: () => {},
-  });
-
-  const showAlert = (title: string, message: string, type: 'info' | 'error' | 'success' = 'info') => {
-    setAlertConfig({
-      visible: true,
-      title,
-      message,
-      type,
-      onConfirm: () => setAlertConfig(prev => ({ ...prev, visible: false })),
-    });
-  };
+  const { status, windowProgress, sampleCount, error, startSession, cancelSession } = useAttendanceSession(config);
 
   useEffect(() => {
-    (async () => {
-      const resp = await Location.getForegroundPermissionsAsync();
-      setLocationPermission(resp);
-    })();
+    Location.getForegroundPermissionsAsync().then((r) => {
+      setLocationGranted(r.granted);
+      setLocationBlocked(!r.granted && !r.canAskAgain);
+    });
   }, []);
+
+  useEffect(() => {
+    if (config && status === 'idle' && startedFor.current !== config.sessionCode) {
+      startedFor.current = config.sessionCode;
+      startSession();
+    }
+  }, [config, status, startSession]);
 
   useEffect(() => {
     if (status === 'submitted') {
       refreshData();
-      router.push({
+      router.replace({
         pathname: '/(student)/attendance-success',
         params: {
-          courseCode: sessionInfo?.course_code || 'COURSE',
-          courseName: sessionInfo?.course_name || 'Verification Complete',
-          location: sessionInfo?.venue_name || 'Assigned Venue',
-          time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+          courseCode: info?.course_code || '',
+          courseName: info?.course_name || '',
+          location: info?.venue_name || '',
+          time: new Date().toISOString(),
         },
       });
-    } else if (status === 'queued') {
-        showAlert('Saved Offline', 'You are offline. Your attendance has been queued and will be submitted once you are back online.', 'success');
-        router.canGoBack() ? router.back() : router.replace("/");
     }
-  }, [status]);
+  }, [status, info, refreshData, router]);
 
-  const handleCodeChange = (text: string) => {
-    const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    setSessionCode(cleaned);
+  const reset = useCallback(() => {
+    cancelSession();
+    setConfig(null);
+    setInfo(null);
+    setProblem(null);
+    setCode('');
+    startedFor.current = null;
+    scanning.current = false;
+  }, [cancelSession]);
+
+  const requestLocation = async () => {
+    const r = await Location.requestForegroundPermissionsAsync();
+    setLocationGranted(r.granted);
+    setLocationBlocked(!r.granted && !r.canAskAgain);
   };
 
-  const handleBarcodeScanned = async ({ data }: { data?: string }) => {
-    if (status !== 'idle' || fetchingSession) return;
-    let code = (data || '').trim();
-    if (!code) return;
-
-    if (code.includes('/check-in/')) {
-        const parts = code.split('/check-in/');
-        if (parts.length > 1) {
-            code = parts[1].split(/[?#/]/)[0];
-        }
-    }
-    code = code.toUpperCase();
-    await initializeSession(code);
-  };
-
-  const initializeSession = async (code: string) => {
-    try {
-      setFetchingSession(true);
-      const normalizedCode = code.toUpperCase().trim();
-      const info: any = await api.checkIn.get(normalizedCode);
-      setSessionInfo(info);
-
-      // Enrollment Check
+  const begin = useCallback(
+    async (raw: string) => {
+      const normalized = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (normalized.length < 6 || fetching) return;
+      setFetching(true);
+      setProblem(null);
       try {
-        const enrollData = await enrollmentsService.list({ course: info.course_id });
-        const enrollments: any[] = enrollData.results ?? (Array.isArray(enrollData) ? enrollData : []);
-        if (!enrollments.some((e: any) => e.is_active === true)) {
-          showAlert('Not Enrolled', 'You are not registered for this course. Please register first.', 'error');
-          setFetchingSession(false);
-          return;
+        const session: any = await api.checkIn.get(normalized);
+        try {
+          const data: any = await enrollmentsService.list({ course: session.course_id });
+          const rows: any[] = data.results ?? (Array.isArray(data) ? data : []);
+          if (!rows.some((e) => e.is_active === true)) {
+            setProblem(`You are not registered for ${session.course_code || 'this course'}. Register it first, then check in.`);
+            setFetching(false);
+            scanning.current = false;
+            return;
+          }
+        } catch {
+          // the server enforces enrollment on submit
         }
-      } catch { /* let server handle it */ }
-
-      const config: SessionConfig = {
-        sessionId: info.id || info.session_id,
-        sessionCode: normalizedCode,
-        lecturerCoordinates: {
-          lat: info.lecturer_latitude || info.latitude,
-          lng: info.lecturer_longitude || info.longitude,
-        },
-        allowedRadiusMeters: info.allowed_radius || 100,
-        requiredPresenceWindowMs: info.required_presence_window || 15000,
-        minSamples: info.min_samples || 3,
-        strictMode: info.strict_mode || false,
-      };
-
-      setSessionConfig(config);
-      // Wait for hook to receive config in next render
-      setTimeout(() => startSession(), 100);
-    } catch (e: any) {
-      const rawMsg = e.response?.data?.detail || e.response?.data?.reason || e.response?.data?.error || 'Invalid session code or session expired';
-      const status = e.response?.status;
-      let userFriendlyMsg = rawMsg;
-
-      if (status === 429) {
-        userFriendlyMsg = 'Too many check-in attempts. Please wait a moment and try again.';
-      } else if (rawMsg.toLowerCase().includes('distance') || rawMsg.toLowerCase().includes('radius') || rawMsg.toLowerCase().includes('far from venue') || rawMsg.toLowerCase().includes('outside geofence') || rawMsg.toLowerCase().includes('outside area')) {
-        userFriendlyMsg = 'Be in class and try again';
-      } else if (rawMsg.toLowerCase().includes('closed') || rawMsg.toLowerCase().includes('expired') || rawMsg.toLowerCase().includes('ended') || rawMsg.toLowerCase().includes('no longer active')) {
-        userFriendlyMsg = 'Attendance session has closed, ask your lecturers for more information';
+        setInfo(session);
+        setConfig({
+          sessionId: session.id || session.session_id,
+          sessionCode: normalized,
+          lecturerCoordinates: {
+            lat: session.lecturer_latitude || session.latitude,
+            lng: session.lecturer_longitude || session.longitude,
+          },
+          allowedRadiusMeters: session.allowed_radius || 100,
+          requiredPresenceWindowMs: session.required_presence_window || 15000,
+          minSamples: session.min_samples || 3,
+          strictMode: session.strict_mode || false,
+        });
+      } catch (e) {
+        setProblem(friendlyError(e));
+        scanning.current = false;
+      } finally {
+        setFetching(false);
       }
+    },
+    [fetching]
+  );
 
-      showAlert('Error', userFriendlyMsg, 'error');
-    } finally {
-      setFetchingSession(false);
-    }
+  const onCodeChange = (text: string) => {
+    const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+    setCode(cleaned);
+    if (problem) setProblem(null);
+    if (cleaned.length === CODE_LENGTH) begin(cleaned);
   };
 
-  const openSettings = () => {
-    if (Platform.OS === 'ios') {
-      Linking.openURL('app-settings:');
-    } else {
-      Linking.openSettings();
-    }
+  const onScanned = ({ data }: { data?: string }) => {
+    if (scanning.current || status !== 'idle' || fetching || !data) return;
+    scanning.current = true;
+    let value = data.trim();
+    if (value.includes('/check-in/')) value = value.split('/check-in/')[1].split(/[?#/]/)[0];
+    begin(value);
   };
 
-  // 1. Permission Rationale
-  if (!locationPermission?.granted) {
-      return (
-        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-            <View style={styles.permissionContent}>
-                <View style={[styles.iconBox, { backgroundColor: colors.primary + '20' }]}>
-                    <MapPin size={40} color={colors.primary} />
-                </View>
-                <Text style={[styles.headline, { color: colors.text, marginTop: 24 }]}>Location Access</Text>
-                <Text style={[styles.subtext, { color: isDark ? 'rgba(255,255,255,0.6)' : '#666', marginTop: 12 }]}>
-                    Presently uses high-precision GPS to verify you are physically present in the lecture hall. Your location is only accessed during the 15-second verification window.
-                </Text>
-                
-                <View style={styles.benefitRow}>
-                    <ShieldCheck size={20} color={colors.primary} />
-                    <Text style={[styles.benefitText, { color: colors.text }]}>Privacy-first: No continuous tracking</Text>
-                </View>
-                <View style={styles.benefitRow}>
-                    <ShieldCheck size={20} color={colors.primary} />
-                    <Text style={[styles.benefitText, { color: colors.text }]}>Encrypted: Signals are secured</Text>
-                </View>
+  const switchMode = async (next: 'code' | 'qr') => {
+    setMode(next);
+    setProblem(null);
+    if (next === 'qr' && !cameraPermission?.granted) await requestCameraPermission();
+  };
 
-                <TouchableOpacity 
-                    style={[styles.verifyBtn, { backgroundColor: colors.primary, marginTop: 40 }]}
-                    onPress={async () => {
-                        const resp = await Location.requestForegroundPermissionsAsync();
-                        setLocationPermission(resp);
-                        if (!resp.granted && !resp.canAskAgain) {
-                            Alert.alert('Permission Required', 'Please enable location in settings to proceed.', [
-                                { text: 'Open Settings', onPress: openSettings },
-                                { text: 'Cancel', style: 'cancel' }
-                            ]);
-                        }
-                    }}
-                >
-                    <Text style={styles.verifyBtnText}>Enable Location</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{ marginTop: 20 }} onPress={() => router.canGoBack() ? router.back() : router.replace("/")}>
-                    <Text style={{ color: colors.primary, fontFamily: Fonts.lexend.bold }}>Maybe Later</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
-      );
-  }
+  const verifying = status === 'collecting' || status === 'processing';
+  const failed = status === 'rejected' || status === 'error';
 
-  // 2. Collection / Processing Overlay
-  if (status === 'collecting' || status === 'processing') {
-      return (
-          <View style={[styles.container, { backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', padding: 30 }]}>
-              <View style={styles.verifyingCard}>
-                  <ActivityIndicator size="large" color={colors.primary} />
-                  <Text style={styles.verifyingTitle}>
-                      {status === 'collecting' ? 'Scanning Presence...' : 'Analyzing Signals...'}
-                  </Text>
-                  
-                  <View style={styles.progressBarBg}>
-                      <View style={[styles.progressBarFill, { backgroundColor: colors.primary, width: `${windowProgress}%` }]} />
-                  </View>
-                  
-                  <Text style={styles.verifyingDesc}>
-                      {status === 'collecting' 
-                        ? `Collecting GPS samples (${sampleCount}/${sessionConfig?.minSamples || 3})` 
-                        : 'Authenticating verification payload...'}
-                  </Text>
-                  
-                  <View style={styles.warningBox}>
-                      <AlertCircle size={16} color="#F9C406" />
-                      <Text style={styles.warningText}>Keep the app open and stay in the lecture hall.</Text>
-                  </View>
-
-                  <TouchableOpacity style={styles.cancelBtn} onPress={cancelSession}>
-                      <Text style={styles.cancelBtnText}>Cancel</Text>
-                  </TouchableOpacity>
-              </View>
-          </View>
-      );
-  }
-
-  if (activeTab === 'qr') {
+  if (locationGranted === false) {
     return (
-      <View style={[styles.container, { backgroundColor: '#000' }]}>
-        <CustomModal
-          visible={alertConfig.visible}
-          title={alertConfig.title}
-          message={alertConfig.message}
-          type={alertConfig.type}
-          onConfirm={alertConfig.onConfirm}
-        />
-
-        {cameraPermission?.granted ? (
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            onBarcodeScanned={handleBarcodeScanned}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          />
-        ) : (
-          <SafeAreaView style={styles.permissionScreen}>
-            <Camera size={64} color={colors.primary} />
-            <Text style={styles.permTitle}>Camera access required</Text>
-            <Text style={styles.permDesc}>We need your camera to scan the session QR code.</Text>
-            <TouchableOpacity style={[styles.permBtn, { backgroundColor: colors.primary }]} onPress={requestCameraPermission}>
-              <Text style={styles.permBtnText}>Grant Access</Text>
-            </TouchableOpacity>
-          </SafeAreaView>
-        )}
-
-        <SafeAreaView style={styles.qrOverlay}>
-          <View style={styles.qrHeader}>
-            <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.iconCircle}>
-              <ChevronLeft size={24} color="#FFF" />
-            </TouchableOpacity>
-            <Text style={styles.qrTitle}>Scan QR Code</Text>
-            <View style={{ width: 44 }} />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <ScreenHeader title="" fallback="/(student)" />
+        <View style={styles.centerBody}>
+          <View style={[styles.iconCircle, { backgroundColor: colors.goldSoft }]}>
+            <MapPin size={32} color={colors.goldInk} />
           </View>
-
-          <View style={styles.scannerTarget}>
-            <View style={[styles.corner, styles.tl, { borderColor: colors.primary }]} />
-            <View style={[styles.corner, styles.tr, { borderColor: colors.primary }]} />
-            <View style={[styles.corner, styles.bl, { borderColor: colors.primary }]} />
-            <View style={[styles.corner, styles.br, { borderColor: colors.primary }]} />
-            
-            {fetchingSession && (
-                <View style={styles.processingOverlay}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.processingText}>Fetching Session...</Text>
-                </View>
-            )}
+          <Text style={[styles.title, { color: colors.text }]}>Allow location to check in</Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            We confirm you are in the lecture hall for a few seconds when you check in. We never track you in the background.
+          </Text>
+          <View style={styles.bullets}>
+            <View style={styles.bullet}>
+              <ShieldCheck size={18} color={colors.success} />
+              <Text style={[styles.bulletText, { color: colors.text }]}>Only while you check in</Text>
+            </View>
+            <View style={styles.bullet}>
+              <ShieldCheck size={18} color={colors.success} />
+              <Text style={[styles.bulletText, { color: colors.text }]}>Used only for attendance</Text>
+            </View>
           </View>
-
-          <View style={styles.qrFooter}>
-            <Text style={styles.qrHint}>Position the QR code within the frame to automatically scan</Text>
-            <TouchableOpacity
-              style={[styles.switchBtn, { backgroundColor: 'rgba(255,255,255,0.1)' }]}
-              onPress={() => setActiveTab('code')}
-            >
-              <Keyboard size={20} color="#FFF" />
-              <Text style={styles.switchBtnText}>Switch to Code Entry</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </View>
+        </View>
+        <View style={styles.footer}>
+          {locationBlocked ? (
+            <Button title="Open settings" onPress={() => (Platform.OS === 'ios' ? Linking.openURL('app-settings:') : Linking.openSettings())} />
+          ) : (
+            <Button title="Allow location" onPress={requestLocation} />
+          )}
+        </View>
+      </SafeAreaView>
     );
   }
 
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <CustomModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        type={alertConfig.type}
-        onConfirm={alertConfig.onConfirm}
-      />
-
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backButton}>
-          <ChevronLeft size={28} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Session Code</Text>
-        <TouchableOpacity onPress={() => setActiveTab('qr')} style={styles.iconCircleGray}>
-          <QrIcon size={22} color={colors.text} />
-        </TouchableOpacity>
-      </View>
-
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomDockOffset + 24 }]} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.headline, { color: colors.text }]}>Enter Session Code</Text>
-          <Text style={[styles.subtext, { color: isDark ? 'rgba(255,255,255,0.6)' : '#666' }]}>
-            Ask your lecturer for the unique code to confirm your attendance manually.
+  if (verifying || fetching || (config && status === 'idle' && !failed)) {
+    const steps = [
+      { label: 'Code accepted', done: true },
+      { label: 'Checking your location', done: status === 'processing' },
+      { label: 'Recording attendance', done: false },
+    ];
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.centerBody}>
+          <Text style={[styles.codeTag, { color: colors.goldInk }]}>{info?.course_code}</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Stay where you are</Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            {status === 'collecting'
+              ? `Verifying your location, ${Math.round(windowProgress)}% done.`
+              : 'Almost done.'}
           </Text>
-
-          <TouchableOpacity 
-            style={styles.codeInputContainer} 
-            onPress={() => inputRef.current?.focus()}
-            activeOpacity={1}
-            accessible={true}
-            accessibilityLabel={`Session code input. Current value: ${sessionCode || 'empty'}`}
-            accessibilityHint="Double tap to edit"
-          >
-            <View style={styles.codeRow}>
-              {[...Array(8)].map((_, i) => (
-                <View 
-                  key={i} 
-                  style={[
-                    styles.digitBox, 
-                    { 
-                        borderBottomColor: sessionCode[i] ? colors.primary : (isDark ? 'rgba(255,255,255,0.1)' : '#E5E7EB'),
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'
-                    }
-                  ]}
-                >
-                  <Text style={[styles.digitText, { color: colors.text }]}>
-                    {sessionCode[i] || ''}
+          <View style={[styles.track, { backgroundColor: colors.border }]}>
+            <View style={[styles.trackFill, { backgroundColor: colors.primary, width: `${Math.max(4, Math.round(windowProgress))}%` }]} />
+          </View>
+          <View style={styles.steps}>
+            {steps.map((s, i) => {
+              const current = !s.done && (i === 0 || steps[i - 1].done);
+              return (
+                <View key={s.label} style={styles.step}>
+                  <View style={[styles.stepDot, { backgroundColor: s.done ? colors.success : current ? colors.primary : colors.border }]}>
+                    {s.done ? <Check size={12} color="#FFFFFF" strokeWidth={3} /> : null}
+                  </View>
+                  <Text style={[styles.stepText, { color: s.done || current ? colors.text : colors.textMuted }]}>
+                    {s.label}
+                    {i === 1 && sampleCount > 0 ? ` (${sampleCount} readings)` : ''}
                   </Text>
                 </View>
-              ))}
-            </View>
-            
+              );
+            })}
+          </View>
+        </View>
+        <View style={styles.footer}>
+          <Button title="Cancel" variant="outline" onPress={reset} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (failed) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.centerBody}>
+          <View style={[styles.iconCircle, { backgroundColor: colors.errorBg }]}>
+            <AlertCircle size={32} color={colors.error} />
+          </View>
+          <Text style={[styles.title, { color: colors.text }]}>Could not verify you</Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            {error || 'We could not confirm you are in the lecture hall. Move closer to the front, keep the app open, and try again.'}
+          </Text>
+        </View>
+        <View style={styles.footer}>
+          <Button title="Try again" onPress={reset} />
+          <Button title="Back to home" variant="ghost" size="sm" onPress={() => router.replace('/(student)')} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (status === 'queued') {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.centerBody}>
+          <View style={[styles.iconCircle, { backgroundColor: colors.warningBg }]}>
+            <Check size={32} color={colors.warning} />
+          </View>
+          <Text style={[styles.title, { color: colors.text }]}>Saved for later</Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            You are offline. Your check-in is saved and will be sent as soon as you are back online.
+          </Text>
+        </View>
+        <View style={styles.footer}>
+          <Button title="Done" onPress={() => router.replace('/(student)')} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const grouped = (i: number) => (i === 4 ? { marginLeft: 12 } : null);
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Check in" fallback="/(student)" />
+      <View style={styles.toggle}>
+        <Segmented
+          options={[
+            { value: 'code', label: 'Enter code' },
+            { value: 'qr', label: 'Scan QR' },
+          ]}
+          value={mode}
+          onChange={switchMode}
+        />
+      </View>
+
+      {mode === 'code' ? (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.codeBody} keyboardShouldPersistTaps="handled">
+            <Text style={[styles.title, { color: colors.text }]}>Enter the 8-character code</Text>
+            <Text style={[styles.body, { color: colors.textSecondary }]}>Your lecturer shows it on the board or shares it in class.</Text>
+            <Pressable onPress={() => inputRef.current?.focus()} style={styles.codeRow} accessibilityLabel="Session code input">
+              {Array.from({ length: CODE_LENGTH }).map((_, i) => {
+                const active = i === Math.min(code.length, CODE_LENGTH - 1);
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.box,
+                      grouped(i),
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: problem ? colors.error : active ? colors.primary : colors.border,
+                        borderWidth: active || problem ? 2 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.boxText, { color: colors.text }]}>{code[i] ?? ''}</Text>
+                  </View>
+                );
+              })}
+            </Pressable>
             <TextInput
               ref={inputRef}
-              style={styles.hiddenInput}
-              value={sessionCode}
-              onChangeText={handleCodeChange}
-              maxLength={8}
+              value={code}
+              onChangeText={onCodeChange}
+              autoFocus={mode === 'code'}
               autoCapitalize="characters"
               autoCorrect={false}
-              autoComplete="off"
-              keyboardType="default"
-              textContentType="none"
+              maxLength={CODE_LENGTH}
+              style={styles.hiddenInput}
               caretHidden
             />
-          </TouchableOpacity>
-
-          <View style={styles.actionsContainer}>
-            <TouchableOpacity 
-                style={[styles.pasteBtn, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#E5E7EB' }]} 
-                onPress={async () => {
-                    const text = await Clipboard.getStringAsync();
-                    if (text) handleCodeChange(text);
-                }}
-                accessibilityLabel="Paste code from clipboard"
-            >
-                <ClipboardIcon size={18} color={colors.text} />
-                <Text style={[styles.pasteBtnText, { color: colors.text }]}>Paste Code</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-                style={[styles.verifyBtn, { backgroundColor: colors.primary, opacity: sessionCode.length >= 6 ? 1 : 0.6 }]}
-                onPress={() => initializeSession(sessionCode)}
-                disabled={sessionCode.length < 6 || fetchingSession}
-                accessibilityLabel="Mark Attendance"
-                accessibilityRole="button"
-            >
-                {fetchingSession ? (
-                    <ActivityIndicator color="#0A0A0A" size="small" />
-                ) : (
-                    <Text style={styles.verifyBtnText}>Mark Attendance</Text>
-                )}
-            </TouchableOpacity>
-          </View>
-
-          {error && (
-              <View style={[styles.errorBox, { backgroundColor: colors.error + '15' }]}>
-                  <AlertCircle size={18} color={colors.error} />
-                  <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
+            {problem ? (
+              <View style={[styles.problem, { backgroundColor: colors.errorBg }]} accessibilityRole="alert">
+                <Text style={[styles.problemText, { color: colors.error }]}>{problem}</Text>
+                {problem.includes('not registered') ? (
+                  <TouchableOpacity style={styles.problemLink} onPress={() => router.push('/(student)/courses/register')} accessibilityRole="button">
+                    <Text style={[styles.problemLinkText, { color: colors.error }]}>Register courses</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
+            ) : null}
+            <TouchableOpacity
+              style={styles.paste}
+              onPress={async () => onCodeChange(await Clipboard.getStringAsync())}
+              accessibilityRole="button"
+            >
+              <PasteIcon size={18} color={colors.goldInk} />
+              <Text style={[styles.pasteText, { color: colors.goldInk }]}>Paste code</Text>
+            </TouchableOpacity>
+          </ScrollView>
+          <View style={styles.footer}>
+            <Button title="Check in" onPress={() => begin(code)} disabled={code.length < 6} loading={fetching} />
+          </View>
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={styles.scanBody}>
+          {cameraPermission?.granted ? (
+            <View style={styles.cameraWrap}>
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={onScanned}
+              />
+              <View style={[styles.frame, { borderColor: colors.primary }]} />
+            </View>
+          ) : (
+            <View style={styles.centerBody}>
+              <Text style={[styles.title, { color: colors.text }]}>Camera access needed</Text>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>Allow the camera to scan the QR code, or enter the code instead.</Text>
+              <Button title="Allow camera" onPress={requestCameraPermission} />
+            </View>
           )}
-
-          <TouchableOpacity style={styles.switchTextBtn} onPress={() => setActiveTab('qr')}>
-            <Text style={[styles.switchText, { color: colors.primary }]}>Switch to QR Scanner</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          {problem ? (
+            <View style={[styles.problem, { backgroundColor: colors.errorBg, marginHorizontal: 24 }]} accessibilityRole="alert">
+              <Text style={[styles.problemText, { color: colors.error }]}>{problem}</Text>
+            </View>
+          ) : (
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>Point the camera at the QR code on your lecturer's screen.</Text>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontFamily: Fonts.lexend.bold },
-  iconCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' },
-  iconCircleGray: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
-  scrollContent: { paddingHorizontal: 24, alignItems: 'center', paddingTop: 60, paddingBottom: 40 },
-  headline: { fontSize: 26, fontFamily: Fonts.lexend.bold, textAlign: 'center', marginBottom: 12 },
-  subtext: { fontSize: 15, fontFamily: Fonts.lexend.regular, textAlign: 'center', lineHeight: 22, marginBottom: 40 },
-  codeInputContainer: { width: '100%', marginBottom: 24, position: 'relative' },
-  codeRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%' },
-  digitBox: { width: width * 0.1, height: 56, borderBottomWidth: 3, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  digitText: { fontSize: 24, fontFamily: Fonts.lexend.bold, textAlign: 'center' },
-  hiddenInput: { position: 'absolute', opacity: 0, width: '100%', height: '100%' },
-  actionsContainer: { width: '100%', gap: 16, marginBottom: 24 },
-  pasteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed' },
-  pasteBtnText: { fontSize: 14, fontFamily: Fonts.lexend.medium },
-  verifyBtn: { width: '100%', height: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#f9c406', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 4 },
-  verifyBtnText: { fontSize: 18, fontFamily: Fonts.lexend.bold, color: '#0A0A0A' },
-  switchTextBtn: { marginTop: 8 },
-  switchText: { fontSize: 14, fontFamily: Fonts.lexend.bold },
-  permissionScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-  permTitle: { fontSize: 20, fontFamily: Fonts.lexend.bold, color: '#FFF', marginTop: 24 },
-  permDesc: { fontSize: 14, fontFamily: Fonts.lexend.regular, color: '#999', textAlign: 'center', marginTop: 8 },
-  permBtn: { marginTop: 32, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  permBtnText: { color: '#0A0A0A', fontFamily: Fonts.lexend.bold },
-  qrOverlay: { flex: 1 },
-  qrHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10 },
-  qrTitle: { color: '#FFF', fontSize: 18, fontFamily: Fonts.lexend.bold },
-  scannerTarget: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  processingOverlay: { backgroundColor: 'rgba(0,0,0,0.7)', padding: 24, borderRadius: 20, alignItems: 'center', gap: 12 },
-  processingText: { color: '#FFF', fontFamily: Fonts.lexend.medium, fontSize: 14 },
-  corner: { position: 'absolute', width: 40, height: 40, borderWidth: 4 },
-  tl: { top: height * 0.3, left: width * 0.2, borderRightWidth: 0, borderBottomWidth: 0 },
-  tr: { top: height * 0.3, right: width * 0.2, borderLeftWidth: 0, borderBottomWidth: 0 },
-  bl: { bottom: height * 0.3, left: width * 0.2, borderRightWidth: 0, borderTopWidth: 0 },
-  br: { bottom: height * 0.3, right: width * 0.2, borderLeftWidth: 0, borderTopWidth: 0 },
-  qrFooter: { padding: 40, paddingBottom: Platform.OS === 'ios' ? 140 : 120, alignItems: 'center', gap: 24 },
-  qrHint: { color: '#FFF', textAlign: 'center', opacity: 0.8, fontSize: 14, fontFamily: Fonts.lexend.medium },
-  switchBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  switchBtnText: { color: '#FFF', fontFamily: Fonts.lexend.bold, fontSize: 14 },
-  permissionContent: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center' },
-  iconBox: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
-  benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', marginTop: 16, paddingHorizontal: 16 },
-  benefitText: { fontSize: 14, fontFamily: Fonts.lexend.medium, opacity: 0.9 },
-  verifyingCard: { backgroundColor: '#1A1A1A', width: '100%', borderRadius: 24, padding: 32, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  verifyingTitle: { color: '#FFF', fontSize: 20, fontFamily: Fonts.lexend.bold, marginTop: 20, marginBottom: 24 },
-  progressBarBg: { width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 4, overflow: 'hidden', marginBottom: 12 },
-  progressBarFill: { height: '100%', borderRadius: 4 },
-  verifyingDesc: { color: '#AAA', fontSize: 14, fontFamily: Fonts.lexend.medium, textAlign: 'center' },
-  warningBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(249, 196, 6, 0.1)', padding: 12, borderRadius: 12, marginTop: 32, width: '100%' },
-  warningText: { color: '#F9C406', fontSize: 12, fontFamily: Fonts.lexend.medium, flex: 1 },
-  cancelBtn: { marginTop: 32, paddingVertical: 10, paddingHorizontal: 20 },
-  cancelBtnText: { color: '#FF4444', fontFamily: Fonts.lexend.bold, fontSize: 14 },
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: 12, width: '100%', marginBottom: 24 },
-  errorText: { fontSize: 14, fontFamily: Fonts.lexend.medium, flex: 1 },
+  toggle: { paddingHorizontal: 24, paddingBottom: 8 },
+  centerBody: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 12 },
+  iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  title: { fontSize: 24, lineHeight: 30, letterSpacing: -0.4, fontFamily: Fonts.lexend.extraBold, textAlign: 'center' },
+  body: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular, textAlign: 'center' },
+  codeTag: { fontSize: 14, fontFamily: Fonts.lexend.bold },
+  bullets: { gap: 10, marginTop: 8 },
+  bullet: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bulletText: { fontSize: 15, fontFamily: Fonts.lexend.medium },
+  footer: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
+  track: { height: 8, borderRadius: radius.pill, alignSelf: 'stretch', overflow: 'hidden', marginTop: 16 },
+  trackFill: { height: 8, borderRadius: radius.pill },
+  steps: { alignSelf: 'stretch', gap: 14, marginTop: 24 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontSize: 15, fontFamily: Fonts.lexend.medium },
+  codeBody: { paddingHorizontal: 24, paddingTop: 16, gap: 12, alignItems: 'center' },
+  codeRow: { flexDirection: 'row', gap: 6, marginTop: 20 },
+  box: { width: 38, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  boxText: { fontSize: 22, fontFamily: Fonts.lexend.bold },
+  hiddenInput: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+  problem: { alignSelf: 'stretch', padding: 12, borderRadius: 12, gap: 4 },
+  problemText: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.lexend.medium },
+  problemLink: { minHeight: 44, justifyContent: 'center' },
+  problemLinkText: { fontSize: 14, fontFamily: Fonts.lexend.bold, textDecorationLine: 'underline' },
+  paste: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  pasteText: { fontSize: 15, fontFamily: Fonts.lexend.bold },
+  scanBody: { flex: 1, gap: 16, paddingBottom: 24 },
+  cameraWrap: { flex: 1, marginHorizontal: 24, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
+  frame: { width: 220, height: 220, borderRadius: 24, borderWidth: 3 },
+  hint: { textAlign: 'center', fontSize: 14, paddingHorizontal: 32, fontFamily: Fonts.lexend.regular },
 });
