@@ -53,14 +53,6 @@ export default function StudentHome() {
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.bell, { backgroundColor: colors.goldSoft, borderColor: colors.border }]}
-            onPress={() => router.push('/(student)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Profile"
-          >
-            <Text style={[styles.initials, { color: colors.goldInk }]}>{profile?.initials}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             style={[styles.bell, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/(student)/notifications')}
             accessibilityRole="button"
@@ -68,6 +60,14 @@ export default function StudentHome() {
           >
             <Bell size={20} color={colors.text} />
             {unreadCount > 0 ? <View style={[styles.badge, { backgroundColor: colors.error }]} /> : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.bell, { backgroundColor: colors.goldSoft, borderColor: colors.border }]}
+            onPress={() => router.push('/(student)/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Text style={[styles.initials, { color: colors.goldInk }]}>{profile?.initials}</Text>
           </TouchableOpacity>
         </View>
 
