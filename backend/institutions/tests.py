@@ -4,7 +4,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from rest_framework import status
 from rest_framework.response import Response
 from .views import AttendanceSessionViewSet, public_check_in_view
-from .models import User, AttendanceSession, Course, Venue, Institution, College, Department, Attendance, UserRole, CourseEnrollment
+from .models import User, AttendanceSession, Course, Venue, Institution, College, Department, Attendance, UserRole, CourseEnrollment, CourseMembership
 from unittest.mock import patch, MagicMock
 import datetime
 
@@ -330,6 +330,77 @@ class CheckInTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(response.data['success'])
         self.assertIn('Student not found', response.data['error'])
+
+
+class ClassRepManualMarkTests(TestCase):
+    def setUp(self):
+        CheckInTests.setUp(self)
+        self.rep = User.objects.create_user(
+            email="rep@test.com", password="password", full_name="Course Rep", role=UserRole.STUDENT
+        )
+        CourseEnrollment.objects.create(student=self.rep, course=self.course, is_active=True)
+        CourseMembership.objects.create(course=self.course, user=self.rep, role=CourseMembership.Role.CLASS_REP)
+        self.student.matric_number = 'MTR0001'
+        self.student.save(update_fields=['matric_number'])
+
+    def _mark(self, user, **data):
+        view = AttendanceSessionViewSet.as_view({'post': 'manual_mark'})
+        payload = {'student_id': 'MTR0001', 'status': 'PRESENT'}
+        payload.update(data)
+        request = self.factory.post(f'/api/sessions/{self.session.id}/manual_mark/', payload, format='json')
+        force_authenticate(request, user=user)
+        return view(request, pk=self.session.id)
+
+    def test_class_rep_can_mark_enrolled_student(self):
+        response = self._mark(self.rep)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        record = Attendance.objects.get(session=self.session, student=self.student)
+        self.assertEqual(record.verification_metadata['marked_by_role'], 'CLASS_REP')
+
+    def test_class_rep_cannot_excuse_or_flag(self):
+        response = self._mark(self.rep, status='EXCUSED')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_class_rep_cannot_mark_after_session_ends(self):
+        self.session.is_active = False
+        self.session.save(update_fields=['is_active'])
+        response = self._mark(self.rep)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Attendance.objects.filter(session=self.session, student=self.student).exists())
+
+    def test_class_rep_role_user_cannot_mark_after_session_ends(self):
+        self.rep.role = UserRole.CLASS_REP
+        self.rep.save(update_fields=['role'])
+        self.session.is_active = False
+        self.session.save(update_fields=['is_active'])
+        response = self._mark(self.rep)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_class_rep_cannot_mark_unregistered_student(self):
+        CourseEnrollment.objects.filter(student=self.student, course=self.course).update(is_active=False)
+        response = self._mark(self.rep)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Attendance.objects.filter(session=self.session, student=self.student).exists())
+
+    def test_class_rep_cannot_mark_self(self):
+        self.rep.matric_number = 'MTR0002'
+        self.rep.save(update_fields=['matric_number'])
+        response = self._mark(self.rep, student_id='MTR0002')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_plain_student_cannot_mark(self):
+        response = self._mark(self.student)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_rep_of_another_course_cannot_mark(self):
+        other = Course.objects.create(code="CS999", title="Other", lecturer=self.lecturer)
+        CourseMembership.objects.filter(user=self.rep).update(course=other)
+        response = self._mark(self.rep)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_lecturer_behaviour_unchanged(self):
+        response = self._mark(self.lecturer, status='EXCUSED')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
 # ---------------------------------------------------------------------------
