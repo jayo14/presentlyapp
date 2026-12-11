@@ -1,68 +1,39 @@
-import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
-import { useEffect, useRef } from 'react';
+import { View, Text, Image, StyleSheet, Animated } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { storage } from '@/utils/storage';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/hooks/useTheme';
-import { ShieldCheck } from 'lucide-react-native';
+import { storage } from '@/utils/storage';
 import Fonts from '@/constants/fonts';
 
-const { width, height } = Dimensions.get('window');
+const MIN_SPLASH_MS = 900;
+const INK = '#1B1811';
 
 export default function SplashScreen() {
   const router = useRouter();
-  const { isAuthenticated, isLoading, user } = useAuth();
-  const { colors } = useTheme();
-
-  const scaleAnim = useRef(new Animated.Value(0.8)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const { isLoading, isAuthenticated, user } = useAuth();
+  const [minElapsed, setMinElapsed] = useState(false);
+  const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        tension: 20,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 800,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+    const timer = setTimeout(() => setMinElapsed(true), MIN_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, [fade]);
 
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+  useEffect(() => {
+    if (isLoading || !minElapsed) return;
+    let cancelled = false;
 
-    checkNavigation();
-  }, [isLoading]);
-
-  const checkNavigation = async () => {
-    if (isLoading) return;
-
-    setTimeout(async () => {
+    const route = async () => {
       const hasOnboarded = await storage.hasCompletedOnboarding();
-      
-      if (isAuthenticated && user) {
+      if (cancelled) return;
+
+      if (user && !isAuthenticated) {
+        router.replace('/auth/verify-email');
+      } else if (user && isAuthenticated) {
         if (!user.onboardingCompleted) {
-          router.replace('/onboarding/role-selection');
-          return;
-        }
-        if (user.role === 'admin') {
+          router.replace('/onboarding/school-info');
+        } else if (user.role === 'admin') {
           router.replace('/(admin)');
         } else if (user.role === 'lecturer') {
           router.replace('/(lecturer)');
@@ -74,42 +45,21 @@ export default function SplashScreen() {
       } else {
         router.replace('/onboarding');
       }
-    }, 2500);
-  };
+    };
+
+    route();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoading, minElapsed, isAuthenticated, user, router]);
 
   return (
-    <View style={[styles.container, { backgroundColor: '#000000' }]}>
-      {/* Background Glows */}
-      <View style={styles.glowOuter} />
-      <View style={styles.glowInner} />
-
-      <Animated.View
-        style={[
-          styles.content,
-          {
-            opacity: fadeAnim,
-            transform: [{ scale: scaleAnim }],
-          },
-        ]}
-      >
-        <View style={styles.logoSection}>
-          <Animated.View style={[styles.pulseRing, { transform: [{ scale: pulseAnim }], opacity: 0.2 }]} />
-          <Animated.View style={[styles.pulseRingOuter, { transform: [{ scale: Animated.multiply(pulseAnim, 1.2) }], opacity: 0.1 }]} />
-
-          <View style={[styles.logoCircle, { borderColor: colors.primary }]}>
-            <ShieldCheck size={64} color={colors.primary} strokeWidth={1.5} />
-          </View>
-        </View>
-
-        <Text style={[styles.title, { color: '#FFFFFF' }]}>Presently</Text>
+    <View style={styles.container}>
+      <Animated.View style={[styles.center, { opacity: fade }]}>
+        <Image source={require('../assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Presently logo" />
+        <Text style={styles.title}>Presently</Text>
+        <Text style={styles.tagline}>Verified attendance. Real presence.</Text>
       </Animated.View>
-
-      <View style={styles.footer}>
-        <View style={[styles.divider, { backgroundColor: colors.primary + '40' }]} />
-        <Text style={[styles.tagline, { color: colors.primary + 'E6' }]}>
-          VERIFIED ATTENDANCE.{'\n'}REAL PRESENCE.
-        </Text>
-      </View>
     </View>
   );
 }
@@ -117,90 +67,28 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: INK,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  glowOuter: {
-    position: 'absolute',
-    width: 500,
-    height: 500,
-    borderRadius: 250,
-    backgroundColor: 'rgba(249, 196, 6, 0.05)',
-    // @ts-ignore
-    filter: 'blur(100px)',
-  },
-  glowInner: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(249, 196, 6, 0.1)',
-    // @ts-ignore
-    filter: 'blur(60px)',
-  },
-  content: {
-    flex: 1,
+  center: {
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  logoSection: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  pulseRing: {
-    position: 'absolute',
-    width: 144,
-    height: 144,
-    borderRadius: 72,
-    borderWidth: 1,
-    borderColor: '#f9c406',
-  },
-  pulseRingOuter: {
-    position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    borderWidth: 1,
-    borderColor: '#f9c406',
-  },
-  logoCircle: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    backgroundColor: '#231e0f',
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    // shadowColor: '#f9c406',
-    // shadowOffset: { width: 0, height: 0 },
-    // shadowOpacity: 0.3,
-    // shadowRadius: 30,
-    // elevation: 10,
+  logo: {
+    width: 104,
+    height: 115,
   },
   title: {
-    fontSize: 40,
-    fontFamily: Fonts.manrope.extraBold,
-    letterSpacing: -1,
-    marginTop: 16,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 60,
-    width: '100%',
-    alignItems: 'center',
-  },
-  divider: {
-    width: 48,
-    height: 1,
-    marginBottom: 24,
+    marginTop: 28,
+    fontSize: 36,
+    letterSpacing: -0.7,
+    color: '#FBF9F4',
+    fontFamily: Fonts.lexend.extraBold,
   },
   tagline: {
-    fontSize: 12,
-    fontFamily: Fonts.manrope.medium,
-    textAlign: 'center',
-    letterSpacing: 2,
-    lineHeight: 20,
+    marginTop: 10,
+    fontSize: 15,
+    color: '#D9D2BD',
+    fontFamily: Fonts.lexend.regular,
   },
 });
