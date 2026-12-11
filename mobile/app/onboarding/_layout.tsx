@@ -10,8 +10,6 @@ export default function OnboardingLayout() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen name="role-selection" />
-      <Stack.Screen name="personal-info" />
       <Stack.Screen name="school-info" />
       <Stack.Screen name="success" />
     </Stack>
