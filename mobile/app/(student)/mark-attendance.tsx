@@ -380,7 +380,7 @@ export default function CheckInScreen() {
               <Text style={[styles.problemText, { color: colors.error }]}>{problem}</Text>
             </View>
           ) : (
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>Point the camera at the QR code on your lecturer's screen.</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>Point the camera at the QR code on the lecturer screen.</Text>
           )}
         </View>
       )}
