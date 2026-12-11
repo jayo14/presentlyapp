@@ -1,276 +1,163 @@
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Alert } from 'react-native';
-import { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/AuthContext';
-import { validation } from '@/utils/validation';
-import { Input } from '@/components/Input';
+import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/Button';
-import { ChevronLeft, Apple, Chrome } from 'lucide-react-native';
-import { SvgXml } from 'react-native-svg';
-import googleLogo from '../../assets/images/google-logo';
-import appleLogo from '../../assets/images/apple-logo';
+import { Input } from '@/components/Input';
+import { Segmented } from '@/components/Chip';
+import { AuthScreen } from '@/components/AuthScreen';
+import Fonts from '@/constants/fonts';
+import { validation } from '@/utils/validation';
+
+type Role = 'student' | 'lecturer';
 
 export default function SignUpScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { signUp } = useAuth();
+  const { signUp, updateProfileDetails } = useAuth();
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
 
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
-
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState<boolean>(false);
-
-  const handleInputChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: '' }));
-    }
-  };
+  const [role, setRole] = useState<Role>('student');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; form?: string }>({});
 
   const handleSignUp = async () => {
-    const newErrors: Record<string, string> = {};
-
-    if (!validation.fullName(formData.fullName)) {
-      newErrors.fullName = 'Please enter your full name (min 3 characters)';
-    }
-
-    if (!validation.email(formData.email)) {
-      newErrors.email = 'Please enter a valid email';
-    }
-
-    const passwordValidation = validation.password(formData.password);
-    if (!passwordValidation.valid) {
-      newErrors.password = passwordValidation.error || 'Invalid password';
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
-    }
-
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      return;
-    }
+    const next: typeof errors = {};
+    if (!validation.fullName(fullName)) next.name = 'Enter your full name, letters only';
+    if (!validation.email(email.trim())) next.email = 'Enter a valid email address';
+    const pw = validation.password(password);
+    if (!pw.valid) next.password = pw.error;
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
 
     setLoading(true);
     const result = await signUp({
-      full_name: formData.fullName,
-      email: formData.email,
-      password: formData.password,
-      password2: formData.confirmPassword,
+      full_name: fullName.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      password2: password,
     });
-    setLoading(false);
 
-    if (result.success) {
-      router.replace({ pathname: '/auth/verify-email', params: { mode: 'signup', step: 'otp' } });
-    } else if (result.error) {
-      Alert.alert('Error', result.error);
+    if (!result.success) {
+      setLoading(false);
+      setErrors({ form: result.error || 'Could not create your account. Try again.' });
+      return;
     }
-  };
 
-  const handleGoogleSignUp = async () => {
-    Alert.alert('Coming Soon', 'Google Sign In will be available soon');
-  };
-
-  const handleAppleSignUp = async () => {
-    Alert.alert('Coming Soon', 'Apple Sign In will be available soon');
+    await updateProfileDetails({ role });
+    setLoading(false);
+    router.replace({ pathname: '/auth/verify-email', params: { mode: 'signup' } });
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <View style={styles.headerBar}>
-          <TouchableOpacity
-            onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
-            style={styles.backButton}
-            activeOpacity={0.7}
-          >
-            <ChevronLeft size={24} color={colors.text} />
+    <AuthScreen
+      fallback="/auth/sign-in"
+      title="Create your account"
+      subtitle="It takes about a minute."
+      footer={
+        <View style={styles.footerRow}>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>Already have an account?</Text>
+          <TouchableOpacity style={styles.footerLink} onPress={() => router.replace('/auth/sign-in')} accessibilityRole="link">
+            <Text style={[styles.footerLinkText, { color: colors.goldInk }]}>Sign in</Text>
           </TouchableOpacity>
         </View>
-
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Sign up to get started
-            </Text>
-          </View>
-
-          <View style={styles.form}>
-            <Input
-              label="Full Name"
-              value={formData.fullName}
-              onChangeText={(text) => handleInputChange('fullName', text)}
-              placeholder="John Doe"
-              error={errors.fullName}
-            />
-
-            <Input
-              label="Email"
-              value={formData.email}
-              onChangeText={(text) => handleInputChange('email', text)}
-              placeholder="your.email@university.edu"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              error={errors.email}
-            />
-
-            <Input
-              label="Password"
-              value={formData.password}
-              onChangeText={(text) => handleInputChange('password', text)}
-              placeholder="Min 8 characters"
-              secureTextEntry
-              error={errors.password}
-            />
-
-            <Input
-              label="Confirm Password"
-              value={formData.confirmPassword}
-              onChangeText={(text) => handleInputChange('confirmPassword', text)}
-              placeholder="Repeat your password"
-              secureTextEntry
-              error={errors.confirmPassword}
-            />
-
-            <Button
-              title="Create Account"
-              onPress={handleSignUp}
-              loading={loading}
-            />
-
-            <View style={styles.divider}>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-              <Text style={[styles.dividerText, { color: colors.textSecondary }]}>or</Text>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            </View>
-
-            <View style={styles.socialButtons}>
-              <TouchableOpacity
-                style={[styles.socialButton, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
-                onPress={handleGoogleSignUp}
-                activeOpacity={0.7}
-              >
-                <SvgXml xml={googleLogo} width={24} height={24} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.socialButton, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
-                onPress={handleAppleSignUp}
-                activeOpacity={0.7}
-              >
-                <SvgXml xml={appleLogo} width={24} height={24} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-              Already have an account?{' '}
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.signInText, { color: colors.primary }]}>
-                Sign In
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      }
+    >
+      <Segmented
+        options={[
+          { value: 'student', label: 'Student' },
+          { value: 'lecturer', label: 'Lecturer' },
+        ]}
+        value={role}
+        onChange={(v) => setRole(v as Role)}
+      />
+      <Input
+        label="Full name"
+        value={fullName}
+        onChangeText={(t) => {
+          setFullName(t);
+          if (errors.name) setErrors({ ...errors, name: undefined });
+        }}
+        placeholder="As on your school records"
+        autoCapitalize="words"
+        autoComplete="name"
+        textContentType="name"
+        returnKeyType="next"
+        onSubmitEditing={() => emailRef.current?.focus()}
+        error={errors.name}
+      />
+      <Input
+        ref={emailRef}
+        label="Email"
+        value={email}
+        onChangeText={(t) => {
+          setEmail(t);
+          if (errors.email) setErrors({ ...errors, email: undefined });
+        }}
+        placeholder="you@school.edu.ng"
+        keyboardType="email-address"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        error={errors.email}
+      />
+      <Input
+        ref={passwordRef}
+        label="Password"
+        value={password}
+        onChangeText={(t) => {
+          setPassword(t);
+          if (errors.password) setErrors({ ...errors, password: undefined });
+        }}
+        placeholder="Create a password"
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="go"
+        onSubmitEditing={handleSignUp}
+        helper="At least 8 characters, with upper and lower case letters and a number."
+        error={errors.password}
+      />
+      {errors.form ? (
+        <View style={[styles.banner, { backgroundColor: colors.errorBg }]} accessibilityRole="alert">
+          <Text style={[styles.bannerText, { color: colors.error }]}>{errors.form}</Text>
+        </View>
+      ) : null}
+      <Button title="Create account" onPress={handleSignUp} loading={loading} />
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  headerBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-  },
-  header: {
-    marginBottom: 32,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    marginBottom: 8,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 16,
-  },
-  form: {
-    gap: 20,
-  },
-  divider: {
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginVertical: 8,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-  },
-  dividerText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  socialButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  socialButton: {
-    flex: 1,
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 32,
+    gap: 6,
   },
   footerText: {
     fontSize: 15,
+    fontFamily: Fonts.lexend.regular,
   },
-  signInText: {
+  footerLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  footerLinkText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: Fonts.lexend.bold,
+  },
+  banner: {
+    padding: 12,
+    borderRadius: 12,
+  },
+  bannerText: {
+    fontSize: 14,
+    fontFamily: Fonts.lexend.medium,
   },
 });
