@@ -360,9 +360,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     }
   };
 
-  const resetPassword = async (token: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
+  const resetPassword = async (token: string, newPassword: string, uid?: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      await api.auth.confirmPasswordReset({ token, new_password: newPassword });
+      await api.auth.confirmPasswordReset({ uid, token, new_password: newPassword });
       return { success: true };
     } catch (error) {
       return { success: false, error: 'Failed to reset password' };
