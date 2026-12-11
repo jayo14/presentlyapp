@@ -430,6 +430,16 @@ class Course(models.Model):
             return True
         return self.lecturer_id == user.id
 
+    def is_user_class_rep(self, user):
+        """Check if user is an active class representative on this course."""
+        if not user or not user.is_authenticated:
+            return False
+        return self.memberships.filter(
+            user=user,
+            role=CourseMembership.Role.CLASS_REP,
+            is_active=True,
+        ).exists()
+
 
 class CourseMembership(models.Model):
     """Roles scoped to a course (lecturer, co-lecturer, class rep)."""

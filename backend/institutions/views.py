@@ -1978,8 +1978,10 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
             return [RequireRBACPermission('sessions.edit', allow_lecturer=True)]
         if self.action == 'destroy':
             return [RequireRBACPermission('sessions.delete', allow_lecturer=True)]
-        if self.action in ['end', 'manual_mark']:
+        if self.action == 'end':
             return [RequireRBACPermission('attendance.modify', allow_lecturer=True)]
+        if self.action == 'manual_mark':
+            return [IsAuthenticated()]
         return [IsAuthenticated()]
 
     def get_object(self):
@@ -2142,15 +2144,36 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
     def manual_mark(self, request, pk=None):
         """Create/update manual attendance by matric and optionally link to an existing student."""
         session = self.get_object()
-        if request.user.role != UserRole.ADMIN and not session.course.is_user_lecturer(request.user):
+        user = request.user
+        is_staff_marker = (
+            getattr(user, 'is_superuser', False)
+            or user.role == UserRole.ADMIN
+            or session.course.is_user_lecturer(user)
+        )
+        is_rep_marker = not is_staff_marker and session.course.is_user_class_rep(user)
+        if not is_staff_marker and not is_rep_marker:
             return Response({'success': False, 'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+        if is_rep_marker:
+            if not session.is_active:
+                return Response(
+                    {'success': False, 'error': 'This session has ended. Ask your lecturer to record attendance.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if request.data.get('status', 'PRESENT') not in ('PRESENT', 'LATE'):
+                return Response(
+                    {'success': False, 'error': 'Class representatives can only mark students present or late'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         raw_student_identifier = request.data.get('student_id') or request.data.get('student_identifier') or ''
         student_identifier = str(raw_student_identifier).strip()
         matric_number = _normalize_matric(request.data.get('matric_number') or student_identifier)
         full_name = str(request.data.get('full_name') or '').strip()
         status_choice = request.data.get('status', 'PRESENT')
-        reason = str(request.data.get('reason', 'Manual override by lecturer')).strip()
+        reason = str(
+            request.data.get('reason', 'Manual entry by class representative' if is_rep_marker else 'Manual override by lecturer')
+        ).strip()
 
         if not matric_number:
             return Response({'success': False, 'error': 'matric_number is required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -2173,6 +2196,20 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                 pass
 
             student = User.objects.filter(student_filter).first()
+            if is_rep_marker:
+                is_enrolled = bool(student) and CourseEnrollment.objects.filter(
+                    student=student, course=session.course, is_active=True
+                ).exists()
+                if is_enrolled and student.id == user.id:
+                    return Response(
+                        {'success': False, 'error': 'You cannot mark your own attendance manually'},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+                if not is_enrolled:
+                    return Response(
+                        {'success': False, 'error': 'Student is not registered for this course'},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
             if not full_name and student:
                 full_name = student.full_name
             if not full_name:
@@ -2203,6 +2240,8 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                                 'source': 'manual',
                                 'manual_record_id': manual_record.id,
                                 'reason': reason,
+                                'marked_by': str(user.id),
+                                'marked_by_role': 'CLASS_REP' if is_rep_marker else 'STAFF',
                             },
                         }
                     )
