@@ -23,11 +23,6 @@ export default function StudentLayout() {
       <Tabs.Screen name="timetable" options={{ href: null }} />
       <Tabs.Screen name="exam-clearance" options={{ href: null }} />
       <Tabs.Screen name="courses/register" options={{ href: null }} />
-      <Tabs.Screen name="courses/search" options={{ href: null }} />
-      <Tabs.Screen name="courses/success" options={{ href: null }} />
-      <Tabs.Screen name="courses/drop-confirmation" options={{ href: null }} />
-      <Tabs.Screen name="courses/drop-success" options={{ href: null }} />
-      <Tabs.Screen name="courses/department/[id]" options={{ href: null }} />
       <Tabs.Screen name="courses/[id]" options={{ href: null }} />
       <Tabs.Screen name="edit-photo" options={{ href: null }} />
     </Tabs>

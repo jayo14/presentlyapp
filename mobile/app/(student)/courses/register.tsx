@@ -1,359 +1,256 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Dimensions, FlatList, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
-import { ArrowLeft, Search, Bell, Star, Terminal, GraduationCap, Palette, CircleDollarSign, ChevronRight, PlusCircle, Brain, Bitcoin, Leaf } from 'lucide-react-native';
-import Fonts from '@/constants/fonts';
-import { useState, useEffect } from 'react';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Search, Check, Plus } from 'lucide-react-native';
 import { api } from '@/services/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAttendance } from '@/contexts/AttendanceContext';
+import { useTheme } from '@/hooks/useTheme';
+import { Button } from '@/components/Button';
+import { Sheet } from '@/components/Sheet';
+import { EmptyState } from '@/components/EmptyState';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import Fonts from '@/constants/fonts';
+import { radius } from '@/constants/layout';
 
-const { width } = Dimensions.get('window');
+const rowsOf = (d: any): any[] => d?.results ?? (Array.isArray(d) ? d : []);
 
-const POPULAR_ELECTIVES = [
-    {
-        id: '1',
-        title: 'Digital Psychology',
-        code: 'PSY302',
-        credits: 3,
-        tag: 'TOP RATED',
-        icon: <Brain size={24} color="#f9c406" fill="rgba(249,196,6,0.1)" />,
-    },
-    {
-        id: '2',
-        title: 'Blockchain Systems',
-        code: 'CS441',
-        credits: 4,
-        tag: 'LIMITED SLOTS',
-        icon: <Bitcoin size={24} color="#f9c406" fill="rgba(249,196,6,0.1)" />,
-    },
-    {
-        id: '3',
-        title: 'Sustainable Urbanism',
-        code: 'ARC209',
-        credits: 3,
-        tag: 'INTERDISCIPLINARY',
-        icon: <Leaf size={24} color="#f9c406" fill="rgba(249,196,6,0.1)" />,
-    },
-];
-
-export default function RegistrationHubScreen() {
+export default function RegisterCoursesScreen() {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { refreshData } = useAttendance();
 
-  // Background and Card colors from design
-  const bgColor = isDark ? '#0f0e0a' : colors.background;
-  const cardColor = isDark ? '#1a1812' : '#FFFFFF';
+  const [courses, setCourses] = useState<any[]>([]);
+  const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<{ ok: number; failed: string[] } | null>(null);
 
   useEffect(() => {
-    loadDepartments();
-  }, []);
+    (async () => {
+      try {
+        const mine = rowsOf(await api.courses.getMyCourses());
+        setEnrolledIds(new Set(mine.map((c) => String(c.id))));
 
-  const loadDepartments = async () => {
-    try {
-        const data = await api.departments.list() as any;
-        setDepartments(data.results || data);
-    } catch (e) {
-        console.error('Failed to load departments', e);
-    } finally {
+        let list: any[] = [];
+        const depts = rowsOf(await api.departments.list());
+        const dept = depts.find((d: any) => d.name === user?.department);
+        if (dept) list = rowsOf(await api.courses.list({ department: dept.id }));
+        setCourses(list);
+      } catch {
+        setLoadError(true);
+      } finally {
         setLoading(false);
+      }
+    })();
+  }, [user?.department]);
+
+  const runSearch = async () => {
+    const q = query.trim();
+    if (!q) return;
+    setLoading(true);
+    try {
+      setCourses(rowsOf(await api.courses.list({ search: q })));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
-        router.push({
-            pathname: '/(student)/courses/search',
-            params: { q: searchQuery }
-        });
-    }
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return courses;
+    return courses.filter((c) => `${c.code} ${c.title ?? c.name ?? ''}`.toLowerCase().includes(q));
+  }, [courses, query]);
+
+  const toggle = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
   };
 
-  const getDeptIcon = (name: string) => {
-    const n = name.toLowerCase();
-    if (n.includes('computer')) return <Terminal size={30} color="#f9c406" />;
-    if (n.includes('engineer')) return <Image source={{ uri: 'https://img.icons8.com/material-outlined/48/f9c406/engineering.png' }} style={{width: 30, height: 30}} /> ; // Fallback
-    if (n.includes('art') || n.includes('design')) return <Palette size={30} color="#f9c406" />;
-    if (n.includes('business')) return <CircleDollarSign size={30} color="#f9c406" />;
-    return <Terminal size={30} color="#f9c406" />;
+  const chosen = courses.filter((c) => selected.has(String(c.id)));
+  const units = chosen.reduce((n, c) => n + (Number(c.credit_units) || 0), 0);
+
+  const register = async () => {
+    setSaving(true);
+    const failed: string[] = [];
+    let ok = 0;
+    for (const c of chosen) {
+      try {
+        await api.courses.register(String(c.id));
+        ok += 1;
+      } catch {
+        failed.push(c.code);
+      }
+    }
+    setSaving(false);
+    setConfirm(false);
+    if (ok > 0) await refreshData();
+    setResult({ ok, failed });
   };
+
+  if (result) {
+    const allFailed = result.ok === 0;
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.resultBody}>
+          <View style={[styles.badge, { backgroundColor: allFailed ? colors.errorBg : colors.success }]}>
+            {allFailed ? null : <Check size={40} color="#FFFFFF" strokeWidth={3} />}
+          </View>
+          <Text style={[styles.resultTitle, { color: colors.text }]}>
+            {allFailed ? 'Registration failed' : `${result.ok} course${result.ok > 1 ? 's' : ''} registered`}
+          </Text>
+          <Text style={[styles.resultText, { color: colors.textSecondary }]}>
+            {result.failed.length > 0
+              ? `Could not register ${result.failed.join(', ')}. Try again in a moment.`
+              : 'You can now check in to their classes.'}
+          </Text>
+        </View>
+        <View style={styles.footer}>
+          {allFailed ? (
+            <Button title="Try again" onPress={() => setResult(null)} />
+          ) : (
+            <Button title="Done" onPress={() => router.replace('/(student)/courses')} />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: bgColor }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-            <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backButton}>
-                <ArrowLeft size={24} color={isDark ? "#FFFFFF" : colors.text} />
-            </TouchableOpacity>
-            <View>
-                <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>Courses</Text>
-                <Text style={[styles.headerSubtitle, { color: 'rgba(249, 196, 6, 0.7)' }]}>Academic Year 2023/24</Text>
-            </View>
-            <TouchableOpacity style={[styles.notifButton, { backgroundColor: cardColor }]}>
-                <Bell size={24} color="#f9c406" />
-            </TouchableOpacity>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.top}>
+        <ScreenHeader title="" fallback="/(student)/courses" />
+        <Text style={[styles.title, { color: colors.text }]}>Register courses</Text>
+        <Text style={[styles.sub, { color: colors.textSecondary }]}>
+          {user?.department ? `Courses in ${user.department}` : 'Search for a course'}
+        </Text>
+        <View style={[styles.search, { backgroundColor: colors.input, borderColor: colors.border }]}>
+          <Search size={18} color={colors.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by code or title"
+            placeholderTextColor={colors.textMuted}
+            style={[styles.searchInput, { color: colors.text }]}
+            returnKeyType="search"
+            onSubmitEditing={() => shown.length === 0 && runSearch()}
+            autoCapitalize="characters"
+          />
         </View>
+      </View>
 
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-            <Search size={22} color="#f9c406" style={styles.searchIcon} />
-            <TextInput
-                style={[styles.searchInput, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F5F9', color: isDark ? '#FFFFFF' : '#000000' }]}
-                placeholder="Search by code or title"
-                placeholderTextColor="rgba(255,255,255,0.4)"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onSubmitEditing={handleSearch}
+      {loading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+      ) : (
+        <FlatList
+          data={shown}
+          keyExtractor={(c) => String(c.id)}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 140, gap: 10, flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <EmptyState
+              title={loadError ? 'Could not load courses' : 'No courses found'}
+              message={
+                loadError
+                  ? 'Check your connection and try again.'
+                  : query.trim()
+                    ? 'Press search on your keyboard to look across all departments.'
+                    : 'Search by course code to find yours.'
+              }
             />
-        </View>
-
-        {/* Popular Electives */}
-        <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleContainer}>
-                    <Star size={20} color="#f9c406" fill="#f9c406" />
-                    <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>Popular Electives</Text>
+          }
+          renderItem={({ item }) => {
+            const id = String(item.id);
+            const already = enrolledIds.has(id) || item.is_enrolled;
+            const on = selected.has(id);
+            return (
+              <View style={[styles.row, { backgroundColor: colors.surface, borderColor: on ? colors.primary : colors.border, borderWidth: on ? 2 : 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.code, { color: colors.goldInk }]}>
+                    {item.code}
+                    {item.credit_units ? ` · ${item.credit_units} units` : ''}
+                  </Text>
+                  <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+                    {item.title || item.name}
+                  </Text>
                 </View>
-                <TouchableOpacity>
-                    <Text style={styles.viewAllText}>VIEW ALL</Text>
-                </TouchableOpacity>
-            </View>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
-                {POPULAR_ELECTIVES.map((item) => (
-                    <TouchableOpacity
-                        key={item.id}
-                        style={[styles.electiveCard, { backgroundColor: cardColor }]}
-                        activeOpacity={0.9}
-                        onPress={() => router.push(`/(student)/courses/search?code=${item.code}`)}
-                    >
-                        <View style={styles.electiveAddIcon}>
-                            <PlusCircle size={20} color="#f9c406" />
-                        </View>
-                        <View style={styles.electiveIconBg}>
-                            {item.icon}
-                        </View>
-                        <Text style={[styles.electiveTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>{item.title}</Text>
-                        <Text style={styles.electiveInfo}>{item.code} • {item.credits} Credits</Text>
-                        <View style={[styles.tag, { backgroundColor: item.tag === 'TOP RATED' ? '#f9c406' : 'rgba(255,255,255,0.1)' }]}>
-                            <Text style={[styles.tagText, { color: item.tag === 'TOP RATED' ? '#000000' : 'rgba(255,255,255,0.6)' }]}>{item.tag}</Text>
-                        </View>
-                    </TouchableOpacity>
-                ))}
-            </ScrollView>
-        </View>
-
-        {/* Departments */}
-        <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : colors.text, marginLeft: 20, marginBottom: 16 }]}>Departments</Text>
-            <View style={styles.deptList}>
-                {loading ? (
-                    <ActivityIndicator color="#f9c406" style={{ marginTop: 20 }} />
+                {already ? (
+                  <Text style={[styles.registered, { color: colors.success }]}>Registered</Text>
                 ) : (
-                    departments.map((dept) => (
-                        <TouchableOpacity
-                            key={dept.id}
-                            style={[styles.deptItem, { backgroundColor: cardColor }]}
-                            onPress={() => router.push(`/(student)/courses/department/${dept.id}`)}
-                        >
-                            <View style={styles.deptLeft}>
-                                <View style={styles.deptIconContainer}>
-                                    {getDeptIcon(dept.name)}
-                                </View>
-                                <View>
-                                    <Text style={[styles.deptName, { color: isDark ? '#FFFFFF' : colors.text }]}>{dept.name}</Text>
-                                    <Text style={styles.deptInfo}>{dept.active_courses_count || 12} Active Courses</Text>
-                                </View>
-                            </View>
-                            <ChevronRight size={20} color="rgba(255,255,255,0.2)" />
-                        </TouchableOpacity>
-                    ))
+                  <TouchableOpacity
+                    onPress={() => toggle(id)}
+                    style={[styles.addBtn, on ? { backgroundColor: colors.primary } : { borderColor: colors.borderStrong, borderWidth: 1.5 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${on ? 'Remove' : 'Add'} ${item.code}`}
+                  >
+                    {on ? <Check size={18} color={colors.onPrimary} strokeWidth={3} /> : <Plus size={18} color={colors.text} />}
+                    <Text style={[styles.addText, { color: on ? colors.onPrimary : colors.text }]}>{on ? 'Added' : 'Add'}</Text>
+                  </TouchableOpacity>
                 )}
-            </View>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      {chosen.length > 0 ? (
+        <View style={[styles.sticky, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Button title={`Review ${chosen.length} course${chosen.length > 1 ? 's' : ''}`} onPress={() => setConfirm(true)} />
         </View>
-        <View style={{ height: 100 }} />
-      </ScrollView>
+      ) : null}
+
+      <Sheet visible={confirm} title="Register these courses?" onClose={() => !saving && setConfirm(false)}>
+        <View style={{ gap: 10, marginVertical: 8 }}>
+          {chosen.map((c) => (
+            <View key={c.id} style={styles.confirmRow}>
+              <Text style={[styles.confirmCode, { color: colors.text }]}>{c.code}</Text>
+              <Text style={[styles.confirmName, { color: colors.textSecondary }]} numberOfLines={1}>
+                {c.title || c.name}
+              </Text>
+            </View>
+          ))}
+          {units > 0 ? <Text style={[styles.confirmName, { color: colors.textMuted }]}>{units} units in total</Text> : null}
+        </View>
+        <Button title="Register" onPress={register} loading={saving} />
+        <Button title="Keep browsing" variant="ghost" size="sm" onPress={() => setConfirm(false)} disabled={saving} />
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: 20,
-  },
-  backButton: {
-    marginRight: 16,
-    padding: 4,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 24,
-  },
-  headerTitle: {
-    fontSize: 32,
-    fontFamily: Fonts.lexend.bold,
-    letterSpacing: -0.5,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    fontFamily: Fonts.lexend.medium,
-    marginTop: 2,
-  },
-  notifButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchContainer: {
-    paddingHorizontal: 20,
-    position: 'relative',
-    marginBottom: 32,
-  },
-  searchIcon: {
-    position: 'absolute',
-    left: 36,
-    top: 16,
-    zIndex: 1,
-  },
-  searchInput: {
-    height: 56,
-    borderRadius: 16,
-    paddingLeft: 52,
-    paddingRight: 20,
-    fontSize: 16,
-    fontFamily: Fonts.lexend.regular,
-    borderWidth: 2,
-    borderColor: 'rgba(249, 196, 6, 0.2)',
-  },
-  section: {
-    marginBottom: 32,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 16,
-  },
-  sectionTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontFamily: Fonts.lexend.bold,
-  },
-  viewAllText: {
-    color: '#f9c406',
-    fontSize: 12,
-    fontFamily: Fonts.lexend.bold,
-    letterSpacing: 1,
-  },
-  horizontalScroll: {
-    paddingLeft: 20,
-    paddingRight: 10,
-  },
-  electiveCard: {
-    width: 240,
-    borderRadius: 24,
-    padding: 20,
-    marginRight: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    // shadow emulation
-    shadowColor: '#f9c406',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  electiveAddIcon: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    opacity: 0.4,
-  },
-  electiveIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(249, 196, 6, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  electiveTitle: {
-    fontSize: 17,
-    fontFamily: Fonts.lexend.bold,
-    lineHeight: 22,
-  },
-  electiveInfo: {
-    fontSize: 12,
-    fontFamily: Fonts.lexend.medium,
-    color: 'rgba(255,255,255,0.4)',
-    marginTop: 4,
-  },
-  tag: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    marginTop: 16,
-  },
-  tagText: {
-    fontSize: 10,
-    fontFamily: Fonts.lexend.bold,
-  },
-  deptList: {
-    paddingHorizontal: 20,
-    gap: 16,
-  },
-  deptItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 20,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  deptLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-  },
-  deptIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: 'rgba(249, 196, 6, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(249, 196, 6, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deptName: {
-    fontSize: 18,
-    fontFamily: Fonts.lexend.bold,
-  },
-  deptInfo: {
-    fontSize: 14,
-    fontFamily: Fonts.lexend.regular,
-    color: 'rgba(255,255,255,0.5)',
-    marginTop: 2,
-  }
+  container: { flex: 1 },
+  top: { paddingHorizontal: 24, gap: 6, paddingBottom: 12 },
+  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold },
+  sub: { fontSize: 15, fontFamily: Fonts.lexend.regular },
+  search: { marginTop: 12, height: 52, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: Fonts.lexend.regular },
+  row: { borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  code: { fontSize: 13, fontFamily: Fonts.lexend.bold },
+  name: { fontSize: 16, fontFamily: Fonts.lexend.semiBold, marginTop: 2 },
+  registered: { fontSize: 13, fontFamily: Fonts.lexend.semiBold },
+  addBtn: { minWidth: 84, height: 44, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14 },
+  addText: { fontSize: 14, fontFamily: Fonts.lexend.bold },
+  sticky: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, borderTopWidth: 1 },
+  confirmRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  confirmCode: { fontSize: 15, fontFamily: Fonts.lexend.bold, width: 84 },
+  confirmName: { flex: 1, fontSize: 14, fontFamily: Fonts.lexend.regular },
+  resultBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 16 },
+  badge: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
+  resultTitle: { fontSize: 26, letterSpacing: -0.4, fontFamily: Fonts.lexend.extraBold, textAlign: 'center' },
+  resultText: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular, textAlign: 'center' },
+  footer: { paddingHorizontal: 24, paddingBottom: 16 },
 });
