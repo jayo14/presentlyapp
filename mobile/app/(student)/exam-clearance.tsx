@@ -1,163 +1,111 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Alert, Linking } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View, Text, ScrollView, ActivityIndicator, Linking, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
-import { ChevronLeft, ShieldCheck, Download, AlertCircle, CheckCircle2, X } from 'lucide-react-native';
-import Fonts from '@/constants/fonts';
-import { useState, useEffect } from 'react';
 import { api } from '@/services/api';
-import Svg, { Circle } from 'react-native-svg';
-
-const { width } = Dimensions.get('window');
+import { useTheme } from '@/hooks/useTheme';
+import { Ring, ProgressBar, ATTENDANCE_LIMIT } from '@/components/Meter';
+import { StatusPill } from '@/components/Chip';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import Fonts from '@/constants/fonts';
+import { radius } from '@/constants/layout';
 
 export default function ExamClearanceScreen() {
-  const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
-  const [clearances, setClearances] = useState<any[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [rows, setRows] = useState<any[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchClearances();
+    (async () => {
+      try {
+        const data: any = await api.examClearance.list();
+        setRows(Array.isArray(data) ? data : data.results || []);
+      } catch {
+        setFailed(true);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
-  const fetchClearances = async () => {
+  const certificate = async (id: string) => {
+    setBusyId(id);
+    setMessage(null);
     try {
-      setLoading(true);
-      const data: any = await api.examClearance.list();
-      setClearances(Array.isArray(data) ? data : (data.results || []));
-    } catch (e) {
-      console.error(e);
+      const resp: any = await api.examClearance.getCertificate(id);
+      if (resp?.url) Linking.openURL(resp.url);
+      else setMessage('Your certificate is still being prepared. Check back shortly.');
+    } catch {
+      setMessage('Could not get the certificate. Try again.');
     } finally {
-      setLoading(false);
+      setBusyId(null);
     }
   };
 
-  const calculateCertificate = async (id: string) => {
-      try {
-          const resp: any = await api.examClearance.getCertificate(id);
-          if (resp.url) {
-              Linking.openURL(resp.url);
-          } else {
-             Alert.alert('Processing', 'Your certificate is being generated. Please check back in a moment.');
-          }
-      } catch {
-          Alert.alert('Error', 'Failed to generate certificate.');
-      }
-  };
-
-  const circumference = 2 * Math.PI * 40;
+  const average = rows.length ? rows.reduce((n, c) => n + (c.attendance_percentage || 0), 0) / rows.length : 0;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backButton}>
-          <ChevronLeft size={28} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Exam Clearance</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : clearances.length === 0 ? (
-        <View style={styles.center}>
-          <ShieldCheck size={64} color={colors.textSecondary} opacity={0.3} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No Clearance Found</Text>
-          <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>Your attendance records have not been analyzed for exam clearance yet.</Text>
-          <TouchableOpacity style={[styles.refreshBtn, { backgroundColor: colors.primary }]} onPress={fetchClearances}>
-              <Text style={styles.refreshBtnText}>Refresh Status</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={[styles.infoCard, { backgroundColor: isDark ? '#1A1A1A' : '#F9FAFB' }]}>
-              <AlertCircle size={20} color={colors.primary} />
-              <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-                  You need a minimum of 75% attendance to qualify for each exam.
-              </Text>
-          </View>
-
-          {clearances.map((c, i) => {
-            const percentage = Math.round(c.attendance_percentage || 0);
-            const isCleared = c.status === 'CLEARED' || percentage >= 75;
-            const strokeDashoffset = circumference - (percentage / 100) * circumference;
-
-            return (
-              <View key={i} style={[styles.card, { backgroundColor: isDark ? '#1A1A1A' : '#FFFFFF', borderColor: isDark ? 'rgba(255,255,255,0.05)' : '#E2E8F0' }]}>
-                <View style={styles.cardMain}>
-                    <View style={styles.progressContainer}>
-                        <Svg width="60" height="60" viewBox="0 0 100 100">
-                            <Circle cx="50" cy="50" r="40" stroke={isDark ? '#333' : '#F1F5F9'} strokeWidth="8" fill="none" />
-                            <Circle 
-                                cx="50" cy="50" r="40" 
-                                stroke={isCleared ? colors.primary : '#EF4444'} 
-                                strokeWidth="8" fill="none" 
-                                strokeDasharray={`${circumference} ${circumference}`}
-                                strokeDashoffset={strokeDashoffset}
-                                strokeLinecap="round" transform="rotate(-90 50 50)" 
-                            />
-                        </Svg>
-                        <View style={styles.progressTextOverlay}>
-                            <Text style={[styles.progressValText, { color: colors.text }]}>{percentage}%</Text>
-                        </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="" fallback="/(student)/analytics" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 16 }} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.title, { color: colors.text }]}>Exam clearance</Text>
+        <Text style={[styles.sub, { color: colors.textSecondary }]}>
+          You need at least {ATTENDANCE_LIMIT}% attendance in a course to sit its exam.
+        </Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+        ) : failed ? (
+          <EmptyState title="Could not load clearance" message="Check your connection and try again." />
+        ) : rows.length === 0 ? (
+          <EmptyState title="Nothing to show yet" message="Clearance appears once you have registered courses and attended classes." />
+        ) : (
+          <>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
+              <Ring percent={average} size={88} />
+              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Average across {rows.length} courses</Text>
+            </View>
+            {message ? <Text style={[styles.message, { color: colors.warning }]}>{message}</Text> : null}
+            {rows.map((c, i) => {
+              const pct = Math.round(c.attendance_percentage || 0);
+              const cleared = c.status === 'CLEARED' || pct >= ATTENDANCE_LIMIT;
+              return (
+                <View key={c.id ?? i} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 12 }]}>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.code, { color: colors.text }]}>{c.course_code}</Text>
+                      <Text style={[styles.name, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {c.course_name}
+                      </Text>
                     </View>
-                    
-                    <View style={styles.cardInfo}>
-                        <Text style={[styles.courseCode, { color: colors.text }]}>{c.course_code}</Text>
-                        <Text style={[styles.courseName, { color: colors.textSecondary }]} numberOfLines={1}>{c.course_name}</Text>
-                        <View style={styles.badgeRow}>
-                            <View style={[styles.statusBadge, { backgroundColor: isCleared ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)' }]}>
-                                {isCleared ? <CheckCircle2 size={12} color="#10B981" /> : <X size={12} color="#EF4444" />}
-                                <Text style={[styles.statusText, { color: isCleared ? '#10B981' : '#EF4444' }]}>
-                                    {isCleared ? 'Cleared' : 'Not Cleared'}
-                                </Text>
-                            </View>
-                        </View>
-                    </View>
-
-                    {isCleared && (
-                        <TouchableOpacity 
-                            style={[styles.downloadBtn, { backgroundColor: colors.primary + '15' }]}
-                            onPress={() => calculateCertificate(c.id)}
-                        >
-                            <Download size={22} color={colors.primary} />
-                        </TouchableOpacity>
-                    )}
+                    <StatusPill label={cleared ? 'Cleared' : 'Not cleared'} tone={cleared ? 'success' : 'warning'} />
+                  </View>
+                  <ProgressBar percent={pct} warn={!cleared} />
+                  <Text style={[styles.name, { color: colors.textMuted }]}>{pct}% attendance</Text>
+                  {cleared && c.id ? (
+                    <Button title="Get certificate" variant="outline" size="sm" onPress={() => certificate(String(c.id))} loading={busyId === String(c.id)} />
+                  ) : null}
                 </View>
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
+              );
+            })}
+          </>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontFamily: Fonts.lexend.bold },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-  emptyTitle: { fontSize: 20, fontFamily: Fonts.lexend.bold, marginTop: 20 },
-  emptyDesc: { fontSize: 14, fontFamily: Fonts.lexend.regular, textAlign: 'center', marginTop: 8 },
-  refreshBtn: { marginTop: 32, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  refreshBtnText: { color: '#0A0A0A', fontFamily: Fonts.lexend.bold },
-  scrollContent: { padding: 20 },
-  infoCard: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, marginBottom: 24, alignItems: 'center' },
-  infoText: { flex: 1, fontSize: 13, fontFamily: Fonts.lexend.medium, lineHeight: 18 },
-  card: { borderRadius: 20, padding: 16, marginBottom: 16, borderWidth: 1, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8 },
-  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  progressContainer: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
-  progressTextOverlay: { position: 'absolute' },
-  progressValText: { fontSize: 12, fontFamily: Fonts.lexend.bold },
-  cardInfo: { flex: 1 },
-  courseCode: { fontSize: 16, fontFamily: Fonts.lexend.bold, marginBottom: 2 },
-  courseName: { fontSize: 13, fontFamily: Fonts.lexend.regular, marginBottom: 8 },
-  badgeRow: { flexDirection: 'row' },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  statusText: { fontSize: 11, fontFamily: Fonts.lexend.bold },
-  downloadBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold },
+  sub: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular },
+  card: { borderRadius: radius.card, borderWidth: 1, padding: 16 },
+  cardTitle: { fontSize: 16, fontFamily: Fonts.lexend.bold },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  code: { fontSize: 16, fontFamily: Fonts.lexend.bold },
+  name: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  message: { fontSize: 14, fontFamily: Fonts.lexend.medium },
 });

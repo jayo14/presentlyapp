@@ -16,7 +16,6 @@ export default function StudentLayout() {
       <Tabs.Screen name="mark-attendance" options={{ tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="analytics" />
       <Tabs.Screen name="profile" />
-      <Tabs.Screen name="history" options={{ href: null }} />
       <Tabs.Screen name="attendance-success" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
