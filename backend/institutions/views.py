@@ -1,5 +1,6 @@
 import json
 from utils.net import get_client_ip
+from .tasks.session_tasks import notify_session_created_task
 import requests
 import uuid
 from rest_framework import viewsets, status, permissions
@@ -2063,70 +2064,21 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         return super().get_object()
 
     def perform_create(self, serializer):
-        """Create session and notify enrolled students"""
+        """Create session and queue notifications for enrolled students"""
         session = serializer.save()
-        
-        # Notify all enrolled students about the new session
-        from notifications.models import Notification, NotificationType
-        from notifications.services import NotificationService
-        
-        try:
-            # Get all enrolled students for this course
-            enrolled_students = CourseEnrollment.objects.filter(
-                course=session.course,
-                is_active=True
-            ).select_related('student')
-            
-            # Create notifications for each enrolled student
-            for enrollment in enrolled_students:
-                student = enrollment.student
-                
-                # Create in-app notification
-                notification = Notification.objects.create(
-                    user=student,
-                    title=f"New Session: {session.course.code}",
-                    message=f"A new attendance session has been created for {session.course.title}. Session starts at {session.start_time.strftime('%I:%M %p')}.",
-                    notification_type=NotificationType.SESSION_STARTED,
-                    data={
-                        'session_id': str(session.id),
-                        'course_id': str(session.course.id),
-                        'course_code': session.course.code,
-                        'course_name': session.course.title,
-                        'session_code': session.session_code,
-                        'venue_name': session.venue.name if session.venue else None,
-                        'start_time': session.start_time.isoformat(),
-                        'end_time': session.end_time.isoformat(),
-                    }
-                )
-                
-                # Send push notification
-                NotificationService.send_push_notification(
-                    user=student,
-                    title=notification.title,
-                    message=notification.message,
-                    data=notification.data,
-                    notification_type=NotificationType.SESSION_STARTED
-                )
+        session_id = session.id
 
-                # Send email notification
-                send_session_live_email(
-                    to=student.email,
-                    first_name=student.full_name.split(' ')[0],
-                    course_code=session.course.code,
-                    course_name=session.course.title,
-                    lecturer_name=session.course.lecturer.full_name if session.course.lecturer else "Lecturer",
-                    room_location=session.venue.name if session.venue else "Main Hall",
-                    session_time=session.start_time.strftime('%I:%M %p'),
-                    minutes_remaining=max(int((session.end_time - timezone.now()).total_seconds() // 60), 0),
-                    closes_at=session.end_time.strftime('%I:%M %p'),
-                    mark_url=f"{settings.FRONTEND_URL}/check-in/{session.session_code}",
-                )
-                
-            logger.info(f"Sent notifications to {enrolled_students.count()} students for session {session.id}")
-        except Exception as e:
-            logger.error(f"Error sending session notifications: {str(e)}")
-            # Don't fail session creation if notifications fail
-    
+        def _queue_notifications():
+            try:
+                if str(getattr(settings, 'CELERY_BROKER_URL', '')).startswith('memory'):
+                    notify_session_created_task.apply(args=[session_id])
+                else:
+                    notify_session_created_task.delay(session_id)
+            except Exception as exc:
+                logger.error("Could not queue session notifications for %s: %s", session_id, exc)
+
+        transaction.on_commit(_queue_notifications)
+
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):
             return self.queryset.model.objects.none()
