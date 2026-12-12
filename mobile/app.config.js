@@ -32,8 +32,7 @@ export default ({ config }) => {
       permissions: [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "CAMERA",
-        "RECORD_AUDIO"
+        "CAMERA"
       ]
     },
     web: {
@@ -46,10 +45,15 @@ export default ({ config }) => {
       [
         "expo-location",
         {
-          locationAlwaysPermission: "Allow Presently to use your location even in the background for attendance verification."
+          locationWhenInUsePermission: "Presently needs your location to verify your attendance in class."
         }
       ],
-      "expo-camera",
+      [
+        "expo-camera",
+        {
+          recordAudioAndroid: false
+        }
+      ],
       "expo-sensors"
     ],
     experiments: {
