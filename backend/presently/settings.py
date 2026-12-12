@@ -173,6 +173,13 @@ if os.environ.get('REDIS_URL'):
 else:
     # In development without Redis, use locmem cache
     # Note: Rate limiting may not work reliably with locmem in multi-process environments
+    if not DEBUG and 'test' not in sys.argv:
+        import warnings
+        warnings.warn(
+            'REDIS_URL is not set: rate limits, OTP lockouts and task locks are per-process and '
+            'will not be shared between gunicorn workers.',
+            RuntimeWarning,
+        )
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
