@@ -7,6 +7,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from openpyxl import Workbook
+from utils.sanitize import safe_row
 from openpyxl.styles import Font, Border, Side, Alignment, PatternFill
 from institutions.models import Course, Attendance, AttendanceSession, CourseEnrollment
 
@@ -30,7 +31,7 @@ def generate_attendance_csv(course_id, date_from=None, date_to=None):
         header.append(session.start_time.strftime('%Y-%m-%d'))
     header.append('Total Present')
     header.append('Percentage')
-    writer.writerow(header)
+    writer.writerow(safe_row(header))
 
     for enrollment in enrollments:
         student = enrollment.student
@@ -45,7 +46,7 @@ def generate_attendance_csv(course_id, date_from=None, date_to=None):
         row.append(present_count)
         percentage = (present_count / len(sessions) * 100) if sessions else 0
         row.append(f"{percentage:.1f}%")
-        writer.writerow(row)
+        writer.writerow(safe_row(row))
     
     return output.getvalue()
 
@@ -76,7 +77,7 @@ def generate_attendance_excel(course_id, date_from=None, date_to=None):
         headers.append(session.start_time.strftime('%b %d'))
     headers.extend(['Total', '%'])
     
-    ws.append(headers)
+    ws.append(safe_row(headers))
     for cell in ws[2]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill(start_color="F5C518", end_color="F5C518", fill_type="solid")
@@ -97,7 +98,7 @@ def generate_attendance_excel(course_id, date_from=None, date_to=None):
         percentage = (present_count / len(sessions)) if sessions else 0
         row_data.append(percentage)
         
-        ws.append(row_data)
+        ws.append(safe_row(row_data))
         
         # Color coding for percentage
         percent_cell = ws.cell(row=ws.max_row, column=ws.max_column)

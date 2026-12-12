@@ -1,4 +1,5 @@
 import csv
+from utils.sanitize import safe_row
 import io
 from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
@@ -181,10 +182,10 @@ class SystemLogsExportCsvView(APIView):
 
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(['Timestamp', 'Level', 'Event Type', 'Action', 'User Name', 'User Email', 'User Role', 'IP Address', 'Details'])
+        writer.writerow(safe_row(['Timestamp', 'Level', 'Event Type', 'Action', 'User Name', 'User Email', 'User Role', 'IP Address', 'Details']))
 
         for log in queryset:
-            writer.writerow([
+            writer.writerow(safe_row([
                 log.timestamp.isoformat() if log.timestamp else '',
                 log.level,
                 log.event_type,
@@ -194,7 +195,7 @@ class SystemLogsExportCsvView(APIView):
                 log.user.role if log.user else '',
                 log.ip_address or '',
                 log.details or '',
-            ])
+            ]))
 
         response = HttpResponse(output.getvalue(), content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="presently-audit-logs.csv"'
@@ -357,7 +358,7 @@ class EmailDeliveryLogsExportCsvView(APIView):
 
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow([
+        writer.writerow(safe_row([
             'Created At',
             'Provider',
             'Status',
@@ -367,10 +368,10 @@ class EmailDeliveryLogsExportCsvView(APIView):
             'Recipients',
             'Duration (ms)',
             'Error Message',
-        ])
+        ]))
 
         for log in queryset:
-            writer.writerow([
+            writer.writerow(safe_row([
                 log.created_at.isoformat() if log.created_at else '',
                 log.provider,
                 log.status,
@@ -380,7 +381,7 @@ class EmailDeliveryLogsExportCsvView(APIView):
                 '; '.join(log.recipients or []),
                 log.duration_ms or '',
                 log.error_message or '',
-            ])
+            ]))
 
         response = HttpResponse(output.getvalue(), content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="presently-email-delivery-logs.csv"'
