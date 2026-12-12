@@ -740,7 +740,7 @@ class PublicSessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = AttendanceSession
         fields = [
-            'id', 'course', 'course_code', 'course_name', 'venue_name',
+            'id', 'course', 'course_code', 'course_name', 'venue_name', 'session_code',
             'start_time', 'end_time', 'is_active', 'is_within_time', 'location_radius',
         ]
         read_only_fields = fields

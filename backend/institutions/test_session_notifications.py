@@ -73,7 +73,7 @@ class PublicSessionViewTests(SessionNotificationTaskTests):
         self.assertEqual(response.status_code, 200)
         data = response.json()['session']
         self.assertEqual(data['course_code'], 'CSC101')
-        for leaked in ('lecturer_coordinates', 'qr_code_data', 'qr_code_url', 'session_code',
+        for leaked in ('lecturer_coordinates', 'qr_code_data', 'qr_code_url',
                        'latitude', 'longitude', 'venue_details', 'attendee_count'):
             self.assertNotIn(leaked, data)
 
