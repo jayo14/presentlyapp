@@ -2,6 +2,16 @@ import math
 from attendance.models import AttendanceSubmission
 
 
+def _haversine_metres(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Return the great-circle distance in metres between two GPS coordinates."""
+    R = 6_371_000  # Earth's radius in metres
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
 def _server_recompute_score(session, payload: dict) -> tuple:
     """
     Re-compute a confidence score from the server's perspective.
@@ -27,12 +37,12 @@ def _server_recompute_score(session, payload: dict) -> tuple:
         }
 
     if lecturer_coords and student_lat is not None and student_lng is not None:
-        R = 6_371_000
-        phi1, phi2 = math.radians(float(lecturer_coords.get('lat', 0))), math.radians(float(student_lat))
-        dphi = math.radians(float(student_lat) - float(lecturer_coords.get('lat', 0)))
-        dlambda = math.radians(float(student_lng) - float(lecturer_coords.get('lng', 0)))
-        a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
-        distance = R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+        distance = _haversine_metres(
+            float(lecturer_coords.get('lat', 0)),
+            float(lecturer_coords.get('lng', 0)),
+            float(student_lat),
+            float(student_lng),
+        )
 
         radius = getattr(session, 'allowed_radius_meters', None) or 50
         if distance > radius:

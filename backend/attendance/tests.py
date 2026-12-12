@@ -10,8 +10,7 @@ from institutions.models import (
     Course, CourseEnrollment, AttendanceSession, Venue,
 )
 from .models import AttendanceSubmission, AttendanceRecord
-from .views import _haversine_metres
-from .scoring import _server_recompute_score, _determine_verdict
+from .scoring import _haversine_metres, _server_recompute_score, _determine_verdict
 from .tasks import score_submission_task
 import datetime
 
