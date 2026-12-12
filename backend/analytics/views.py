@@ -1,6 +1,6 @@
 import csv
 import io
-from utils.tenancy import scope_for_admin
+from utils.tenancy import scope_courses, scope_for_admin
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -295,9 +295,9 @@ class AdminDashboardAnalyticsView(APIView):
             return Response({'success': False, 'error': 'Admin access required.'}, status=403)
 
         users_qs = scope_for_admin(User.objects.all(), user, 'institution_id')
-        courses_qs = scope_for_admin(Course.objects.all(), user, 'department__institution_id')
-        sessions_qs = scope_for_admin(AttendanceSession.objects.all(), user, 'course__department__institution_id')
-        attendance_qs = scope_for_admin(Attendance.objects.all(), user, 'session__course__department__institution_id')
+        courses_qs = scope_courses(Course.objects.all(), user, '')
+        sessions_qs = scope_courses(AttendanceSession.objects.all(), user, 'course__')
+        attendance_qs = scope_courses(Attendance.objects.all(), user, 'session__course__')
 
         total_users = users_qs.count()
         students = users_qs.filter(role=UserRole.STUDENT).count()
@@ -358,7 +358,7 @@ class CourseAttendanceAnalyticsView(APIView):
         user = request.user
         if user.role not in [UserRole.LECTURER, UserRole.ADMIN] and not course.is_user_lecturer(user):
             return Response({'error': 'Permission denied'}, status=403)
-        if not scope_for_admin(Course.objects.filter(id=course.id), user, 'department__institution_id').exists():
+        if not scope_courses(Course.objects.filter(id=course.id), user, '').exists():
             return Response({'error': 'Permission denied'}, status=403)
 
         # Optional date-range filters

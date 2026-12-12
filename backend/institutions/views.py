@@ -1,7 +1,7 @@
 import json
 from django.shortcuts import get_object_or_404
 from utils.net import get_client_ip
-from utils.tenancy import admin_institution_id, scope_for_admin
+from utils.tenancy import TenantWriteMixin, admin_institution_id, course_institution_ids, guard_tenant_write, scope_courses, scope_for_admin
 from utils.uploads import InvalidImage, validate_image_upload
 from utils.auth_cookies import (
     clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
@@ -1308,7 +1308,8 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class CollegeViewSet(viewsets.ModelViewSet):
+class CollegeViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for College CRUD"""
     queryset = College.objects.all()
     serializer_class = CollegeSerializer
@@ -1343,7 +1344,8 @@ class CollegeViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class DepartmentViewSet(viewsets.ModelViewSet):
+class DepartmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for Department CRUD"""
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
@@ -1404,7 +1406,8 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class VenueViewSet(viewsets.ModelViewSet):
+class VenueViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for Venue CRUD"""
     queryset = Venue.objects.all()
     serializer_class = VenueSerializer
@@ -1512,7 +1515,8 @@ class VenueViewSet(viewsets.ModelViewSet):
         })
 
 
-class SpatialFeatureViewSet(viewsets.ModelViewSet):
+class SpatialFeatureViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """
     Canonical production-grade ViewSet for SpatialFeature management.
     Supports filtering by category, institution, parent, status, search.
@@ -1563,6 +1567,8 @@ class SpatialFeatureViewSet(viewsets.ModelViewSet):
                 Q(name__icontains=search) | Q(code__icontains=search) | Q(description__icontains=search)
             )
 
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
     @action(detail=False, methods=['get'], url_path='export-geojson')
@@ -1639,7 +1645,7 @@ class SpatialFeatureViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_207_MULTI_STATUS if errors else status.HTTP_201_CREATED)
 
 
-class CourseViewSet(viewsets.ModelViewSet):
+class CourseViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Course CRUD"""
     queryset = Course.objects.all()
     serializer_class = CourseSerializer
@@ -1705,12 +1711,13 @@ class CourseViewSet(viewsets.ModelViewSet):
         else:
             # Non-lecturers (admins) only see active courses
             queryset = queryset.filter(is_active=True)
-            queryset = scope_for_admin(queryset, self.request.user, 'department__institution_id')
+            queryset = scope_courses(queryset, self.request.user, '')
             
         return queryset.distinct()
 
     def perform_create(self, serializer):
         """Auto-assign the lecturer if the user is a lecturer"""
+        self.tenant_guard(serializer)
         if self.request.user.role == UserRole.LECTURER:
             course = serializer.save(lecturer=self.request.user)
             from .models import CourseMembership
@@ -1941,7 +1948,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         return Response({'success': True, 'memberships': serializer.data})
 
 
-class CourseEnrollmentViewSet(viewsets.ModelViewSet):
+class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Course Enrollment CRUD"""
     queryset = CourseEnrollment.objects.all()
     serializer_class = CourseEnrollmentSerializer
@@ -1979,11 +1986,12 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
                 models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
             )
         
-        queryset = scope_for_admin(queryset, self.request.user, 'course__department__institution_id')
+        queryset = scope_courses(queryset, self.request.user, 'course__')
         return queryset.select_related('student', 'course')
     
     def perform_create(self, serializer):
         """Handle enrollment creation"""
+        self.tenant_guard(serializer)
         # Students can only enroll themselves
         if self.request.user.role == UserRole.STUDENT:
             serializer.save(student=self.request.user)
@@ -2075,7 +2083,7 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
         })
 
 
-class AttendanceSessionViewSet(viewsets.ModelViewSet):
+class AttendanceSessionViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Attendance Session CRUD"""
     queryset = AttendanceSession.objects.all()
     serializer_class = AttendanceSessionSerializer
@@ -2112,6 +2120,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         """Create session and queue notifications for enrolled students"""
+        self.tenant_guard(serializer)
         session = serializer.save()
         session_id = session.id
 
@@ -2161,7 +2170,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                     models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
                 )
         
-        return scope_for_admin(queryset, self.request.user, 'course__department__institution_id')
+        return scope_courses(queryset, self.request.user, 'course__')
     
     def get_object(self):
         obj = super().get_object()
@@ -2383,7 +2392,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
                 models.Q(session__course__lecturer=user) | models.Q(session__course_id__in=member_course_ids)
             )
 
-        return scope_for_admin(queryset, user, 'session__course__department__institution_id')
+        return scope_courses(queryset, user, 'session__course__')
 
 
 @api_view(['GET'])
@@ -2491,7 +2500,7 @@ def lecturer_dashboard_summary(request):
     })
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for User management (Admin only)"""
     queryset = User.objects.all()
     serializer_class = UserProfileSerializer
@@ -2822,7 +2831,7 @@ def public_check_in_view(request, session_code):
 
         return perform_attendance_check_in(request, session, method='Magic Link')
 
-class TimetableViewSet(viewsets.ModelViewSet):
+class TimetableViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for managing Timetable entries"""
     queryset = Timetable.objects.filter(is_active=True)
     serializer_class = TimetableSerializer
@@ -2854,13 +2863,14 @@ class TimetableViewSet(viewsets.ModelViewSet):
                 return self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department').filter(
                     models.Q(course__lecturer=user) | models.Q(course_id__in=member_course_ids)
                 )
-        return scope_for_admin(
+        return scope_courses(
             self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department'),
             user,
-            'course__department__institution_id',
+            'course__',
         )
 
     def perform_create(self, serializer):
+        self.tenant_guard(serializer)
         serializer.save(created_by=self.request.user)
 
     @action(detail=False, methods=['GET'])
