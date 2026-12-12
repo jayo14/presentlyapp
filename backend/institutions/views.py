@@ -77,6 +77,13 @@ def _rate_limit_client_ip(group, request):
     return _get_client_ip(request)
 
 
+OTP_MAX_ATTEMPTS = 5
+
+
+def _otp_attempts_key(user):
+    return 'otp_attempts:{}'.format(user.pk)
+
+
 def _request_email(request):
     try:
         data = request.data
@@ -553,11 +560,16 @@ def send_verification_email(user, otp_code):
         raise
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def send_verification_otp_view(request):
     """Send OTP to user's email for verification"""
-    email = request.data.get('email')
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
     
     if not email:
         return Response({
@@ -566,7 +578,7 @@ def send_verification_otp_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
     
     try:
-        user = User.objects.get(email=email)
+        user = User.objects.get(email__iexact=email)
         
         if user.email_verified:
             return Response({
@@ -576,6 +588,7 @@ def send_verification_otp_view(request):
         
         # Invalidate old OTPs
         EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+        cache.delete(_otp_attempts_key(user))
         
         # Create new OTP
         otp_obj = EmailVerificationOTP.create_otp(user)
@@ -611,9 +624,10 @@ def send_verification_otp_view(request):
         
     except User.DoesNotExist:
         return Response({
-            'success': False,
-            'error': 'User not found'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'success': True,
+            'message': 'If an account exists for this email, a verification code has been sent.',
+            'expires_in': 900
+        }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({
             'success': False,
@@ -623,12 +637,17 @@ def send_verification_otp_view(request):
 
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def verify_email_otp_view(request):
     """Verify email using OTP"""
-    email = request.data.get('email')
-    otp = request.data.get('otp')
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
+    otp = str(request.data.get('otp') or '').strip()
     
     if not all([email, otp]):
         return Response({
@@ -637,7 +656,7 @@ def verify_email_otp_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
     
     try:
-        user = User.objects.get(email=email)
+        user = User.objects.get(email__iexact=email)
         
         if user.email_verified:
             return Response({
@@ -645,6 +664,15 @@ def verify_email_otp_view(request):
                 'error': 'Email is already verified'
             }, status=status.HTTP_400_BAD_REQUEST)
         
+        attempts_key = _otp_attempts_key(user)
+        if cache.get(attempts_key, 0) >= OTP_MAX_ATTEMPTS:
+            EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+            return Response({
+                'success': False,
+                'error': 'Too many incorrect attempts. Please request a new code.',
+                'code': 'OTP_ATTEMPTS_EXCEEDED',
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         # Get the latest valid OTP
         otp_obj = EmailVerificationOTP.objects.filter(
             user=user,
@@ -653,6 +681,11 @@ def verify_email_otp_view(request):
         ).order_by('-created_at').first()
         
         if not otp_obj:
+            try:
+                cache.add(attempts_key, 0, 900)
+                cache.incr(attempts_key)
+            except Exception:
+                pass
             return Response({
                 'success': False,
                 'error': 'Invalid OTP code'
@@ -697,8 +730,8 @@ def verify_email_otp_view(request):
     except User.DoesNotExist:
         return Response({
             'success': False,
-            'error': 'User not found'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'error': 'Invalid OTP code'
+        }, status=status.HTTP_400_BAD_REQUEST)
 
 
 
