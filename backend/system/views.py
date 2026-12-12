@@ -1,5 +1,6 @@
 import csv
 from utils.sanitize import safe_row
+from utils.tenancy import admin_institution_id, scope_courses, scope_for_admin
 import io
 from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
@@ -29,9 +30,22 @@ def _is_admin_user(user) -> bool:
     return user.role == UserRole.ADMIN and user.institution_id is None
 
 
+def _is_any_admin(user) -> bool:
+    return bool(user and user.is_authenticated and (getattr(user, 'is_superuser', False) or user.role == UserRole.ADMIN))
+
+
 class IsPlatformAdmin(BasePermission):
     def has_permission(self, request, view):
         return _is_admin_user(request.user)
+
+
+class IsAnyAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return _is_any_admin(request.user)
+
+
+def _scoped_logs(queryset, user):
+    return scope_for_admin(queryset, user, 'user__institution_id')
 
 
 def _latest_system_metrics_snapshot():
@@ -60,13 +74,14 @@ def _platform_health_from_snapshot(snapshot):
     }
 
 class SystemStatsView(APIView):
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, IsAnyAdmin]
 
     def get(self, request):
-        total_users = User.objects.count()
-        active_venues = Venue.objects.filter(is_active=True).count()
-        total_sessions = AttendanceSession.objects.count()
-        security_alerts = SystemLog.objects.filter(level__in=['warning', 'error']).count()
+        user = request.user
+        total_users = scope_for_admin(User.objects.all(), user, 'institution_id').count()
+        active_venues = scope_for_admin(Venue.objects.filter(is_active=True), user, 'institution_id').count()
+        total_sessions = scope_courses(AttendanceSession.objects.all(), user, 'course__').count()
+        security_alerts = _scoped_logs(SystemLog.objects.filter(level__in=['warning', 'error']), user).count()
 
         return Response({
             'total_users': total_users,
@@ -76,7 +91,7 @@ class SystemStatsView(APIView):
         })
 
 class SystemActivityView(APIView):
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, IsAnyAdmin]
 
     def get(self, request):
         today = timezone.now().date()
@@ -84,8 +99,8 @@ class SystemActivityView(APIView):
 
         for i in range(6, -1, -1):
             date = today - timedelta(days=i)
-            active_users = User.objects.filter(last_login__date=date).count()
-            sessions = AttendanceSession.objects.filter(start_time__date=date).count()
+            active_users = scope_for_admin(User.objects.filter(last_login__date=date), request.user, 'institution_id').count()
+            sessions = scope_courses(AttendanceSession.objects.filter(start_time__date=date), request.user, 'course__').count()
 
             activity_data.append({
                 'name': date.strftime('%a'),
@@ -96,10 +111,10 @@ class SystemActivityView(APIView):
         return Response(activity_data)
 
 class SystemAlertsView(APIView):
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, IsAnyAdmin]
 
     def get(self, request):
-        alerts = SystemLog.objects.filter(level__in=['warning', 'error']).order_by('-timestamp')[:5]
+        alerts = _scoped_logs(SystemLog.objects.filter(level__in=['warning', 'error']), request.user).order_by('-timestamp')[:5]
         data = []
         for alert in alerts:
             data.append({
@@ -172,21 +187,21 @@ def _apply_log_filters(queryset, params):
 
 
 class SystemLogsView(ListAPIView):
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, IsAnyAdmin]
     serializer_class = SystemLogSerializer
     queryset = SystemLog.objects.all()
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = _scoped_logs(super().get_queryset(), self.request.user)
         return _apply_log_filters(queryset, self.request.query_params)
 
 
 class SystemLogsExportCsvView(APIView):
     """Export system logs as CSV with the same filters as SystemLogsView."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAnyAdmin]
 
     def get(self, request):
-        queryset = SystemLog.objects.select_related('user').all()
+        queryset = _scoped_logs(SystemLog.objects.select_related('user').all(), request.user)
         queryset = _apply_log_filters(queryset, request.query_params)
 
         output = io.StringIO()
@@ -409,23 +424,27 @@ class AdminDashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not _is_admin_user(request.user):
+        if not _is_any_admin(request.user):
             return Response({'error': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
 
         from attendance.models import AttendanceAttemptLog
+        user = request.user
+        scoped = admin_institution_id(user) is not None
 
         now = timezone.now()
         today = now.date()
         yesterday = today - timedelta(days=1)
 
         # ── Attendance stats ──────────────────────────────────────────────
-        registered_students = User.objects.filter(role=UserRole.STUDENT).count()
-        lecturers = User.objects.filter(role=UserRole.LECTURER).count()
-        institutions = Institution.objects.filter(is_active=True).count()
-        active_campuses = Venue.objects.filter(is_active=True).count()
+        users_qs = scope_for_admin(User.objects.all(), user, 'institution_id')
+        registered_students = users_qs.filter(role=UserRole.STUDENT).count()
+        lecturers = users_qs.filter(role=UserRole.LECTURER).count()
+        institutions = scope_for_admin(Institution.objects.filter(is_active=True), user, 'id').count()
+        active_campuses = scope_for_admin(Venue.objects.filter(is_active=True), user, 'institution_id').count()
 
-        today_qs = Attendance.objects.filter(checked_in_at__date=today)
-        yesterday_qs = Attendance.objects.filter(checked_in_at__date=yesterday)
+        attendance_qs = scope_courses(Attendance.objects.all(), user, 'session__course__')
+        today_qs = attendance_qs.filter(checked_in_at__date=today)
+        yesterday_qs = attendance_qs.filter(checked_in_at__date=yesterday)
         today_checkins = today_qs.count()
         yesterday_checkins = yesterday_qs.count()
 
@@ -434,7 +453,7 @@ class AdminDashboardView(APIView):
         else:
             delta_pct = 0
 
-        live_sessions_qs = AttendanceSession.objects.filter(
+        live_sessions_qs = scope_courses(AttendanceSession.objects.all(), user, 'course__').filter(
             is_active=True,
             start_time__lte=now,
             end_time__gte=now,
@@ -446,7 +465,7 @@ class AdminDashboardView(APIView):
         gps_rate = round((gps_verified / today_checkins * 100), 1) if today_checkins > 0 else 100.0
 
         # System health: degraded if >5 recent errors, down if >20
-        recent_errors = SystemLog.objects.filter(
+        recent_errors = _scoped_logs(SystemLog.objects.all(), user).filter(
             level='error', timestamp__gte=now - timedelta(hours=1)
         ).count()
         if recent_errors > 20:
@@ -486,7 +505,7 @@ class AdminDashboardView(APIView):
         # they are only logged in AttendanceAttemptLog. Count log entries that have
         # a rejection reason and no corresponding Attendance record for the same
         # student+session (hard rejections, not flagged check-ins).
-        rejected_today = AttendanceAttemptLog.objects.filter(
+        rejected_today = scope_courses(AttendanceAttemptLog.objects.all(), user, 'session__course__').filter(
             created_at__date=today,
             rejected_reason__isnull=False,
         ).annotate(
@@ -499,17 +518,17 @@ class AdminDashboardView(APIView):
             )
         ).filter(has_attendance=False).count()
         late_today = today_qs.filter(status='LATE').count()
-        classes_completed = AttendanceSession.objects.filter(
+        classes_completed = scope_courses(AttendanceSession.objects.all(), user, 'course__').filter(
             end_time__date=today, end_time__lte=now
         ).count()
 
-        all_today_sessions = AttendanceSession.objects.filter(start_time__date=today)
+        all_today_sessions = scope_courses(AttendanceSession.objects.all(), user, 'course__').filter(start_time__date=today)
         enrolled_today = sum(
             s.course.enrollments.filter(is_active=True).count()
             for s in all_today_sessions
         )
         avg_pct = round((today_checkins / enrolled_today * 100)) if enrolled_today > 0 else 0
-        gps_failures_today = AttendanceAttemptLog.objects.filter(
+        gps_failures_today = scope_courses(AttendanceAttemptLog.objects.all(), user, 'session__course__').filter(
             created_at__date=today,
             rejected_reason__isnull=False,
         ).annotate(
@@ -523,10 +542,10 @@ class AdminDashboardView(APIView):
         ).filter(has_attendance=False).count()
 
         # ── Platform health ───────────────────────────────────────────────
-        snapshot = _latest_system_metrics_snapshot()
+        snapshot = None if scoped else _latest_system_metrics_snapshot()
         platform_health = _platform_health_from_snapshot(snapshot)
 
-        if snapshot is None:
+        if snapshot is None and not scoped:
             try:
                 from notifications.models import Notification
                 platform_health['notification_queue'] = Notification.objects.filter(is_read=False).count()
@@ -580,7 +599,7 @@ class AdminDashboardView(APIView):
                 platform_health['realtime_connections'] = 0
 
         # ── Recent activity ───────────────────────────────────────────────
-        recent_logs = SystemLog.objects.select_related('user').order_by('-timestamp')[:12]
+        recent_logs = _scoped_logs(SystemLog.objects.select_related('user'), user).order_by('-timestamp')[:12]
         activity = []
         for log in recent_logs:
             actor = log.user.full_name if log.user else 'System'
