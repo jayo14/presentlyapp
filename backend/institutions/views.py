@@ -1,4 +1,5 @@
 import json
+from utils.net import get_client_ip
 import requests
 import uuid
 from rest_framework import viewsets, status, permissions
@@ -59,18 +60,7 @@ auth_logger = logging.getLogger('auth_events')
 logger = logging.getLogger(__name__)
 
 
-def _get_client_ip(request) -> str:
-    forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    if forwarded_for:
-        client_ip = forwarded_for.split(',')[0].strip()
-        if client_ip:
-            return client_ip
-
-    forwarded_ip = request.META.get('HTTP_X_REAL_IP', '').strip()
-    if forwarded_ip:
-        return forwarded_ip
-
-    return request.META.get('REMOTE_ADDR', '').strip()
+_get_client_ip = get_client_ip
 
 
 def _rate_limit_client_ip(group, request):
@@ -810,11 +800,7 @@ def login_view(request):
             try:
                 from .tasks import process_login_security_async
 
-                x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-                if x_forwarded_for:
-                    ip_address = x_forwarded_for.split(',')[0]
-                else:
-                    ip_address = request.META.get('REMOTE_ADDR', '0.0.0.0')
+                ip_address = get_client_ip(request) or '0.0.0.0'
                 process_login_security_async.delay(
                     user_id=str(user.id),
                     ip_address=ip_address,

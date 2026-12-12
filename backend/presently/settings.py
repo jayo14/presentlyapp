@@ -299,6 +299,9 @@ CSRF_TRUSTED_ORIGINS = [
     "https://www.getpresently.com.ng",
 ]
 
+# Number of reverse proxies (Render, Cloudflare, ...) in front of the app that append to X-Forwarded-For
+TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))
+
 # Security Settings for Proxy (Render)
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

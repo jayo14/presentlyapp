@@ -21,6 +21,7 @@ from .serializers import (
     SessionConfigSerializer,
     SubmissionStatusSerializer,
 )
+from utils.net import get_client_ip
 from .tasks import score_submission_task
 
 logger = logging.getLogger(__name__)
@@ -43,11 +44,7 @@ class IsLecturer(BasePermission):
         )
 
 
-def _get_client_ip(request):
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        return x_forwarded_for.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR')
+_get_client_ip = get_client_ip
 
 
 def _get_session_cached(session_id):

@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.core.cache import cache
 
 from utils.tasks import IdempotentTask, task_idempotency_key
@@ -81,3 +81,27 @@ class IdempotentTaskTests(TestCase):
         cache.delete(task_idempotency_key("test", "expiring"))
         my_task(2)
         self.assertEqual(self.calls, [1, 2])
+
+
+class ClientIpTests(TestCase):
+    def _request(self, **meta):
+        from django.test import RequestFactory
+        return RequestFactory().get('/', **meta)
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_spoofed_leftmost_forwarded_ip_is_ignored(self):
+        from utils.net import get_client_ip
+        request = self._request(HTTP_X_FORWARDED_FOR='6.6.6.6, 203.0.113.9', REMOTE_ADDR='10.0.0.1')
+        self.assertEqual(get_client_ip(request), '203.0.113.9')
+
+    @override_settings(TRUSTED_PROXY_COUNT=0)
+    def test_no_trusted_proxy_uses_remote_addr(self):
+        from utils.net import get_client_ip
+        request = self._request(HTTP_X_FORWARDED_FOR='6.6.6.6', REMOTE_ADDR='10.0.0.1')
+        self.assertEqual(get_client_ip(request), '10.0.0.1')
+
+    @override_settings(TRUSTED_PROXY_COUNT=2)
+    def test_short_chain_falls_back_to_remote_addr(self):
+        from utils.net import get_client_ip
+        request = self._request(HTTP_X_FORWARDED_FOR='203.0.113.9', REMOTE_ADDR='10.0.0.1')
+        self.assertEqual(get_client_ip(request), '10.0.0.1')
