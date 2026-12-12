@@ -1,7 +1,7 @@
 import json
 from django.shortcuts import get_object_or_404
 from utils.net import get_client_ip
-from utils.tenancy import TenantWriteMixin, admin_institution_id, course_institution_ids, guard_tenant_write, scope_courses, scope_for_admin
+from utils.tenancy import TenantWriteMixin, admin_institution_id, course_institution_ids, guard_tenant_write, scope_courses, scope_for_admin, student_may_enroll
 from utils.uploads import InvalidImage, validate_image_upload
 from utils.auth_cookies import (
     clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
@@ -1994,6 +1994,8 @@ class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         self.tenant_guard(serializer)
         # Students can only enroll themselves
         if self.request.user.role == UserRole.STUDENT:
+            if not student_may_enroll(self.request.user, serializer.validated_data['course']):
+                raise PermissionDenied('This course belongs to a different institution.')
             serializer.save(student=self.request.user)
         else:
             serializer.save()
@@ -2022,6 +2024,12 @@ class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
                 'error': 'Course not found or inactive'
             }, status=status.HTTP_404_NOT_FOUND)
         
+        if not student_may_enroll(request.user, course):
+            return Response({
+                'success': False,
+                'error': 'This course belongs to a different institution.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
         # Check if already enrolled
         existing_enrollment = CourseEnrollment.objects.filter(
             student=request.user,

@@ -114,3 +114,10 @@ class TenantWriteMixin:
     def perform_update(self, serializer):
         self.tenant_guard(serializer)
         super().perform_update(serializer)
+
+
+def student_may_enroll(student, course) -> bool:
+    if not student.institution_id:
+        return True
+    ids = course_institution_ids(course)
+    return not ids or student.institution_id in ids
