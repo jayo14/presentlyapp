@@ -1,6 +1,7 @@
 import json
 from django.shortcuts import get_object_or_404
 from utils.net import get_client_ip
+from utils.tenancy import admin_institution_id, scope_for_admin
 from utils.uploads import InvalidImage, validate_image_upload
 from utils.auth_cookies import (
     clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
@@ -1302,6 +1303,8 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active institutions
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'id')
         return queryset
 
 
@@ -1335,6 +1338,8 @@ class CollegeViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active colleges
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
 
@@ -1394,6 +1399,8 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active departments
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
 
@@ -1463,6 +1470,8 @@ class VenueViewSet(viewsets.ModelViewSet):
         # Role-based access control
         # Superusers and ADMIN role see everything
         if user.is_superuser or user.role == UserRole.ADMIN:
+            if self.request.method not in permissions.SAFE_METHODS:
+                queryset = scope_for_admin(queryset, user, 'institution_id')
             return queryset
         
         # Others see active venues from their institution OR global venues
@@ -1696,6 +1705,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         else:
             # Non-lecturers (admins) only see active courses
             queryset = queryset.filter(is_active=True)
+            queryset = scope_for_admin(queryset, self.request.user, 'department__institution_id')
             
         return queryset.distinct()
 
@@ -1969,6 +1979,7 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
                 models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
             )
         
+        queryset = scope_for_admin(queryset, self.request.user, 'course__department__institution_id')
         return queryset.select_related('student', 'course')
     
     def perform_create(self, serializer):
@@ -2150,7 +2161,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                     models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
                 )
         
-        return queryset
+        return scope_for_admin(queryset, self.request.user, 'course__department__institution_id')
     
     def get_object(self):
         obj = super().get_object()
@@ -2372,7 +2383,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
                 models.Q(session__course__lecturer=user) | models.Q(session__course_id__in=member_course_ids)
             )
 
-        return queryset
+        return scope_for_admin(queryset, user, 'session__course__department__institution_id')
 
 
 @api_view(['GET'])
@@ -2489,7 +2500,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def stats(self, request):
         """Get summary statistics for users, respecting filters"""
-        queryset = User.objects.all() # Use clean queryset for count
+        queryset = scope_for_admin(User.objects.all(), request.user, 'institution_id')
         
         # We need to bypass pagination for stats
         total_users = queryset.count()
@@ -2519,6 +2530,7 @@ class UserViewSet(viewsets.ModelViewSet):
             'rbac_user_permissions',
             'rbac_user_permissions__permission'
         ).order_by('-date_joined')
+        queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         
         role = self.request.query_params.get('role', None)
         institution_id = self.request.query_params.get('institution', None)
@@ -2842,7 +2854,11 @@ class TimetableViewSet(viewsets.ModelViewSet):
                 return self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department').filter(
                     models.Q(course__lecturer=user) | models.Q(course_id__in=member_course_ids)
                 )
-        return self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department')
+        return scope_for_admin(
+            self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department'),
+            user,
+            'course__department__institution_id',
+        )
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
