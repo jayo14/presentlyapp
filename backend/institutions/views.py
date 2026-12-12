@@ -26,8 +26,6 @@ import cloudinary
 import cloudinary.uploader
 import firebase_admin
 from firebase_admin import auth as firebase_auth
-from google.oauth2 import id_token as google_id_token
-from google.auth.transport import requests as google_requests
 from presently.firebase_config import initialize_firebase
 from utils.email import (
     send_reset_password_email,
@@ -262,18 +260,13 @@ def google_auth_view(request):
                 'error': 'Email not provided by Google'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Optional: Secondary validation using Google's own libraries and GOOGLE_CLIENT_ID
-        if settings.GOOGLE_CLIENT_ID:
-            try:
-                # This ensures the token was intended for our specific client
-                google_id_token.verify_oauth2_token(
-                    id_token_str, 
-                    google_requests.Request(), 
-                    settings.GOOGLE_CLIENT_ID
-                )
-            except Exception as e:
-                auth_logger.error(f"Secondary Google Token validation failed: {str(e)}")
-            
+        if not decoded_token.get('email_verified'):
+            auth_logger.warning(f"Google Auth rejected: email not verified by provider. UID: {uid}")
+            return Response({
+                'success': False,
+                'error': 'Your Google email address is not verified.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
         # Get or create user
         user, created = User.objects.get_or_create(
             email=email,
@@ -296,11 +289,14 @@ def google_auth_view(request):
                 user.email_verified = True
                 user.email_verified_at = timezone.now()
                 needs_save = True
-            if user.signup_method != 'google':
-                user.signup_method = 'google'
-                needs_save = True
             if needs_save:
                 user.save()
+
+        if not user.is_active:
+            return Response({
+                'success': False,
+                'error': 'User account is disabled.'
+            }, status=status.HTTP_403_FORBIDDEN)
             
         # Generate tokens
         tokens = get_tokens_for_user(user)
@@ -327,7 +323,7 @@ def google_auth_view(request):
         auth_logger.error(f"Firebase Auth Error: {str(e)}")
         return Response({
             'success': False,
-            'error': f'Firebase authentication failed: {str(e)}'
+            'error': 'Google authentication failed. Please try again.'
         }, status=status.HTTP_401_UNAUTHORIZED)
     except Exception as e:
         auth_logger.error(f"Unexpected Auth Error: {str(e)}")

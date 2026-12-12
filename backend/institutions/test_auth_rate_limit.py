@@ -106,3 +106,33 @@ class PasswordResetTests(TestCase):
         }, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(BlacklistedToken.objects.filter(token__user=self.user).count(), 1)
+
+
+@override_settings(RATELIMIT_ENABLE=False)
+class GoogleAuthTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+
+    def _login(self, claims):
+        from unittest.mock import patch
+        with patch('institutions.views.initialize_firebase'), \
+                patch('institutions.views.firebase_auth.verify_id_token', return_value=claims):
+            return self.client.post('/api/auth/google-auth/', {'id_token': 'tok'}, format='json')
+
+    def test_unverified_google_email_is_rejected(self):
+        User.objects.create_user(email='victim@test.com', password='Str0ng-Pass-123', full_name='Victim')
+        response = self._login({'uid': 'u1', 'email': 'victim@test.com', 'email_verified': False})
+        self.assertEqual(response.status_code, 403)
+
+    def test_verified_google_email_logs_in_and_keeps_signup_method(self):
+        User.objects.create_user(email='real@test.com', password='Str0ng-Pass-123', full_name='Real', signup_method='email')
+        response = self._login({'uid': 'u2', 'email': 'real@test.com', 'email_verified': True})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(User.objects.get(email='real@test.com').signup_method, 'email')
+
+    def test_disabled_account_cannot_sign_in(self):
+        User.objects.create_user(email='off@test.com', password='Str0ng-Pass-123', full_name='Off', is_active=False)
+        response = self._login({'uid': 'u3', 'email': 'off@test.com', 'email_verified': True})
+        self.assertEqual(response.status_code, 403)
