@@ -76,3 +76,16 @@ class PublicSessionViewTests(SessionNotificationTaskTests):
         for leaked in ('lecturer_coordinates', 'qr_code_data', 'qr_code_url', 'session_code',
                        'latitude', 'longitude', 'venue_details', 'attendee_count'):
             self.assertNotIn(leaked, data)
+
+
+class EndSessionTests(SessionNotificationTaskTests):
+    def test_end_session_does_not_crash_and_flags_low_attendance(self):
+        from rest_framework.test import APIClient
+        client = APIClient()
+        client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        client.force_authenticate(user=self.course.lecturer)
+        response = client.post('/api/sessions/{}/end/'.format(self.session.id))
+        self.assertEqual(response.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertFalse(self.session.is_active)
+        self.assertFalse(self.session.is_valid)
