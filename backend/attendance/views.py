@@ -192,15 +192,12 @@ def _get_session_cached(session_id):
     try:
         session = AttendanceSession.objects.select_related(
             'course',
-            'course__department',
-            'course__department__college',
-            'course__department__college__institution',
             'venue',
         ).get(pk=session_id, is_active=True)
 
-        course_department = getattr(session.course, 'department', None)
-        college = getattr(course_department, 'college', None) if course_department else None
-        institution = getattr(college, 'institution', None) if college else None
+        course_department = session.course.department.select_related('college__institution').first()
+        college = course_department.college if course_department else None
+        institution = college.institution if college else None
 
         data = {
             'id': session.id,
