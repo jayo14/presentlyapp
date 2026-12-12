@@ -8,6 +8,7 @@ import CourseIcon from '../Course/CourseIcon';
 import { toast } from 'sonner';
 import { geolocationService, getAttendancePayload } from '../../services/geolocation';
 import { SEO } from '../SEO';
+import { ensureAccessToken } from '../../services/api/client';
 
 const CHECKIN_INTENT_KEY = 'pending_checkin_intent';
 const AUTO_CHECKIN_KEY = 'pending_auto_checkin';
@@ -81,10 +82,9 @@ export const PublicCheckInPage: React.FC = () => {
       setError(null);
 
       // Using the public endpoint which returns session details
+      const accessToken = await ensureAccessToken();
       const response = await fetch(`${API_URL}/check-in/${sessionCode}/`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-        }
+        headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}
       });
 
       if (response.status === 401) {
@@ -171,11 +171,12 @@ export const PublicCheckInPage: React.FC = () => {
       setAutoEnrolling(true);
       toast.info('Automatically enrolling you in the course...');
 
+      const accessToken = await ensureAccessToken();
       const response = await fetch(`${API_URL}/course-enrollments/enroll/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
         },
         body: JSON.stringify({ course_id: session.course })
       });

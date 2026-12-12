@@ -169,17 +169,25 @@ export const LECTURER_DASHBOARD_DATA = {
 
 // ─── Auth token helpers ───────────────────────────────────────────────────────
 
-/** Inject an access token into localStorage so ProtectedRoute passes */
+async function mockTokenRefresh(page: Page, token: string) {
+  await page.route('**/api/auth/token/refresh/', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ access: token }),
+    });
+  });
+}
+
+/** Mark a session as present and serve a token from the refresh endpoint so ProtectedRoute passes */
 export async function setAuthToken(page: Page, token = 'mock-access-token') {
-  await page.evaluate((t) => localStorage.setItem('access_token', t), token);
+  await mockTokenRefresh(page, token);
+  await page.evaluate(() => localStorage.setItem('presently_session', 'persistent'));
 }
 
 export async function clearAuthToken(page: Page) {
   await page.evaluate(() => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    sessionStorage.removeItem('access_token');
-    sessionStorage.removeItem('refresh_token');
+    localStorage.removeItem('presently_session');
   });
 }
 
@@ -391,9 +399,8 @@ export async function mockApiForUser(page: Page, user: typeof STUDENT_USER | typ
 /** Simulate a logged-in state by setting the token AND mocking /auth/me/ */
 export async function loginAs(page: Page, user: typeof STUDENT_USER | typeof LECTURER_USER | typeof ADMIN_USER) {
   await mockApiForUser(page, user);
-  // Set token before navigating so the app finds it on load
-  await page.addInitScript((token) => {
-    localStorage.setItem('access_token', token);
-    localStorage.setItem('refresh_token', 'mock-refresh-token');
-  }, 'mock-access-token');
+  await mockTokenRefresh(page, 'mock-access-token');
+  await page.addInitScript(() => {
+    localStorage.setItem('presently_session', 'persistent');
+  });
 }

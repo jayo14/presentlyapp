@@ -27,10 +27,12 @@ vi.mock('sonner', () => ({
 }));
 
 import { authApi } from '../../services/api/auth';
+import { tokenManager } from '../../services/api/client';
 
 describe('authApi', () => {
   beforeEach(() => {
     localStorage.clear();
+    tokenManager.clearTokens();
     sessionStorage.clear();
     vi.clearAllMocks();
   });
@@ -54,11 +56,11 @@ describe('authApi', () => {
       const result = await authApi.login({ email: 'student@test.com', password: 'pass', rememberMe: true });
 
       expect(result.success).toBe(true);
-      expect(localStorage.getItem('access_token')).toBe('acc_tok');
-      expect(localStorage.getItem('refresh_token')).toBe('ref_tok');
+      expect(tokenManager.getAccessToken()).toBe('acc_tok');
+      expect(localStorage.getItem('refresh_token')).toBeNull();
     });
 
-    it('stores tokens in sessionStorage when rememberMe=false', async () => {
+    it('marks the session as non-persistent when rememberMe=false', async () => {
       mockPost.mockResolvedValueOnce({
         data: {
           success: true,
@@ -68,8 +70,8 @@ describe('authApi', () => {
       });
 
       await authApi.login({ email: 'x@y.com', password: 'pass', rememberMe: false });
-      expect(sessionStorage.getItem('access_token')).toBe('acc');
-      expect(localStorage.getItem('access_token')).toBeNull();
+      expect(tokenManager.getAccessToken()).toBe('acc');
+      expect(tokenManager.getRememberMe()).toBe(false);
     });
 
     it('propagates API errors', async () => {
@@ -99,31 +101,30 @@ describe('authApi', () => {
 
       expect(result.success).toBe(true);
       expect(result.requires_onboarding).toBe(true);
-      expect(localStorage.getItem('access_token')).toBe('racc');
+      expect(tokenManager.getAccessToken()).toBe('racc');
     });
   });
 
   // ── logout ────────────────────────────────────────────────────────────────
   describe('logout', () => {
     it('clears tokens after logout', async () => {
-      localStorage.setItem('access_token', 'tok');
-      localStorage.setItem('refresh_token', 'ref');
+      tokenManager.setTokens('tok', true);
 
       mockPost.mockResolvedValueOnce({ data: {} });
 
       await authApi.logout();
 
-      expect(localStorage.getItem('access_token')).toBeNull();
-      expect(localStorage.getItem('refresh_token')).toBeNull();
+      expect(tokenManager.getAccessToken()).toBeNull();
+      expect(tokenManager.hasSessionHint()).toBe(false);
     });
 
     it('clears tokens even if API call throws', async () => {
-      localStorage.setItem('access_token', 'tok');
+      tokenManager.setTokens('tok', true);
       mockPost.mockRejectedValueOnce(new Error('Server error'));
 
       // The error propagates (try/finally), but tokens are still cleared
       await expect(authApi.logout()).rejects.toThrow('Server error');
-      expect(localStorage.getItem('access_token')).toBeNull();
+      expect(tokenManager.getAccessToken()).toBeNull();
     });
   });
 
@@ -150,8 +151,8 @@ describe('authApi', () => {
       expect(authApi.isAuthenticated()).toBe(false);
     });
 
-    it('returns true when token in localStorage', () => {
-      localStorage.setItem('access_token', 'valid');
+    it('returns true when a token is held in memory', () => {
+      tokenManager.setTokens('valid', true);
       expect(authApi.isAuthenticated()).toBe(true);
     });
   });

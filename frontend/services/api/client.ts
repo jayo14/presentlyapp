@@ -57,68 +57,108 @@ const apiClient = axios.create({
   timeout: 45000,
 });
 
-// Token management
-const TOKEN_KEY = 'access_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
-const REMEMBER_ME_KEY = 'remember_me';
+const SESSION_HINT_KEY = 'presently_session';
+const LEGACY_KEYS = ['access_token', 'refresh_token', 'remember_me'];
+
+let accessTokenInMemory: string | null = null;
+let refreshInFlight: Promise<string> | null = null;
+
+const purgeLegacyTokens = () => {
+  try {
+    LEGACY_KEYS.forEach((key) => {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    });
+  } catch {
+    // storage unavailable
+  }
+};
+
+purgeLegacyTokens();
 
 export const tokenManager = {
-  getAccessToken: () => {
-    // Check localStorage first, then sessionStorage
-    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
-  },
-  getRefreshToken: () => {
-    // Check localStorage first, then sessionStorage
-    return localStorage.getItem(REFRESH_TOKEN_KEY) || sessionStorage.getItem(REFRESH_TOKEN_KEY);
-  },
-  setTokens: (accessToken: string, refreshToken: string, rememberMe: boolean = true) => {
-    if (rememberMe) {
-      // Store in localStorage for persistent login
-      localStorage.setItem(TOKEN_KEY, accessToken);
-      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-      // Store the rememberMe preference in localStorage
-      localStorage.setItem(REMEMBER_ME_KEY, 'true');
-      // Clear from sessionStorage if it exists
-      sessionStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-    } else {
-      // Store in sessionStorage for session-only login
-      sessionStorage.setItem(TOKEN_KEY, accessToken);
-      sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-      // Store the rememberMe preference in sessionStorage (so it's cleared when session ends)
-      sessionStorage.setItem(REMEMBER_ME_KEY, 'false');
-      // Clear from localStorage if it exists
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-      localStorage.removeItem(REMEMBER_ME_KEY);
+  getAccessToken: (): string | null => accessTokenInMemory,
+  setTokens: (accessToken: string, rememberMe: boolean = true) => {
+    accessTokenInMemory = accessToken;
+    try {
+      localStorage.setItem(SESSION_HINT_KEY, rememberMe ? 'persistent' : 'session');
+    } catch {
+      // storage unavailable
     }
   },
   clearTokens: () => {
-    // Clear from both storages
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem(REMEMBER_ME_KEY);
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-    sessionStorage.removeItem(REMEMBER_ME_KEY);
+    accessTokenInMemory = null;
+    refreshInFlight = null;
+    try {
+      localStorage.removeItem(SESSION_HINT_KEY);
+    } catch {
+      // storage unavailable
+    }
+    purgeLegacyTokens();
   },
-  getRememberMe: () => {
-    // Check localStorage first for persistent preference, then sessionStorage
-    const localPref = localStorage.getItem(REMEMBER_ME_KEY);
-    const sessionPref = sessionStorage.getItem(REMEMBER_ME_KEY);
-
-    if (localPref === 'true') return true;
-    if (sessionPref === 'false') return false;
-
-    // Default to true if no preference is stored
-    return true;
+  hasSessionHint: (): boolean => {
+    try {
+      return !!localStorage.getItem(SESSION_HINT_KEY);
+    } catch {
+      return false;
+    }
+  },
+  getRememberMe: (): boolean => {
+    try {
+      return localStorage.getItem(SESSION_HINT_KEY) !== 'session';
+    } catch {
+      return true;
+    }
   },
 };
 
+export const refreshAccessToken = (): Promise<string> => {
+  if (!refreshInFlight) {
+    refreshInFlight = axios
+      .post(
+        `${API_BASE_URL}/auth/token/refresh/`,
+        {},
+        { withCredentials: true, headers: { 'X-Token-Delivery': 'cookie' } }
+      )
+      .then((response) => {
+        const access: string = response.data.access;
+        tokenManager.setTokens(access, tokenManager.getRememberMe());
+        return access;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+};
+
+export const ensureAccessToken = async (): Promise<string | null> => {
+  const existing = tokenManager.getAccessToken();
+  if (existing) return existing;
+  if (!tokenManager.hasSessionHint()) return null;
+  try {
+    return await refreshAccessToken();
+  } catch {
+    tokenManager.clearTokens();
+    return null;
+  }
+};
+
+apiClient.defaults.withCredentials = true;
+apiClient.defaults.headers.common['X-Token-Delivery'] = 'cookie';
+
 // Request interceptor - Add auth token to requests
 apiClient.interceptors.request.use(
-  (config) => {
-    const token = tokenManager.getAccessToken();
+  async (config) => {
+    let token = tokenManager.getAccessToken();
+    const isAuthEndpoint = (config.url || '').includes('/auth/');
+    if (!token && !isAuthEndpoint && tokenManager.hasSessionHint()) {
+      try {
+        token = await refreshAccessToken();
+      } catch {
+        tokenManager.clearTokens();
+      }
+    }
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -175,28 +215,8 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = tokenManager.getRefreshToken();
-
-      if (!refreshToken) {
-        // No refresh token, redirect to login
-        tokenManager.clearTokens();
-        toast.error('Session Expired', {
-          description: 'Please log in again to continue.'
-        });
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
       try {
-        const response = await axios.post(`${API_BASE_URL}/auth/token/refresh/`, {
-          refresh: refreshToken,
-        });
-
-        const { access, refresh } = response.data;
-        // Update both access and refresh tokens (rotation enabled)
-        // Preserve the rememberMe preference when refreshing tokens
-        const rememberMe = tokenManager.getRememberMe();
-        tokenManager.setTokens(access, refresh, rememberMe);
+        const access = await refreshAccessToken();
 
         processQueue(null, access);
         originalRequest.headers.Authorization = `Bearer ${access}`;
