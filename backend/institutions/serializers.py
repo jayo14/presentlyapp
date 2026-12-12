@@ -538,6 +538,17 @@ class OnboardingSerializer(serializers.ModelSerializer):
             'avatar_url', 'notifications_enabled', 'location_enabled', 'dark_mode', 'timezone'
         ]
     
+    SELF_ASSIGNABLE_ROLES = ('STUDENT', 'LECTURER')
+
+    def validate_role(self, value):
+        user = self.instance
+        if value not in self.SELF_ASSIGNABLE_ROLES:
+            raise serializers.ValidationError('This role cannot be selected during onboarding.')
+        if user is not None and user.role != value:
+            if user.role not in self.SELF_ASSIGNABLE_ROLES or user.onboarding_complete:
+                raise serializers.ValidationError('Your role cannot be changed.')
+        return value
+
     def update(self, instance, validated_data):
         from .models import CourseEnrollment, Course, UserRole
         import logging
