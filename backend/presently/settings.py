@@ -253,6 +253,9 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 30,
 }
 
+# Password reset links expire after 30 minutes, matching the email copy
+PASSWORD_RESET_TIMEOUT = 30 * 60
+
 # JWT Configuration
 from datetime import timedelta
 

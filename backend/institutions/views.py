@@ -212,6 +212,14 @@ def _ensure_cloudinary_configured():
         )
         _cloudinary_configured = True
 
+def blacklist_user_tokens(user):
+    """Revoke every outstanding refresh token for a user."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding)
+
+
 # Helper function to generate tokens
 def get_tokens_for_user(user):
     """Generate JWT tokens for a user"""
@@ -1043,11 +1051,16 @@ def dashboard_venues_head(request):
     return Response(status=status.HTTP_200_OK)
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def request_password_reset_view(request):
     """Request password reset - sends email with reset link"""
-    email = (request.data.get('email') or '').strip().lower()
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
 
     if not email:
         return Response({
@@ -1056,7 +1069,7 @@ def request_password_reset_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        user = User.objects.get(email=email, is_active=True)
+        user = User.objects.get(email__iexact=email, is_active=True)
 
         # Generate password reset token
         token = default_token_generator.make_token(user)
@@ -1091,9 +1104,9 @@ def request_password_reset_view(request):
     except User.DoesNotExist:
         logger.warning("Password reset requested for non-existent email: %s", email)
         return Response({
-            'success': False,
-            'error': 'No active account found with this email address'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'success': True,
+            'message': 'If an account exists for this email, a password reset link has been sent.'
+        }, status=status.HTTP_200_OK)
     except Exception as e:
         logger.error(f"Failed to process password reset request for {email}: {str(e)}", exc_info=True)
         return Response({
@@ -1103,10 +1116,15 @@ def request_password_reset_view(request):
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def reset_password_view(request):
     """Reset password using token from email"""
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
     uid = request.data.get('uid')
     token = request.data.get('token')
     new_password = request.data.get('new_password')
@@ -1142,6 +1160,7 @@ def reset_password_view(request):
         # Set new password
         user.set_password(new_password)
         user.save()
+        blacklist_user_tokens(user)
         
         return Response({
             'success': True,

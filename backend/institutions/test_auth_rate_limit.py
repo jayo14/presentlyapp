@@ -73,3 +73,36 @@ class OtpAttemptLimitTests(TestCase):
             format='json',
         )
         self.assertEqual(response.status_code, 400)
+
+
+@override_settings(RATELIMIT_ENABLE=False)
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.user = User.objects.create_user(email='reset@test.com', password='Old-Str0ng-Pass-1', full_name='Reset User')
+
+    def test_unknown_email_gets_same_response_as_known(self):
+        from unittest.mock import patch
+        with patch('institutions.views.send_reset_password_email'):
+            known = self.client.post('/api/auth/password-reset/request/', {'email': 'reset@test.com'}, format='json')
+            unknown = self.client.post('/api/auth/password-reset/request/', {'email': 'ghost@test.com'}, format='json')
+        self.assertEqual(known.status_code, 200)
+        self.assertEqual(unknown.status_code, 200)
+
+    def test_reset_revokes_existing_refresh_tokens(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        from rest_framework_simplejwt.tokens import RefreshToken
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
+
+        RefreshToken.for_user(self.user)
+        response = self.client.post('/api/auth/password-reset/confirm/', {
+            'uid': urlsafe_base64_encode(force_bytes(self.user.pk)),
+            'token': default_token_generator.make_token(self.user),
+            'new_password': 'Brand-New-Str0ng-Pass-9',
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(BlacklistedToken.objects.filter(token__user=self.user).count(), 1)
