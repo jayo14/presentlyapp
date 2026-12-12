@@ -193,7 +193,7 @@ def _get_session_cached(session_id):
         session = AttendanceSession.objects.select_related(
             'course',
             'venue',
-        ).get(pk=session_id, is_active=True)
+        ).get(pk=session_id)
 
         course_department = session.course.department.select_related('college__institution').first()
         college = course_department.college if course_department else None
@@ -201,6 +201,7 @@ def _get_session_cached(session_id):
 
         data = {
             'id': session.id,
+            'is_active': session.is_active,
             'course_id': session.course_id,
             'latitude': float(session.latitude) if session.latitude is not None else None,
             'longitude': float(session.longitude) if session.longitude is not None else None,
@@ -297,10 +298,16 @@ class SubmitAttendanceView(APIView):
             )
 
         with transaction.atomic():
-            locked_session = AttendanceSession.objects.select_for_update().select_related('course').get(
+            locked_session = AttendanceSession.objects.select_for_update().select_related('course').filter(
                 pk=session.id,
                 is_active=True,
-            )
+            ).first()
+            if locked_session is None:
+                cache.delete('session_geo_{}'.format(session.id))
+                return Response(
+                    {'error': 'Session is not active.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
             existing_submission = AttendanceSubmission.objects.select_for_update(nowait=False).filter(
                 session_id=locked_session.id,

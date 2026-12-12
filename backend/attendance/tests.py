@@ -251,6 +251,15 @@ class AttendanceSubmitViewTests(TestCase):
         response = self.client.post('/api/attendance/submit/', self._payload(), format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_session_ended_after_cache_warm_returns_400(self):
+        self.client.force_authenticate(user=self.student)
+        from attendance.views import _get_session_cached
+        _get_session_cached(self.session.id)
+        self.session.is_active = False
+        self.session.save()
+        response = self.client.post('/api/attendance/submit/', self._payload(), format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_expired_session_rejected(self):
         self.session.expires_at = timezone.now() - datetime.timedelta(minutes=5)
         self.session.save()
