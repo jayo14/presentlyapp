@@ -226,18 +226,20 @@ class BroadcastNotificationView(APIView):
         else:
             users = audience.filter(role=target_role)
         
-        # Create notifications
-        notifications = []
-        for user in users:
-            notification = Notification.objects.create(
-                user=user,
-                title=title,
-                message=message,
-                notification_type=notification_type,
-                data=data
-            )
-            notifications.append(notification)
-        
+        notifications = Notification.objects.bulk_create(
+            (
+                Notification(
+                    user=user,
+                    title=title,
+                    message=message,
+                    notification_type=notification_type,
+                    data=data,
+                )
+                for user in users.iterator(chunk_size=500)
+            ),
+            batch_size=500,
+        )
+
         return Response({
             'message': 'Notification broadcasted successfully',
             'recipients': len(notifications)
