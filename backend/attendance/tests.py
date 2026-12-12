@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -201,6 +202,7 @@ class DetermineVerdictTests(TestCase):
 
 class AttendanceSubmitViewTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.inst = make_institution()
         self.college = make_college(self.inst)
@@ -447,6 +449,7 @@ class AsyncScoringTests(TestCase):
     """Tests for the async Celery scoring flow."""
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.inst = make_institution()
         self.college = make_college(self.inst)
@@ -578,3 +581,35 @@ class AsyncScoringTests(TestCase):
             any('Automated scoring failed' in r for r in submission.fail_reasons)
         )
 
+
+
+class IdempotentTaskLockTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_lock_released_when_task_raises(self):
+        from utils.tasks import IdempotentTask
+
+        calls = []
+
+        @IdempotentTask(key_func=lambda n: 'lock-test:{}'.format(n), timeout=300)
+        def flaky(n):
+            calls.append(n)
+            if len(calls) == 1:
+                raise RuntimeError('boom')
+            return 'ok'
+
+        with self.assertRaises(RuntimeError):
+            flaky(1)
+        self.assertEqual(flaky(1), 'ok')
+        self.assertEqual(calls, [1, 1])
+
+    def test_lock_kept_after_success(self):
+        from utils.tasks import IdempotentTask
+
+        @IdempotentTask(key_func=lambda n: 'lock-test:{}'.format(n), timeout=300)
+        def once(n):
+            return 'ran'
+
+        self.assertEqual(once(2), 'ran')
+        self.assertIsNone(once(2))
