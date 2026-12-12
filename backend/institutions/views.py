@@ -1253,6 +1253,9 @@ class IsLecturerOrAdmin(permissions.BasePermission):
         )
 
 
+MAX_UNPAGINATED_ROWS = 2000
+
+
 class RequireRBACPermission(permissions.BasePermission):
     """Permission class that enforces resource.action RBAC checks."""
 
@@ -2054,13 +2057,19 @@ class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
                     'enrollment': serializer.data
                 })
         
-        # Create new enrollment
-        enrollment = CourseEnrollment.objects.create(
-            student=request.user,
-            course=course,
-            status='ENROLLED',
-            is_active=True
-        )
+        try:
+            with transaction.atomic():
+                enrollment = CourseEnrollment.objects.create(
+                    student=request.user,
+                    course=course,
+                    status='ENROLLED',
+                    is_active=True
+                )
+        except IntegrityError:
+            return Response({
+                'success': False,
+                'error': 'Already enrolled in this course'
+            }, status=status.HTTP_400_BAD_REQUEST)
         
         serializer = self.get_serializer(enrollment)
         return Response({
@@ -2588,7 +2597,7 @@ class UserViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
 
         if request.query_params.get('nopagination') == 'true':
-            serializer = self.get_serializer(queryset, many=True)
+            serializer = self.get_serializer(queryset[:MAX_UNPAGINATED_ROWS], many=True)
             return Response(serializer.data)
 
         page = self.paginate_queryset(queryset)

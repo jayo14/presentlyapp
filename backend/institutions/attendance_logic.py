@@ -1,5 +1,5 @@
 from django.utils import timezone
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
@@ -8,7 +8,8 @@ from attendance.models import AttendanceAttemptLog
 from accounts.models import UserDevice
 from .serializers import AttendanceSerializer
 from .geolocation_utils import verify_location, calculate_distance
-from utils.email import send_attendance_confirmed_email
+from utils.dispatch import enqueue
+from .tasks.session_tasks import send_attendance_confirmed_email_task
 import logging
 
 logger = logging.getLogger(__name__)
@@ -452,39 +453,38 @@ def perform_attendance_check_in(request, session, method='In-App'):
         elif now > session.start_time + grace_period:
             status_value = 'LATE'
 
-        attendance = Attendance.objects.create(
-            session=session,
-            student=request.user,
-            latitude=last_sample.get('latitude'),
-            longitude=last_sample.get('longitude'),
-            accuracy=last_sample.get('accuracy'),
-            location_verified=True,
-            status=status_value,
-            distance_from_venue=min_dist,
-            trust_score=score,
-            verification_metadata={'flags': flags, 'is_mocked': is_mocked, 'method': method}
-        )
-
-        # Send email confirmation
         try:
-            send_attendance_confirmed_email(
-                to=request.user.email,
-                first_name=request.user.full_name.split(' ')[0],
-                course_code=session.course.code,
-                course_name=session.course.title,
-                arrival_time=attendance.checked_in_at.strftime('%I:%M %p, %b %d %Y'),
-                check_in_method=method,
-                location_label=session.venue.name if session.venue else 'Campus Venue',
-                streak_label='Attendance consistency',
-                streak_message='Keep it up. Your attendance record is improving.',
-                streak_percent=85,
-                history_url=f"{settings.FRONTEND_URL}/attendance/history",
-                report_url=f"{settings.FRONTEND_URL}/attendance/report",
-            )
-        except Exception as e:
-            # Don't fail the check-in if email fails
-            import logging
-            logging.getLogger(__name__).error(f"Failed to send attendance marked email: {e}")
+            with transaction.atomic():
+                attendance = Attendance.objects.create(
+                    session=session,
+                    student=request.user,
+                    latitude=last_sample.get('latitude'),
+                    longitude=last_sample.get('longitude'),
+                    accuracy=last_sample.get('accuracy'),
+                    location_verified=True,
+                    status=status_value,
+                    distance_from_venue=min_dist,
+                    trust_score=score,
+                    verification_metadata={'flags': flags, 'is_mocked': is_mocked, 'method': method}
+                )
+        except IntegrityError:
+            return Response({'success': False, 'status': 'error', 'error': 'Attendance already marked'}, status=status.HTTP_400_BAD_REQUEST)
+
+        email_payload = dict(
+            to=request.user.email,
+            first_name=request.user.full_name.split(' ')[0],
+            course_code=session.course.code,
+            course_name=session.course.title,
+            arrival_time=attendance.checked_in_at.strftime('%I:%M %p, %b %d %Y'),
+            check_in_method=method,
+            location_label=session.venue.name if session.venue else 'Campus Venue',
+            streak_label='Attendance consistency',
+            streak_message='Keep it up. Your attendance record is improving.',
+            streak_percent=85,
+            history_url=f"{settings.FRONTEND_URL}/attendance/history",
+            report_url=f"{settings.FRONTEND_URL}/attendance/report",
+        )
+        transaction.on_commit(lambda: enqueue(send_attendance_confirmed_email_task, **email_payload))
 
         return Response({
             'success': True,

@@ -84,3 +84,14 @@ def notify_session_created_task(self, session_id):
             logger.error("Session notification failed for user %s: %s", student.pk, exc)
 
     return len(students)
+
+
+@shared_task(bind=True, max_retries=2, retry_backoff=True, retry_jitter=True)
+def send_attendance_confirmed_email_task(self, **email_kwargs):
+    from utils.email import send_attendance_confirmed_email
+
+    try:
+        send_attendance_confirmed_email(**email_kwargs)
+    except Exception as exc:
+        logger.error("Attendance confirmation email failed: %s", exc)
+        raise self.retry(exc=exc)
