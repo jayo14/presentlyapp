@@ -98,11 +98,39 @@ class TenantIsolationTests(TenantFixture, TestCase):
         self.client.force_authenticate(self.a['student'])
         self.assertEqual(self.client.get('/api/analytics/dashboard/admin/').status_code, 403)
 
-    def test_system_ops_endpoints_require_platform_admin(self):
-        for user, expected in ((self.a['student'], 403), (self.admin_a, 403), (self.platform_admin, 200)):
-            self.client.force_authenticate(user)
-            for path in ('/api/system/stats/', '/api/system/activity/', '/api/system/alerts/', '/api/system/logs/'):
-                self.assertEqual(self.client.get(path).status_code, expected, (user.email, path))
+    def test_system_endpoints_scope_admins_and_block_students(self):
+        from system.models import SystemLog
+        SystemLog.objects.create(user=self.a['student'], action='a-event', level='error')
+        SystemLog.objects.create(user=self.b['student'], action='b-event', level='error')
+        paths = ('/api/system/stats/', '/api/system/activity/', '/api/system/alerts/', '/api/system/logs/')
+        self.client.force_authenticate(self.a['student'])
+        for path in paths:
+            self.assertEqual(self.client.get(path).status_code, 403, path)
+        self.client.force_authenticate(self.admin_a)
+        for path in paths:
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+        self.assertEqual(self.client.get('/api/system/stats/').data['security_alerts'], 1)
+        actions = {row['action'] for row in self.client.get('/api/system/logs/').data['results']} if 'results' in self.client.get('/api/system/logs/').data else {row['action'] for row in self.client.get('/api/system/logs/').data}
+        self.assertEqual(actions, {'a-event'})
+        self.client.force_authenticate(self.platform_admin)
+        self.assertEqual(self.client.get('/api/system/stats/').data['security_alerts'], 2)
+
+    def test_admin_dashboard_is_scoped_and_hides_platform_health(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.get('/api/system/dashboard/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['attendance_stats']['registered_students'], 1)
+        self.assertEqual(res.data['attendance_stats']['institutions'], 1)
+        self.assertEqual(res.data['platform_health']['email_quota'], [])
+
+    def test_logs_csv_export_requires_admin(self):
+        self.client.force_authenticate(self.a['student'])
+        self.assertEqual(self.client.get('/api/system/logs/export/csv/').status_code, 403)
+
+    def test_infrastructure_endpoints_stay_platform_only(self):
+        self.client.force_authenticate(self.admin_a)
+        for path in ('/api/system/health/', '/api/system/email/logs/', '/api/system/email/overview/'):
+            self.assertEqual(self.client.get(path).status_code, 403, path)
 
 
 class TenantWriteGuardTests(TenantFixture, TestCase):
@@ -190,16 +218,93 @@ class OtherAppsTenantTests(TenantFixture, TestCase):
 
 
 class BillingTenantTests(TenantFixture, TestCase):
-    def test_admin_cannot_manage_other_institution_department_billing(self):
-        from unittest.mock import patch
-        self.client.force_authenticate(self.admin_a)
-        with patch('billing.views.user_has_permission', return_value=True):
-            res = self.client.post(f"/api/billing/department/{self.b['dept'].id}/subscribe/", {'plan_code': 'x'}, format='json')
-        self.assertEqual(res.status_code, 403)
+    def setUp(self):
+        super().setUp()
+        from institutions.models import RolePermission, StaffProfile, StaffRole
+        from institutions.rbac import get_all_permission_codenames, seed_permissions_and_roles
+        seed_permissions_and_roles()
+        get_all_permission_codenames.cache_clear()
+
+        billing_role = StaffRole.objects.create(name='Billing', slug='billing-only')
+        from institutions.models import RBACPermission
+        RolePermission.objects.create(role=billing_role, permission=RBACPermission.objects.get(codename='billing.department.manage'))
+        viewer_role = StaffRole.objects.create(name='Viewer', slug='viewer-only')
+        RolePermission.objects.create(role=viewer_role, permission=RBACPermission.objects.get(codename='venues.view'))
+
+        def staff(email, role):
+            user = User.objects.create_user(
+                email=email, password='Str0ng-Pass-123', full_name=email, role=UserRole.ADMIN,
+                institution=self.a['inst'], is_staff=True, email_verified=True,
+            )
+            StaffProfile.objects.create(user=user, role=role, status=StaffProfile.STATUS_ACTIVE)
+            return user
+
+        self.billing_staff = staff('billing-staff@t.com', billing_role)
+        self.viewer_staff = staff('viewer-staff@t.com', viewer_role)
+
+    def _subscribe(self, user, dept):
+        self.client.force_authenticate(user)
+        return self.client.post(f"/api/billing/department/{dept.id}/subscribe/", {}, format='json')
+
+    def test_staff_with_billing_permission_passes_authorization_in_own_department(self):
+        res = self._subscribe(self.billing_staff, self.a['dept'])
+        self.assertEqual(res.status_code, 400)
+
+    def test_staff_without_billing_permission_is_forbidden(self):
+        self.assertEqual(self._subscribe(self.viewer_staff, self.a['dept']).status_code, 403)
+
+    def test_staff_with_billing_permission_is_forbidden_in_other_institution(self):
+        self.assertEqual(self._subscribe(self.billing_staff, self.b['dept']).status_code, 403)
+
+    def test_platform_superuser_is_allowed_everywhere(self):
+        root = User.objects.create_superuser(email='su@t.com', password='Str0ng-Pass-123', full_name='SU')
+        self.assertEqual(self._subscribe(root, self.b['dept']).status_code, 400)
 
     def test_seat_assignment_rejects_user_from_other_institution(self):
-        from unittest.mock import patch
-        self.client.force_authenticate(self.admin_a)
-        with patch('billing.views.user_has_permission', return_value=True):
-            res = self.client.post(f"/api/billing/department/{self.a['dept'].id}/seats/", {'user_id': str(self.b['student'].id)}, format='json')
-        self.assertIn(res.status_code, (403, 404))
+        self.client.force_authenticate(self.billing_staff)
+        res = self.client.post(
+            f"/api/billing/department/{self.a['dept'].id}/seats/", {'user_id': str(self.b['student'].id)}, format='json',
+        )
+        self.assertEqual(res.status_code, 404)
+
+    def test_seat_assignment_authorization_for_own_institution_user(self):
+        self.client.force_authenticate(self.billing_staff)
+        res = self.client.post(
+            f"/api/billing/department/{self.a['dept'].id}/seats/", {'user_id': str(self.a['student'].id)}, format='json',
+        )
+        self.assertNotIn(res.status_code, (403,))
+        self.assertNotEqual(res.data.get('error'), 'User not found.')
+
+    def test_seat_revoke_blocked_for_other_institution_department(self):
+        self.client.force_authenticate(self.billing_staff)
+        res = self.client.delete(f"/api/billing/department/{self.b['dept'].id}/seats/{self.b['student'].id}/")
+        self.assertEqual(res.status_code, 403)
+
+
+class EnrollmentInstitutionTests(TenantFixture, TestCase):
+    def test_student_cannot_self_enroll_in_other_institution_course(self):
+        self.client.force_authenticate(self.a['student'])
+        res = self.client.post('/api/course-enrollments/enroll/', {'course_id': str(self.b['course'].id)}, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_student_can_enroll_in_own_institution_course(self):
+        self.client.force_authenticate(self.a['student'])
+        res = self.client.post('/api/course-enrollments/enroll/', {'course_id': str(self.a['course'].id)}, format='json')
+        self.assertIn(res.status_code, (200, 201))
+
+    def test_shared_course_across_institutions_is_allowed(self):
+        self.b['course'].department.add(self.a['dept'])
+        self.client.force_authenticate(self.a['student'])
+        res = self.client.post('/api/course-enrollments/enroll/', {'course_id': str(self.b['course'].id)}, format='json')
+        self.assertIn(res.status_code, (200, 201))
+
+    def test_student_without_institution_is_not_blocked(self):
+        loner = User.objects.create_user(email='loner@t.com', password='Str0ng-Pass-123', full_name='L', role=UserRole.STUDENT, email_verified=True)
+        self.client.force_authenticate(loner)
+        res = self.client.post('/api/course-enrollments/enroll/', {'course_id': str(self.a['course'].id)}, format='json')
+        self.assertIn(res.status_code, (200, 201))
+
+    def test_direct_create_as_student_is_also_blocked(self):
+        self.client.force_authenticate(self.a['student'])
+        res = self.client.post('/api/course-enrollments/', {'course': str(self.b['course'].id), 'student': str(self.a['student'].id)}, format='json')
+        self.assertEqual(res.status_code, 403)
