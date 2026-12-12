@@ -358,7 +358,7 @@ class StudentEnrollmentTests(TestCase):
             email='enroll_student@test.com', password='pass',
             full_name='Enroll Student', role=UserRole.STUDENT,
             institution=self.institution, college=self.college,
-            department=self.department.code, onboarding_complete=True,
+            department=self.department, onboarding_complete=True,
         )
         self.lecturer = User.objects.create_user(
             email='enroll_lecturer@test.com', password='pass',
