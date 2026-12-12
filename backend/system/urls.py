@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .ai_views import AiChatView, AiTimetableView
 
 app_name = 'system'
 
@@ -14,5 +15,7 @@ urlpatterns = [
     path('email/overview/', views.EmailDeliveryOverviewView.as_view(), name='email-overview'),
     path('email/logs/', views.EmailDeliveryLogsView.as_view(), name='email-logs'),
     path('email/logs/export/csv/', views.EmailDeliveryLogsExportCsvView.as_view(), name='email-logs-export-csv'),
+    path('ai/chat/', AiChatView.as_view(), name='ai-chat'),
+    path('ai/timetable/', AiTimetableView.as_view(), name='ai-timetable'),
     path('config/', views.SystemConfigView.as_view(), name='config'),
 ]

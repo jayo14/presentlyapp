@@ -198,3 +198,57 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         self.assertEqual(response.data['platform_health']['emails_sent_today'], latest.emails_sent_today)
         self.assertEqual(response.data['platform_health']['db_latency_ms'], latest.db_latency_ms)
         self.assertEqual(response.data['platform_health']['storage_used_pct'], latest.storage_used_pct)
+
+
+class AiProxyTests(TestCase):
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.user = User.objects.create_user(
+            email='ai@test.com', password='pass', full_name='Ai User', role=UserRole.STUDENT,
+        )
+
+    def test_requires_authentication(self):
+        response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_returns_503_when_key_missing(self):
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        with override_settings(GEMINI_API_KEY=''):
+            response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 503)
+
+    def test_chat_proxies_to_gemini_with_server_side_key(self):
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        fake = MagicMock()
+        fake.json.return_value = {'candidates': [{'content': {'parts': [{'text': 'Hello there'}]}}]}
+        with override_settings(GEMINI_API_KEY='server-key'), \
+                patch('system.ai_views.requests.post', return_value=fake) as post:
+            response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['reply'], 'Hello there')
+        self.assertEqual(post.call_args.kwargs['headers']['x-goog-api-key'], 'server-key')
+        self.assertEqual(post.call_args.kwargs['timeout'], 30)
+
+    def test_rejects_oversized_message_and_image(self):
+        self.client.force_authenticate(user=self.user)
+        self.assertEqual(
+            self.client.post('/api/system/ai/chat/', {'message': 'x' * 2001}, format='json').status_code, 400)
+        self.assertEqual(
+            self.client.post('/api/system/ai/timetable/', {'image': 'A' * 7_000_001}, format='json').status_code, 400)
+
+    def test_timetable_returns_parsed_entries(self):
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        fake = MagicMock()
+        fake.json.return_value = {'candidates': [{'content': {'parts': [{'text': '[{"courseCode":"CSC101","day":"Monday"}]'}]}}]}
+        with override_settings(GEMINI_API_KEY='server-key'), patch('system.ai_views.requests.post', return_value=fake):
+            response = self.client.post('/api/system/ai/timetable/', {'image': 'data:image/png;base64,AAAA'}, format='json')
+        self.assertEqual(response.json()['entries'][0]['courseCode'], 'CSC101')
