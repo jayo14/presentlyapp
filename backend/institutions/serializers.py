@@ -730,6 +730,25 @@ class TimetableSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_at', 'updated_at', 'created_by']
 
 
+class PublicSessionSerializer(serializers.ModelSerializer):
+    """Minimal session view for unauthenticated check-in links."""
+    course_name = serializers.CharField(source='course.title', read_only=True)
+    course_code = serializers.CharField(source='course.code', read_only=True)
+    venue_name = serializers.CharField(source='venue.name', read_only=True, default=None)
+    is_within_time = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AttendanceSession
+        fields = [
+            'id', 'course', 'course_code', 'course_name', 'venue_name',
+            'start_time', 'end_time', 'is_active', 'is_within_time', 'location_radius',
+        ]
+        read_only_fields = fields
+
+    def get_is_within_time(self, obj):
+        return obj.is_within_time_range()
+
+
 class AttendanceSessionSerializer(serializers.ModelSerializer):
     """Serializer for Attendance Session model"""
     course_name = serializers.CharField(source='course.title', read_only=True)

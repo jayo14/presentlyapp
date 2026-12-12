@@ -45,7 +45,7 @@ from .rbac import user_has_permission
 from .serializers import (
     UserRegistrationSerializer, UserLoginSerializer, UserProfileSerializer,
     OnboardingSerializer, InstitutionSerializer, CollegeSerializer,
-    DepartmentSerializer, VenueSerializer, CourseSerializer, CourseEnrollmentSerializer, AttendanceSessionSerializer,
+    DepartmentSerializer, VenueSerializer, CourseSerializer, CourseEnrollmentSerializer, AttendanceSessionSerializer, PublicSessionSerializer,
     AttendanceSerializer, PasswordChangeSerializer, TimetableSerializer, CourseMembershipSerializer,
     SpatialFeatureSerializer, GeoJSONFeatureSerializer
 )
@@ -2740,7 +2740,7 @@ def public_check_in_view(request, session_code):
 
     if request.method == 'GET':
         # GET is public — no auth needed, no rate limit
-        serializer = AttendanceSessionSerializer(session)
+        serializer = PublicSessionSerializer(session)
         return Response({
             'success': True,
             'session': serializer.data

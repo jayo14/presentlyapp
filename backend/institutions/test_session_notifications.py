@@ -62,3 +62,17 @@ class SessionNotificationTaskTests(TestCase):
 
     def test_missing_session_is_a_noop(self):
         self.assertEqual(notify_session_created_task.apply(args=[999999]).get(), 0)
+
+
+class PublicSessionViewTests(SessionNotificationTaskTests):
+    def test_public_get_exposes_only_minimal_fields(self):
+        from rest_framework.test import APIClient
+        client = APIClient()
+        client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        response = client.get('/api/check-in/{}/'.format(self.session.session_code))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()['session']
+        self.assertEqual(data['course_code'], 'CSC101')
+        for leaked in ('lecturer_coordinates', 'qr_code_data', 'qr_code_url', 'session_code',
+                       'latitude', 'longitude', 'venue_details', 'attendee_count'):
+            self.assertNotIn(leaked, data)
