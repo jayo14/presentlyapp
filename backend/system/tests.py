@@ -21,30 +21,26 @@ class StrictVenuePayloadFeatureFlagTests(TestCase):
         ]
 
     def test_boundary_limit_not_enforced_when_flag_disabled(self):
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='strict_venue_payload_validation',
-            name='Strict Venue Payload Validation',
-            enabled=False,
+            defaults={'name': 'Strict Venue Payload Validation', 'enabled': False},
         )
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='venue_max_boundary_points',
-            name='Venue Max Boundary Points',
-            int_value=3,
+            defaults={'name': 'Venue Max Boundary Points', 'int_value': 3},
         )
 
         serializer = VenueSerializer(data={'name': 'Test Hall', 'boundary_coordinates': self.boundary})
         self.assertTrue(serializer.is_valid(), serializer.errors)
 
     def test_boundary_limit_enforced_when_flag_enabled(self):
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='strict_venue_payload_validation',
-            name='Strict Venue Payload Validation',
-            enabled=True,
+            defaults={'name': 'Strict Venue Payload Validation', 'enabled': True},
         )
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='venue_max_boundary_points',
-            name='Venue Max Boundary Points',
-            int_value=3,
+            defaults={'name': 'Venue Max Boundary Points', 'int_value': 3},
         )
 
         serializer = VenueSerializer(data={'name': 'Test Hall', 'boundary_coordinates': self.boundary})
@@ -116,7 +112,7 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         )
         self.course = Course.objects.create(
             code='CS101',
-            name='Intro to CS',
+            title='Intro to CS',
             credit_units=3,
         )
         now = timezone.now()
@@ -132,28 +128,27 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         today = timezone.now().date()
 
         # Create 3 PRESENT, 2 LATE, 1 FLAGGED attendance records for today
-        for _ in range(3):
+        statuses = ['PRESENT'] * 3 + ['LATE'] * 2 + ['FLAGGED']
+        for index, attendance_status in enumerate(statuses):
+            student = self.student if index == 0 else User.objects.create_user(
+                email='extra{}@test.com'.format(index),
+                password='pass',
+                full_name='Extra {}'.format(index),
+                role=UserRole.STUDENT,
+            )
             Attendance.objects.create(
                 session=self.session,
-                student=self.student,
-                status='PRESENT',
+                student=student,
+                status=attendance_status,
             )
-        for _ in range(2):
-            Attendance.objects.create(
-                session=self.session,
-                student=self.student,
-                status='LATE',
-            )
-        Attendance.objects.create(
-            session=self.session,
-            student=self.student,
-            status='FLAGGED',
-        )
 
         # Create 2 hard-rejected attempt logs for today (no Attendance created)
+        rejected_student = User.objects.create_user(
+            email='rejected@test.com', password='pass', full_name='Rejected', role=UserRole.STUDENT,
+        )
         for _ in range(2):
             AttendanceAttemptLog.objects.create(
-                student=self.student,
+                student=rejected_student,
                 session=self.session,
                 rejected_reason='Outside geofence',
             )
