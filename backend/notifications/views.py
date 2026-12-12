@@ -2,6 +2,7 @@ from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from utils.tenancy import scope_for_admin
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from institutions.models import User, UserRole
@@ -169,9 +170,10 @@ class SendNotificationView(APIView):
         notifications = []
         failed_user_ids = []
         
+        audience = scope_for_admin(User.objects.all(), request.user, 'institution_id')
         for user_id in user_ids:
             try:
-                user = User.objects.get(id=user_id)
+                user = audience.get(id=user_id)
                 notification = Notification.objects.create(
                     user=user,
                     title=title,
@@ -218,10 +220,11 @@ class BroadcastNotificationView(APIView):
         target_role = serializer.validated_data.get('target_role', 'ALL')
         
         # Get target users
+        audience = scope_for_admin(User.objects.filter(is_active=True), request.user, 'institution_id')
         if target_role == 'ALL':
-            users = User.objects.filter(is_active=True)
+            users = audience
         else:
-            users = User.objects.filter(is_active=True, role=target_role)
+            users = audience.filter(role=target_role)
         
         # Create notifications
         notifications = []

@@ -34,6 +34,8 @@ def _user_can_manage_department_billing(user, department):
         return False
     if getattr(user, 'is_superuser', False):
         return True
+    if user.institution_id and department.institution_id != user.institution_id:
+        return False
     if user_has_permission(user, 'billing.department.manage'):
         return True
     return False
@@ -225,6 +227,8 @@ def department_assign_seat_view(request, department_id):
         target_user = get_user_model().objects.get(id=user_id)
     except get_user_model().DoesNotExist:
         return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+    if target_user.institution_id != department.institution_id:
+        return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     billing_owner = BillingOwner.objects.filter(
         owner_type=BillingOwnerType.DEPARTMENT,
@@ -291,6 +295,8 @@ def department_revoke_seat_view(request, department_id, user_id):
     try:
         target_user = get_user_model().objects.get(id=user_id)
     except get_user_model().DoesNotExist:
+        return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+    if target_user.institution_id != department.institution_id:
         return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     updated = DepartmentSeat.objects.filter(
