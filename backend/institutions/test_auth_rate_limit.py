@@ -174,3 +174,49 @@ class AllowedHostsTests(TestCase):
     def test_api_domain_is_trusted_for_csrf(self):
         from django.conf import settings
         self.assertIn('https://api.getpresently.com.ng', settings.CSRF_TRUSTED_ORIGINS)
+
+
+class CookieRefreshTokenTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.user = User.objects.create_user(email='cookie@example.com', password='Str0ng-Pass-123', full_name='C U', email_verified=True)
+
+    def _login(self, **headers):
+        return self.client.post('/api/auth/login/', {'email': 'cookie@example.com', 'password': 'Str0ng-Pass-123'}, format='json', **headers)
+
+    def test_cookie_mode_hides_refresh_from_body(self):
+        res = self._login(HTTP_X_TOKEN_DELIVERY='cookie')
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn('refresh', res.data['tokens'])
+        self.assertIn('access', res.data['tokens'])
+        morsel = res.cookies['presently_refresh']
+        self.assertTrue(morsel['httponly'])
+        self.assertEqual(morsel['path'], '/api/auth/')
+
+    def test_default_mode_keeps_refresh_in_body(self):
+        res = self._login()
+        self.assertIn('refresh', res.data['tokens'])
+        self.assertNotIn('presently_refresh', res.cookies)
+
+    def test_refresh_uses_cookie_and_rotates(self):
+        self._login(HTTP_X_TOKEN_DELIVERY='cookie')
+        first = self.client.cookies['presently_refresh'].value
+        res = self.client.post('/api/auth/token/refresh/', {}, format='json', HTTP_X_TOKEN_DELIVERY='cookie')
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('access', res.data)
+        self.assertNotIn('refresh', res.data)
+        self.assertNotEqual(res.cookies['presently_refresh'].value, first)
+
+    def test_refresh_without_cookie_is_rejected(self):
+        res = self.client.post('/api/auth/token/refresh/', {}, format='json', HTTP_X_TOKEN_DELIVERY='cookie')
+        self.assertEqual(res.status_code, 400)
+
+    def test_logout_clears_cookie_and_blacklists(self):
+        self._login(HTTP_X_TOKEN_DELIVERY='cookie')
+        res = self.client.post('/api/auth/logout/', {}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.cookies['presently_refresh'].value, '')
+        res = self.client.post('/api/auth/token/refresh/', {}, format='json', HTTP_X_TOKEN_DELIVERY='cookie')
+        self.assertIn(res.status_code, (400, 401))

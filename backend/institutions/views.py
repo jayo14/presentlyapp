@@ -1,5 +1,8 @@
 import json
 from utils.net import get_client_ip
+from utils.auth_cookies import (
+    clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
+)
 from .tasks.session_tasks import notify_session_created_task
 import requests
 import uuid
@@ -8,6 +11,8 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.contrib.auth.tokens import default_token_generator
@@ -223,6 +228,7 @@ def get_tokens_for_user(user):
 @ratelimit(key=_rate_limit_auth_identifier, rate='10/m', method='POST', block=False)
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def google_auth_view(request):
     """
     Authenticate user using Google ID token from Firebase with additional verification.
@@ -335,6 +341,7 @@ def google_auth_view(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def google_callback_view(request):
     """
     Handle Google OAuth2 callback.
@@ -635,6 +642,7 @@ def send_verification_otp_view(request):
 @auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def verify_email_otp_view(request):
     """Verify email using OTP"""
     limited = rate_limited_response(request)
@@ -748,6 +756,7 @@ def calculate_travel_speed(lat1, lon1, time1, lat2, lon2, time2):
 @auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def login_view(request):
     """User login with device recognition and anomaly detection"""
     limited = rate_limited_response(request)
@@ -849,29 +858,38 @@ def login_view(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def logout_view(request):
     """User logout"""
-    try:
-        refresh_token = request.data.get('refresh_token')
-        if refresh_token:
-            try:
-                token = RefreshToken(refresh_token)
-                token.blacklist()
-            except Exception:
-                # If token is already blacklisted or invalid, we still want to log out locally
-                pass
-        return Response({
-            'success': True,
-            'message': 'Logout successful'
-        }, status=status.HTTP_200_OK)
-    except Exception as e:
-        auth_logger.error(f"Logout error: {str(e)}")
-        return Response({
-            'success': True,
-            'message': 'Logout completed with errors',
-            'error': str(e)
-        }, status=status.HTTP_200_OK)
+    refresh_token = request.data.get('refresh_token') or refresh_from_cookie(request)
+    if refresh_token:
+        try:
+            RefreshToken(refresh_token).blacklist()
+        except Exception:
+            pass
+    response = Response({
+        'success': True,
+        'message': 'Logout successful'
+    }, status=status.HTTP_200_OK)
+    return clear_refresh_cookie(response)
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    def post(self, request, *args, **kwargs):
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        if not data.get('refresh'):
+            cookie = refresh_from_cookie(request)
+            if cookie:
+                data['refresh'] = cookie
+        serializer = self.get_serializer(data=data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0])
+        response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+        return deliver_tokens(request, response)
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def current_user_view(request):

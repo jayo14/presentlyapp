@@ -1,9 +1,8 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
-    register_view, login_view, google_auth_view, google_callback_view, logout_view, current_user_view,
+    register_view, login_view, CookieTokenRefreshView, google_auth_view, google_callback_view, logout_view, current_user_view,
     complete_onboarding_view, upload_avatar_view, upload_signature_view, change_password_view,
     send_verification_otp_view, verify_email_otp_view,
     request_password_reset_view, reset_password_view, verify_reset_token_view, public_check_in_view,
@@ -49,7 +48,7 @@ urlpatterns = [
     path('auth/upload-avatar/', upload_avatar_view, name='upload-avatar'),
     path('auth/upload-signature/', upload_signature_view, name='upload-signature'),
     path('auth/change-password/', change_password_view, name='change-password'),
-    path('auth/token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
+    path('auth/token/refresh/', CookieTokenRefreshView.as_view(), name='token-refresh'),
     
     # Email verification endpoints
     path('auth/email-verification/send/', send_verification_otp_view, name='send-verification-otp'),
