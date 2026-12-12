@@ -4,7 +4,7 @@ import io
 from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework import status
 from django.db.models import Count, Q, Exists, OuterRef
 from django.db.models.functions import TruncDate
@@ -22,7 +22,16 @@ from institutions.models import User, Attendance, AttendanceSession, Venue, User
 
 
 def _is_admin_user(user) -> bool:
-    return bool(user and user.is_authenticated and (getattr(user, 'is_superuser', False) or user.role == UserRole.ADMIN))
+    if not (user and user.is_authenticated):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    return user.role == UserRole.ADMIN and user.institution_id is None
+
+
+class IsPlatformAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return _is_admin_user(request.user)
 
 
 def _latest_system_metrics_snapshot():
@@ -51,7 +60,7 @@ def _platform_health_from_snapshot(snapshot):
     }
 
 class SystemStatsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPlatformAdmin]
 
     def get(self, request):
         total_users = User.objects.count()
@@ -67,7 +76,7 @@ class SystemStatsView(APIView):
         })
 
 class SystemActivityView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPlatformAdmin]
 
     def get(self, request):
         today = timezone.now().date()
@@ -87,7 +96,7 @@ class SystemActivityView(APIView):
         return Response(activity_data)
 
 class SystemAlertsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPlatformAdmin]
 
     def get(self, request):
         alerts = SystemLog.objects.filter(level__in=['warning', 'error']).order_by('-timestamp')[:5]
@@ -163,7 +172,7 @@ def _apply_log_filters(queryset, params):
 
 
 class SystemLogsView(ListAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPlatformAdmin]
     serializer_class = SystemLogSerializer
     queryset = SystemLog.objects.all()
 
