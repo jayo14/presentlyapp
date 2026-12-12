@@ -26,7 +26,7 @@ def make_tenant(code):
     return dict(inst=inst, college=college, dept=dept, lecturer=lecturer, course=course, venue=venue, session=session, student=student)
 
 
-class TenantIsolationTests(TestCase):
+class TenantFixture:
     def setUp(self):
         cache.clear()
         self.a = make_tenant('AAA')
@@ -45,6 +45,8 @@ class TenantIsolationTests(TestCase):
         data = response.data.get('results', response.data) if hasattr(response.data, 'get') else response.data
         return {str(row['id']) for row in data}
 
+
+class TenantIsolationTests(TenantFixture, TestCase):
     def test_scoped_admin_lists_only_own_users(self):
         self.client.force_authenticate(self.admin_a)
         res = self.client.get('/api/users/?nopagination=true')
@@ -101,3 +103,103 @@ class TenantIsolationTests(TestCase):
             self.client.force_authenticate(user)
             for path in ('/api/system/stats/', '/api/system/activity/', '/api/system/alerts/', '/api/system/logs/'):
                 self.assertEqual(self.client.get(path).status_code, expected, (user.email, path))
+
+
+class TenantWriteGuardTests(TenantFixture, TestCase):
+    def test_cannot_create_course_in_other_institution_department(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/courses/', {
+            'code': 'X1', 'title': 'x', 'department': [str(self.b['dept'].id)], 'credit_units': 3,
+        }, format='json')
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(Course.objects.filter(code='X1').exists())
+
+    def test_can_create_course_in_own_department(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/courses/', {
+            'code': 'X2', 'title': 'x', 'department': [str(self.a['dept'].id)], 'credit_units': 3,
+        }, format='json')
+        self.assertIn(res.status_code, (200, 201), res.data)
+
+    def test_cannot_create_session_for_other_institution_course(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/sessions/', {
+            'course': str(self.b['course'].id),
+            'start_time': (timezone.now()).isoformat(),
+            'end_time': (timezone.now() + datetime.timedelta(hours=1)).isoformat(),
+        }, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_cannot_enroll_other_institution_student(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/course-enrollments/', {
+            'course': str(self.a['course'].id), 'student': str(self.b['student'].id),
+        }, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_cannot_move_user_to_other_institution(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.patch(f"/api/users/{self.a['student'].id}/", {'institution': str(self.b['inst'].id)}, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_venue_create_is_forced_into_own_institution(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/venues/', {
+            'name': 'New hall', 'latitude': 1.0, 'longitude': 1.0, 'gps_radius': 50,
+        }, format='json')
+        if res.status_code in (200, 201):
+            from institutions.models import Venue
+            self.assertEqual(str(Venue.objects.get(name='New hall').institution_id), str(self.a['inst'].id))
+        else:
+            self.assertNotEqual(res.status_code, 500, res.data)
+
+    def test_course_without_department_visible_via_lecturer_institution(self):
+        orphan = Course.objects.create(code='ORP1', title='orphan', lecturer=self.a['lecturer'])
+        other = Course.objects.create(code='ORP2', title='orphan b', lecturer=self.b['lecturer'])
+        self.client.force_authenticate(self.admin_a)
+        ids = self._ids(self.client.get('/api/courses/'))
+        self.assertIn(str(orphan.id), ids)
+        self.assertNotIn(str(other.id), ids)
+
+
+class OtherAppsTenantTests(TenantFixture, TestCase):
+    def test_student_cannot_export_course_attendance(self):
+        self.client.force_authenticate(self.a['student'])
+        res = self.client.get(f"/api/reports/export/attendance/csv/?course_id={self.a['course'].id}")
+        self.assertIn(res.status_code, (403, 404))
+
+    def test_admin_cannot_export_other_institution_course(self):
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/reports/generate/attendance/', {'course_id': str(self.b['course'].id), 'format': 'csv'}, format='json')
+        self.assertIn(res.status_code, (403, 404))
+
+    def test_lecturer_can_export_own_course(self):
+        self.client.force_authenticate(self.a['lecturer'])
+        res = self.client.post('/api/reports/generate/attendance/', {'course_id': str(self.a['course'].id), 'format': 'csv'}, format='json')
+        self.assertNotEqual(res.status_code, 403)
+
+    def test_broadcast_only_reaches_own_institution(self):
+        from notifications.models import Notification
+        self.client.force_authenticate(self.admin_a)
+        res = self.client.post('/api/notifications/broadcast/', {'title': 'hi', 'message': 'm', 'notification_type': 'SYSTEM', 'target_role': 'ALL'}, format='json')
+        if res.status_code == 404:
+            self.skipTest('route differs')
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertTrue(Notification.objects.filter(user=self.a["student"]).exists())
+        self.assertFalse(Notification.objects.filter(user=self.b['student']).exists())
+
+
+class BillingTenantTests(TenantFixture, TestCase):
+    def test_admin_cannot_manage_other_institution_department_billing(self):
+        from unittest.mock import patch
+        self.client.force_authenticate(self.admin_a)
+        with patch('billing.views.user_has_permission', return_value=True):
+            res = self.client.post(f"/api/billing/department/{self.b['dept'].id}/subscribe/", {'plan_code': 'x'}, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_seat_assignment_rejects_user_from_other_institution(self):
+        from unittest.mock import patch
+        self.client.force_authenticate(self.admin_a)
+        with patch('billing.views.user_has_permission', return_value=True):
+            res = self.client.post(f"/api/billing/department/{self.a['dept'].id}/seats/", {'user_id': str(self.b['student'].id)}, format='json')
+        self.assertIn(res.status_code, (403, 404))
