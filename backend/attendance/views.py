@@ -22,7 +22,7 @@ from .serializers import (
     SessionConfigSerializer,
     SubmissionStatusSerializer,
 )
-from .scoring import _server_recompute_score, _determine_verdict
+from .tasks import score_submission_task
 
 logger = logging.getLogger(__name__)
 
