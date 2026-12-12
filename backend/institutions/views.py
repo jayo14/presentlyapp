@@ -1,5 +1,6 @@
 import json
 from utils.net import get_client_ip
+from utils.uploads import InvalidImage, validate_image_upload
 from utils.auth_cookies import (
     clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
 )
@@ -925,6 +926,14 @@ def upload_signature_view(request):
         )
 
     try:
+        upload_data = validate_image_upload(
+            file_obj=upload_data if 'signature' in request.FILES else None,
+            data_uri=None if 'signature' in request.FILES else upload_data,
+        )
+    except InvalidImage as exc:
+        return Response({'success': False, 'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
         # Upload to Cloudinary with a specific folder
         result = cloudinary.uploader.upload(
             upload_data,
@@ -1006,6 +1015,14 @@ def upload_avatar_view(request):
             {'success': False, 'error': 'No image provided. Send "avatar" as a file or "avatar_base64" as a data-URI.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    try:
+        upload_data = validate_image_upload(
+            file_obj=upload_data if 'avatar' in request.FILES else None,
+            data_uri=None if 'avatar' in request.FILES else upload_data,
+        )
+    except InvalidImage as exc:
+        return Response({'success': False, 'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         result = cloudinary.uploader.upload(
