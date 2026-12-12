@@ -20,6 +20,7 @@ _MAX_DRIFT_METERS = 40.0
 _MAX_SPEED_MPS = 10.0  # ~36 km/h
 _TRUST_THRESHOLD = 85
 _FLAG_THRESHOLD = 50
+_CORE_CLEAN_MIN_SCORE = 65
 
 
 def check_session_validity(session):
@@ -302,6 +303,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
             score += 5
             flags.append("New device fingerprint")
     else:
+        score += 5
         flags.append("Missing device fingerprint")
 
     # 4. Movement/Stability Signal (20 points)
@@ -314,7 +316,8 @@ def perform_attendance_check_in(request, session, method='In-App'):
         score += 5
         flags.append("Desktop device — motion sensor unavailable")
     else:
-        flags.append("No physical movement detected (static device)")
+        score += 5
+        flags.append("Motion data unavailable")
 
     if is_stable and len(samples) >= 3:
         # Check if movement is too "perfect" (zero drift is suspicious for real GPS)
@@ -332,6 +335,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
     if ip_city:
         score += 10
     else:
+        score += 5
         flags.append("Could not verify IP city")
 
     # B. Network Continuity (+10)
@@ -388,7 +392,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
         return Response({
             'success': False,
             'status': 'error',
-            'error': f"Attendance rejected (Confidence: {score}%). {rejected_reason}",
+            'error': f"Attendance rejected (Confidence: {score}%). {rejected_reason}" + (f" You appear to be too far from the venue ({min_dist:.0f}m away)." if (venue_coords_valid and not is_inside_any) else ""),
             'reason': rejected_reason,
             'score': score
         }, status=status.HTTP_400_BAD_REQUEST)
@@ -435,7 +439,15 @@ def perform_attendance_check_in(request, session, method='In-App'):
         grace_period = timezone.timedelta(minutes=15)
         status_value = 'PRESENT'
         
-        if score < effective_trust_threshold:
+        core_clean = (
+            is_inside_any
+            and not is_mocked
+            and is_stable
+            and avg_acc <= 20
+            and not (webgl_renderer and ("SwiftShader" in webgl_renderer or "llvmpipe" in webgl_renderer))
+            and score >= _CORE_CLEAN_MIN_SCORE
+        )
+        if score < effective_trust_threshold and not core_clean:
             status_value = 'FLAGGED'
         elif now > session.start_time + grace_period:
             status_value = 'LATE'

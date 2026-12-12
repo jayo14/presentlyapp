@@ -1,4 +1,5 @@
 import json
+from django.shortcuts import get_object_or_404
 from utils.net import get_client_ip
 from utils.uploads import InvalidImage, validate_image_upload
 from utils.auth_cookies import (
@@ -2323,7 +2324,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def check_in(self, request, pk=None):
         """Student check-in with multi-sample verification"""
-        session = self.get_object()
+        session = get_object_or_404(AttendanceSession.objects.select_related('course', 'venue'), pk=pk)
         return perform_attendance_check_in(request, session, method='QR Check-in')
 
 
