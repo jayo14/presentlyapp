@@ -26,6 +26,9 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured('SECRET_KEY environment variable must be set when DEBUG is False.')
 
+# Interactive API docs (Swagger/ReDoc) are only exposed in DEBUG or when explicitly enabled
+ENABLE_API_DOCS = os.environ.get('ENABLE_API_DOCS', 'False') == 'True'
+
 # Admin URL security - use a non-default, unguessable path
 ADMIN_URL = os.environ.get('ADMIN_URL', 'django-admin/')
 

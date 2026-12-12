@@ -151,3 +151,14 @@ class DefaultPermissionTests(TestCase):
         client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
         for path in ('/api/blog/posts/', '/api/blog/tags/', '/api/blog/categories/'):
             self.assertEqual(client.get(path).status_code, 200, path)
+
+
+class ApiDocsExposureTests(TestCase):
+    def test_docs_hidden_unless_enabled(self):
+        from django.conf import settings
+        if settings.DEBUG or settings.ENABLE_API_DOCS:
+            self.skipTest('API docs intentionally enabled')
+        client = APIClient()
+        client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.assertEqual(client.get('/api/swagger/').status_code, 404)
+        self.assertEqual(client.get('/api/redoc/').status_code, 404)
