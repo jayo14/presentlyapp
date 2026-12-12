@@ -112,9 +112,11 @@ test.describe('Onboarding – Redirect Behaviour', () => {
     });
 
     // Set token so the app considers the user logged in
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/dashboard');
@@ -144,9 +146,11 @@ test.describe('Onboarding – Student Role', () => {
     await mockInstitutionEndpoints(page);
     await mockOnboardingComplete(page, ONBOARDED_STUDENT);
 
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/onboarding');
@@ -195,9 +199,11 @@ test.describe('Onboarding – Lecturer Role', () => {
     await mockInstitutionEndpoints(page);
     await mockOnboardingComplete(page, ONBOARDED_LECTURER);
 
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/onboarding');
@@ -237,9 +243,11 @@ test.describe('Onboarding – Admin Role', () => {
     await mockInstitutionEndpoints(page);
     await mockOnboardingComplete(page, ONBOARDED_ADMIN);
 
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/onboarding');
@@ -281,9 +289,11 @@ test.describe('Onboarding – API Submission', () => {
       });
     });
 
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/onboarding');
@@ -337,9 +347,11 @@ test.describe('Onboarding – API Submission', () => {
             body: JSON.stringify({ success: true, avatar_url: 'https://example.com/avatar.png' }),
           });
         });
+        await page.route('**/api/auth/token/refresh/', (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+        );
         await page.addInitScript(() => {
-          localStorage.setItem('access_token', 'mock-access-token');
-          localStorage.setItem('refresh_token', 'mock-refresh-token');
+          localStorage.setItem('presently_session', 'persistent');
         });
       }
 
@@ -413,9 +425,11 @@ test.describe('Onboarding – API Submission', () => {
     await mockInstitutionEndpoints(page);
     await mockOnboardingComplete(page, ONBOARDED_STUDENT);
 
+    await page.route('**/api/auth/token/refresh/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+    );
     await page.addInitScript(() => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+      localStorage.setItem('presently_session', 'persistent');
     });
 
     await page.goto('/onboarding');
@@ -423,7 +437,7 @@ test.describe('Onboarding – API Submission', () => {
 
     // Trigger a direct POST to simulate the onboarding API call succeeding
     await page.evaluate(async () => {
-      const token = localStorage.getItem('access_token');
+      const token = 'mock-access-token';
       await fetch('/api/auth/onboarding/', {
         method: 'POST',
         headers: {

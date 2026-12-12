@@ -50,77 +50,80 @@ describe('tokenManager', () => {
     sessionStorage.clear();
   });
 
-  describe('setTokens / getAccessToken / getRefreshToken', () => {
-    it('stores tokens in localStorage when rememberMe=true', () => {
-      tokenManager.setTokens('access123', 'refresh456', true);
-      expect(localStorage.getItem('access_token')).toBe('access123');
-      expect(localStorage.getItem('refresh_token')).toBe('refresh456');
-      expect(sessionStorage.getItem('access_token')).toBeNull();
+  describe('setTokens / getAccessToken', () => {
+    beforeEach(() => tokenManager.clearTokens());
+
+    it('keeps the access token in memory only', () => {
+      tokenManager.setTokens('access123', true);
+      expect(tokenManager.getAccessToken()).toBe('access123');
+      expect(JSON.stringify({ ...localStorage })).not.toContain('access123');
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain('access123');
     });
 
-    it('stores tokens in sessionStorage when rememberMe=false', () => {
-      tokenManager.setTokens('access123', 'refresh456', false);
-      expect(sessionStorage.getItem('access_token')).toBe('access123');
-      expect(sessionStorage.getItem('refresh_token')).toBe('refresh456');
-      expect(localStorage.getItem('access_token')).toBeNull();
+    it('records a persistent session hint when rememberMe=true', () => {
+      tokenManager.setTokens('a', true);
+      expect(localStorage.getItem('presently_session')).toBe('persistent');
+      expect(tokenManager.hasSessionHint()).toBe(true);
     });
 
-    it('getAccessToken returns localStorage token when present', () => {
-      localStorage.setItem('access_token', 'mytoken');
-      expect(tokenManager.getAccessToken()).toBe('mytoken');
+    it('records a session hint when rememberMe=false', () => {
+      tokenManager.setTokens('a', false);
+      expect(localStorage.getItem('presently_session')).toBe('session');
     });
 
-    it('getAccessToken falls back to sessionStorage', () => {
-      sessionStorage.setItem('access_token', 'sesstoken');
-      expect(tokenManager.getAccessToken()).toBe('sesstoken');
+    it('ignores legacy localStorage tokens', () => {
+      localStorage.setItem('access_token', 'legacy');
+      expect(tokenManager.getAccessToken()).toBeNull();
     });
 
     it('getAccessToken returns null when no token exists', () => {
       expect(tokenManager.getAccessToken()).toBeNull();
     });
-
-    it('getRefreshToken returns null when no token exists', () => {
-      expect(tokenManager.getRefreshToken()).toBeNull();
-    });
   });
 
   describe('clearTokens', () => {
-    it('removes tokens from both storages', () => {
-      localStorage.setItem('access_token', 'a');
+    it('clears memory, hint and legacy keys', () => {
+      tokenManager.setTokens('a', true);
       localStorage.setItem('refresh_token', 'r');
       sessionStorage.setItem('access_token', 'a2');
       tokenManager.clearTokens();
-      expect(localStorage.getItem('access_token')).toBeNull();
+      expect(tokenManager.getAccessToken()).toBeNull();
+      expect(tokenManager.hasSessionHint()).toBe(false);
       expect(localStorage.getItem('refresh_token')).toBeNull();
       expect(sessionStorage.getItem('access_token')).toBeNull();
     });
   });
 
   describe('isAuthenticated helper (via authApi)', () => {
-    it('returns false when no access token', async () => {
+    beforeEach(() => tokenManager.clearTokens());
+
+    it('returns false when no access token or hint', async () => {
       const { authApi } = await import('../../services/api/auth');
       expect(authApi.isAuthenticated()).toBe(false);
     });
 
     it('returns true when access token exists', async () => {
-      localStorage.setItem('access_token', 'valid_token');
+      tokenManager.setTokens('valid_token', true);
+      const { authApi } = await import('../../services/api/auth');
+      expect(authApi.isAuthenticated()).toBe(true);
+    });
+
+    it('returns true when only the session hint exists', async () => {
+      localStorage.setItem('presently_session', 'persistent');
       const { authApi } = await import('../../services/api/auth');
       expect(authApi.isAuthenticated()).toBe(true);
     });
   });
 
   describe('getRememberMe', () => {
+    beforeEach(() => tokenManager.clearTokens());
+
     it('defaults to true when nothing stored', () => {
       expect(tokenManager.getRememberMe()).toBe(true);
     });
 
-    it('returns true when localStorage preference is true', () => {
-      localStorage.setItem('remember_me', 'true');
-      expect(tokenManager.getRememberMe()).toBe(true);
-    });
-
-    it('returns false when sessionStorage preference is false', () => {
-      sessionStorage.setItem('remember_me', 'false');
+    it('returns false for a session-only login', () => {
+      tokenManager.setTokens('a', false);
       expect(tokenManager.getRememberMe()).toBe(false);
     });
   });

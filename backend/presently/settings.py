@@ -1,4 +1,6 @@
 import os
+import sys
+from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
@@ -12,12 +14,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-$zkoz6=hl_t6%s8(yh7f@ve4lobpx!qe5l3-##y%jh(fpdq07^')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 # Default to False for production, True only if explicitly set for development
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG or 'test' in sys.argv:
+        SECRET_KEY = 'django-insecure-local-development-only-key'
+    else:
+        raise ImproperlyConfigured('SECRET_KEY environment variable must be set when DEBUG is False.')
+
+# Interactive API docs (Swagger/ReDoc) are only exposed in DEBUG or when explicitly enabled
+ENABLE_API_DOCS = os.environ.get('ENABLE_API_DOCS', 'False') == 'True'
 
 # Admin URL security - use a non-default, unguessable path
 ADMIN_URL = os.environ.get('ADMIN_URL', 'django-admin/')
@@ -49,7 +59,24 @@ def _csv_env(*names, default='*'):
     return [host.strip() for host in default.split(',') if host.strip()]
 
 
-ALLOWED_HOSTS = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS', default='*')
+PRODUCTION_HOSTS = [
+    'getpresently.com.ng',
+    'www.getpresently.com.ng',
+    'api.getpresently.com.ng',
+    # Legacy Render hostnames, still used by the mobile app and keep-alive until DNS cutover is complete
+    'presentlyapp-alpha.onrender.com',
+    'presentlyapp-2.onrender.com',
+]
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if _render_host:
+    PRODUCTION_HOSTS.append(_render_host)
+
+if os.environ.get('ALLOWED_HOSTS') or os.environ.get('DJANGO_ALLOWED_HOSTS'):
+    ALLOWED_HOSTS = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS')
+elif DEBUG:
+    ALLOWED_HOSTS = ['*']
+else:
+    ALLOWED_HOSTS = PRODUCTION_HOSTS
 
 # Site Configuration
 SITE_NAME = os.environ.get('SITE_NAME', 'Presently')
@@ -146,6 +173,13 @@ if os.environ.get('REDIS_URL'):
 else:
     # In development without Redis, use locmem cache
     # Note: Rate limiting may not work reliably with locmem in multi-process environments
+    if not DEBUG and 'test' not in sys.argv:
+        import warnings
+        warnings.warn(
+            'REDIS_URL is not set: rate limits, OTP lockouts and task locks are per-process and '
+            'will not be shared between gunicorn workers.',
+            RuntimeWarning,
+        )
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -247,11 +281,14 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.IsAuthenticated',
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 30,
 }
+
+# Password reset links expire after 30 minutes, matching the email copy
+PASSWORD_RESET_TIMEOUT = 30 * 60
 
 # JWT Configuration
 from datetime import timedelta
@@ -280,6 +317,7 @@ else:
         'http://127.0.0.1:3000',
         'http://localhost:5173',
         'https://getpresently.com.ng',
+        'https://www.getpresently.com.ng',
         FRONTEND_ORIGIN,
     ]
 
@@ -294,7 +332,11 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173",
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
+    "https://api.getpresently.com.ng",
 ]
+
+# Number of reverse proxies (Render, Cloudflare, ...) in front of the app that append to X-Forwarded-For
+TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))
 
 # Security Settings for Proxy (Render)
 if not DEBUG:
@@ -322,6 +364,7 @@ CORS_ALLOW_HEADERS = [
     'user-agent',
     'x-csrftoken',
     'x-requested-with',
+    'x-token-delivery',
 ]
 
 CORS_EXPOSE_HEADERS = [
@@ -457,6 +500,9 @@ EXAM_CLEARANCE_THRESHOLD = 75  # Minimum attendance percentage for exam clearanc
 CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '')
 CLOUDINARY_API_KEY = os.environ.get('CLOUDINARY_API_KEY', '')
 CLOUDINARY_API_SECRET = os.environ.get('CLOUDINARY_API_SECRET', '')
+
+# Gemini (AI assistant) - server-side only, never exposed to clients
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # Paystack Configuration
 PAYSTACK_SECRET_KEY = os.environ.get('PAYSTACK_SECRET_KEY', '')

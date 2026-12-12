@@ -1,5 +1,5 @@
 from django.utils import timezone
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
@@ -8,7 +8,8 @@ from attendance.models import AttendanceAttemptLog
 from accounts.models import UserDevice
 from .serializers import AttendanceSerializer
 from .geolocation_utils import verify_location, calculate_distance
-from utils.email import send_attendance_confirmed_email
+from utils.dispatch import enqueue
+from .tasks.session_tasks import send_attendance_confirmed_email_task
 import logging
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ _MAX_DRIFT_METERS = 40.0
 _MAX_SPEED_MPS = 10.0  # ~36 km/h
 _TRUST_THRESHOLD = 85
 _FLAG_THRESHOLD = 50
+_CORE_CLEAN_MIN_SCORE = 65
 
 
 def check_session_validity(session):
@@ -27,7 +29,6 @@ def check_session_validity(session):
     Checks if a session is valid based on student participation.
     Rule: A session is marked invalid if less than 10% of enrolled students attended.
     """
-    total_enrolled = session.course.enrolled_students_count  # Assuming helper property/count exists or used via query
     from .models import CourseEnrollment
     total_enrolled = CourseEnrollment.objects.filter(course=session.course, is_active=True).count()
     
@@ -303,6 +304,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
             score += 5
             flags.append("New device fingerprint")
     else:
+        score += 5
         flags.append("Missing device fingerprint")
 
     # 4. Movement/Stability Signal (20 points)
@@ -315,7 +317,8 @@ def perform_attendance_check_in(request, session, method='In-App'):
         score += 5
         flags.append("Desktop device — motion sensor unavailable")
     else:
-        flags.append("No physical movement detected (static device)")
+        score += 5
+        flags.append("Motion data unavailable")
 
     if is_stable and len(samples) >= 3:
         # Check if movement is too "perfect" (zero drift is suspicious for real GPS)
@@ -333,6 +336,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
     if ip_city:
         score += 10
     else:
+        score += 5
         flags.append("Could not verify IP city")
 
     # B. Network Continuity (+10)
@@ -389,7 +393,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
         return Response({
             'success': False,
             'status': 'error',
-            'error': f"Attendance rejected (Confidence: {score}%). {rejected_reason}",
+            'error': f"Attendance rejected (Confidence: {score}%). {rejected_reason}" + (f" You appear to be too far from the venue ({min_dist:.0f}m away)." if (venue_coords_valid and not is_inside_any) else ""),
             'reason': rejected_reason,
             'score': score
         }, status=status.HTTP_400_BAD_REQUEST)
@@ -436,44 +440,51 @@ def perform_attendance_check_in(request, session, method='In-App'):
         grace_period = timezone.timedelta(minutes=15)
         status_value = 'PRESENT'
         
-        if score < effective_trust_threshold:
+        core_clean = (
+            is_inside_any
+            and not is_mocked
+            and is_stable
+            and avg_acc <= 20
+            and not (webgl_renderer and ("SwiftShader" in webgl_renderer or "llvmpipe" in webgl_renderer))
+            and score >= _CORE_CLEAN_MIN_SCORE
+        )
+        if score < effective_trust_threshold and not core_clean:
             status_value = 'FLAGGED'
         elif now > session.start_time + grace_period:
             status_value = 'LATE'
 
-        attendance = Attendance.objects.create(
-            session=session,
-            student=request.user,
-            latitude=last_sample.get('latitude'),
-            longitude=last_sample.get('longitude'),
-            accuracy=last_sample.get('accuracy'),
-            location_verified=True,
-            status=status_value,
-            distance_from_venue=min_dist,
-            trust_score=score,
-            verification_metadata={'flags': flags, 'is_mocked': is_mocked, 'method': method}
-        )
-
-        # Send email confirmation
         try:
-            send_attendance_confirmed_email(
-                to=request.user.email,
-                first_name=request.user.full_name.split(' ')[0],
-                course_code=session.course.code,
-                course_name=session.course.title,
-                arrival_time=attendance.checked_in_at.strftime('%I:%M %p, %b %d %Y'),
-                check_in_method=method,
-                location_label=session.venue.name if session.venue else 'Campus Venue',
-                streak_label='Attendance consistency',
-                streak_message='Keep it up. Your attendance record is improving.',
-                streak_percent=85,
-                history_url=f"{settings.FRONTEND_URL}/attendance/history",
-                report_url=f"{settings.FRONTEND_URL}/attendance/report",
-            )
-        except Exception as e:
-            # Don't fail the check-in if email fails
-            import logging
-            logging.getLogger(__name__).error(f"Failed to send attendance marked email: {e}")
+            with transaction.atomic():
+                attendance = Attendance.objects.create(
+                    session=session,
+                    student=request.user,
+                    latitude=last_sample.get('latitude'),
+                    longitude=last_sample.get('longitude'),
+                    accuracy=last_sample.get('accuracy'),
+                    location_verified=True,
+                    status=status_value,
+                    distance_from_venue=min_dist,
+                    trust_score=score,
+                    verification_metadata={'flags': flags, 'is_mocked': is_mocked, 'method': method}
+                )
+        except IntegrityError:
+            return Response({'success': False, 'status': 'error', 'error': 'Attendance already marked'}, status=status.HTTP_400_BAD_REQUEST)
+
+        email_payload = dict(
+            to=request.user.email,
+            first_name=request.user.full_name.split(' ')[0],
+            course_code=session.course.code,
+            course_name=session.course.title,
+            arrival_time=attendance.checked_in_at.strftime('%I:%M %p, %b %d %Y'),
+            check_in_method=method,
+            location_label=session.venue.name if session.venue else 'Campus Venue',
+            streak_label='Attendance consistency',
+            streak_message='Keep it up. Your attendance record is improving.',
+            streak_percent=85,
+            history_url=f"{settings.FRONTEND_URL}/attendance/history",
+            report_url=f"{settings.FRONTEND_URL}/attendance/report",
+        )
+        transaction.on_commit(lambda: enqueue(send_attendance_confirmed_email_task, **email_payload))
 
         return Response({
             'success': True,

@@ -1,5 +1,6 @@
 import csv
 import io
+from utils.tenancy import scope_courses, scope_for_admin
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -289,15 +290,23 @@ class AdminDashboardAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
         """Get summary statistics for the admin dashboard"""
-        total_users = User.objects.count()
-        students = User.objects.filter(role=UserRole.STUDENT).count()
-        lecturers = User.objects.filter(role=UserRole.LECTURER).count()
-        admins = User.objects.filter(role=UserRole.ADMIN).count()
+        user = request.user
+        if not (user.is_superuser or user.role == UserRole.ADMIN):
+            return Response({'success': False, 'error': 'Admin access required.'}, status=403)
+
+        users_qs = scope_for_admin(User.objects.all(), user, 'institution_id')
+        courses_qs = scope_courses(Course.objects.all(), user, '')
+        sessions_qs = scope_courses(AttendanceSession.objects.all(), user, 'course__')
+        attendance_qs = scope_courses(Attendance.objects.all(), user, 'session__course__')
+
+        total_users = users_qs.count()
+        students = users_qs.filter(role=UserRole.STUDENT).count()
+        lecturers = users_qs.filter(role=UserRole.LECTURER).count()
+        admins = users_qs.filter(role=UserRole.ADMIN).count()
         
-        # Other useful stats for admin
-        total_courses = Course.objects.count()
-        total_sessions = AttendanceSession.objects.count()
-        total_attendances = Attendance.objects.count()
+        total_courses = courses_qs.count()
+        total_sessions = sessions_qs.count()
+        total_attendances = attendance_qs.count()
         
         return Response({
             'success': True,
@@ -348,6 +357,8 @@ class CourseAttendanceAnalyticsView(APIView):
 
         user = request.user
         if user.role not in [UserRole.LECTURER, UserRole.ADMIN] and not course.is_user_lecturer(user):
+            return Response({'error': 'Permission denied'}, status=403)
+        if not scope_courses(Course.objects.filter(id=course.id), user, '').exists():
             return Response({'error': 'Permission denied'}, status=403)
 
         # Optional date-range filters

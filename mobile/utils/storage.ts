@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import type { User, AttendanceRecord, Venue, LecturerCourse, Session, School } from '@/types';
 
 const STORAGE_KEYS = {
@@ -15,21 +17,57 @@ const STORAGE_KEYS = {
   SESSIONS: '@presently_sessions',
 } as const;
 
+const SECURE_KEYS = {
+  AUTH_TOKEN: 'presently_auth_token',
+  REFRESH_TOKEN: 'presently_refresh_token',
+} as const;
+
+const useSecureStore = Platform.OS !== 'web';
+
+async function setSecret(secureKey: string, legacyKey: string, value: string): Promise<void> {
+  if (!useSecureStore) {
+    await AsyncStorage.setItem(legacyKey, value);
+    return;
+  }
+  await SecureStore.setItemAsync(secureKey, value);
+  await AsyncStorage.removeItem(legacyKey);
+}
+
+async function getSecret(secureKey: string, legacyKey: string): Promise<string | null> {
+  if (!useSecureStore) {
+    return AsyncStorage.getItem(legacyKey);
+  }
+  const secure = await SecureStore.getItemAsync(secureKey);
+  if (secure) return secure;
+  const legacy = await AsyncStorage.getItem(legacyKey);
+  if (legacy) {
+    await SecureStore.setItemAsync(secureKey, legacy);
+    await AsyncStorage.removeItem(legacyKey);
+  }
+  return legacy;
+}
+
+async function removeSecret(secureKey: string): Promise<void> {
+  if (useSecureStore) {
+    await SecureStore.deleteItemAsync(secureKey);
+  }
+}
+
 export const storage = {
   async setAuthToken(token: string): Promise<void> {
-    await AsyncStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+    await setSecret(SECURE_KEYS.AUTH_TOKEN, STORAGE_KEYS.AUTH_TOKEN, token);
   },
 
   async setRefreshToken(token: string): Promise<void> {
-    await AsyncStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, token);
+    await setSecret(SECURE_KEYS.REFRESH_TOKEN, STORAGE_KEYS.REFRESH_TOKEN, token);
   },
 
   async getAuthToken(): Promise<string | null> {
-    return await AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    return getSecret(SECURE_KEYS.AUTH_TOKEN, STORAGE_KEYS.AUTH_TOKEN);
   },
 
   async getRefreshToken(): Promise<string | null> {
-    return await AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+    return getSecret(SECURE_KEYS.REFRESH_TOKEN, STORAGE_KEYS.REFRESH_TOKEN);
   },
 
   async setUser(user: User): Promise<void> {
@@ -82,6 +120,8 @@ export const storage = {
   },
 
   async clearAll(): Promise<void> {
+    await removeSecret(SECURE_KEYS.AUTH_TOKEN);
+    await removeSecret(SECURE_KEYS.REFRESH_TOKEN);
     await AsyncStorage.multiRemove([
       STORAGE_KEYS.AUTH_TOKEN,
       STORAGE_KEYS.REFRESH_TOKEN,

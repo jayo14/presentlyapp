@@ -236,10 +236,10 @@ class LogoutTests(TestCase):
             full_name='Logout User',
         )
 
-    def test_logout_requires_authentication(self):
-        """Unauthenticated logout returns 401."""
+    def test_logout_without_access_token_still_succeeds(self):
+        """Logout is idempotent so an expired access token can still clear the session cookie."""
         response = self.client.post('/api/auth/logout/', {}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_logout_success(self):
         """Authenticated user can log out."""
@@ -358,7 +358,7 @@ class StudentEnrollmentTests(TestCase):
             email='enroll_student@test.com', password='pass',
             full_name='Enroll Student', role=UserRole.STUDENT,
             institution=self.institution, college=self.college,
-            department=self.department.code, onboarding_complete=True,
+            department=self.department, onboarding_complete=True,
         )
         self.lecturer = User.objects.create_user(
             email='enroll_lecturer@test.com', password='pass',
@@ -646,7 +646,7 @@ class FullAttendanceFlowTests(TestCase):
         self.client.force_authenticate(user=self.student)
         checkin_resp = self.client.post(
             f'/api/sessions/{session_id}/check_in/',
-            {'latitude': 7.5197, 'longitude': 4.5267, 'code': session_code},
+            {'latitude': 7.5197, 'longitude': 4.5267, 'accuracy': 10, 'code': session_code},
             format='json'
         )
         self.assertEqual(checkin_resp.status_code, status.HTTP_201_CREATED)
@@ -679,7 +679,7 @@ class FullAttendanceFlowTests(TestCase):
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
         request = self.factory.post(
             f'/api/sessions/{session.id}/check_in/',
-            {'latitude': 7.5197, 'longitude': 4.5267, 'code': session.session_code},
+            {'latitude': 7.5197, 'longitude': 4.5267, 'accuracy': 10, 'code': session.session_code},
             format='json'
         )
         force_authenticate(request, user=self.student)
@@ -712,7 +712,7 @@ class FullAttendanceFlowTests(TestCase):
         response = view(request, pk=session.id)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('already checked in', response.data['error'].lower())
+        self.assertIn('already marked', response.data['error'].lower())
 
     @patch('institutions.attendance_logic.verify_location')
     def test_check_in_location_too_far(self, mock_verify):

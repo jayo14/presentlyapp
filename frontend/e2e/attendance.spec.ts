@@ -183,8 +183,7 @@ test.describe('Attendance Flow – Student marks attendance', () => {
   test('unauthenticated student is redirected to /login for check-in', async ({ page }) => {
     // Do NOT set auth token
     await page.evaluate(() => {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('presently_session');
     });
 
     // /auth/me/ returns 401

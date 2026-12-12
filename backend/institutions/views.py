@@ -1,3 +1,12 @@
+import json
+from django.shortcuts import get_object_or_404
+from utils.net import get_client_ip
+from utils.tenancy import TenantWriteMixin, admin_institution_id, course_institution_ids, guard_tenant_write, scope_courses, scope_for_admin, student_may_enroll
+from utils.uploads import InvalidImage, validate_image_upload
+from utils.auth_cookies import (
+    clear_refresh_cookie, cookie_tokens, deliver_tokens, refresh_from_cookie,
+)
+from .tasks.session_tasks import notify_session_created_task
 import requests
 import uuid
 from rest_framework import viewsets, status, permissions
@@ -5,6 +14,8 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.contrib.auth.tokens import default_token_generator
@@ -24,8 +35,6 @@ import cloudinary
 import cloudinary.uploader
 import firebase_admin
 from firebase_admin import auth as firebase_auth
-from google.oauth2 import id_token as google_id_token
-from google.auth.transport import requests as google_requests
 from presently.firebase_config import initialize_firebase
 from utils.email import (
     send_reset_password_email,
@@ -44,7 +53,7 @@ from .rbac import user_has_permission
 from .serializers import (
     UserRegistrationSerializer, UserLoginSerializer, UserProfileSerializer,
     OnboardingSerializer, InstitutionSerializer, CollegeSerializer,
-    DepartmentSerializer, VenueSerializer, CourseSerializer, CourseEnrollmentSerializer, AttendanceSessionSerializer,
+    DepartmentSerializer, VenueSerializer, CourseSerializer, CourseEnrollmentSerializer, AttendanceSessionSerializer, PublicSessionSerializer,
     AttendanceSerializer, PasswordChangeSerializer, TimetableSerializer, CourseMembershipSerializer,
     SpatialFeatureSerializer, GeoJSONFeatureSerializer
 )
@@ -58,36 +67,64 @@ auth_logger = logging.getLogger('auth_events')
 logger = logging.getLogger(__name__)
 
 
-def _get_client_ip(request) -> str:
-    forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    if forwarded_for:
-        client_ip = forwarded_for.split(',')[0].strip()
-        if client_ip:
-            return client_ip
-
-    forwarded_ip = request.META.get('HTTP_X_REAL_IP', '').strip()
-    if forwarded_ip:
-        return forwarded_ip
-
-    return request.META.get('REMOTE_ADDR', '').strip()
+_get_client_ip = get_client_ip
 
 
 def _rate_limit_client_ip(group, request):
     return _get_client_ip(request)
 
 
+OTP_MAX_ATTEMPTS = 5
+
+
+def _otp_attempts_key(user):
+    return 'otp_attempts:{}'.format(user.pk)
+
+
+def _request_email(request):
+    try:
+        data = request.data
+    except Exception:
+        try:
+            data = json.loads(request.body or b'{}')
+        except Exception:
+            return ''
+    try:
+        return str(data.get('email', '')).strip().lower()
+    except Exception:
+        return ''
+
+
 def _rate_limit_auth_identifier(group, request):
     """Rate-limit auth attempts by IP plus principal to reduce shared-IP collisions."""
     client_ip = _get_client_ip(request) or 'unknown'
-
-    try:
-        email = str(request.data.get('email', '')).strip().lower()
-    except Exception:
-        email = ''
+    email = _request_email(request)
 
     if email:
         return f"{client_ip}:{email}"
     return client_ip
+
+
+def _rate_limit_email_only(group, request):
+    return _request_email(request) or _get_client_ip(request) or 'unknown'
+
+
+def auth_rate_limited(view):
+    """Throttle per IP+email, per email across IPs, and per IP across emails."""
+    view = ratelimit(key=_rate_limit_client_ip, rate='60/m', method='POST', block=False)(view)
+    view = ratelimit(key=_rate_limit_email_only, rate='20/m', method='POST', block=False)(view)
+    view = ratelimit(key=_rate_limit_auth_identifier, rate='10/m', method='POST', block=False)(view)
+    return view
+
+
+def rate_limited_response(request):
+    if getattr(request, 'limited', False):
+        return Response({
+            'success': False,
+            'error': 'Too many attempts. Please wait a minute and try again.',
+            'code': 'RATE_LIMITED',
+        }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    return None
 
 
 def _normalize_matric(matric_number: str) -> str:
@@ -172,6 +209,14 @@ def _ensure_cloudinary_configured():
         )
         _cloudinary_configured = True
 
+def blacklist_user_tokens(user):
+    """Revoke every outstanding refresh token for a user."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding)
+
+
 # Helper function to generate tokens
 def get_tokens_for_user(user):
     """Generate JWT tokens for a user"""
@@ -186,6 +231,7 @@ def get_tokens_for_user(user):
 @ratelimit(key=_rate_limit_auth_identifier, rate='10/m', method='POST', block=False)
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def google_auth_view(request):
     """
     Authenticate user using Google ID token from Firebase with additional verification.
@@ -224,18 +270,13 @@ def google_auth_view(request):
                 'error': 'Email not provided by Google'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Optional: Secondary validation using Google's own libraries and GOOGLE_CLIENT_ID
-        if settings.GOOGLE_CLIENT_ID:
-            try:
-                # This ensures the token was intended for our specific client
-                google_id_token.verify_oauth2_token(
-                    id_token_str, 
-                    google_requests.Request(), 
-                    settings.GOOGLE_CLIENT_ID
-                )
-            except Exception as e:
-                auth_logger.error(f"Secondary Google Token validation failed: {str(e)}")
-            
+        if not decoded_token.get('email_verified'):
+            auth_logger.warning(f"Google Auth rejected: email not verified by provider. UID: {uid}")
+            return Response({
+                'success': False,
+                'error': 'Your Google email address is not verified.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
         # Get or create user
         user, created = User.objects.get_or_create(
             email=email,
@@ -258,11 +299,14 @@ def google_auth_view(request):
                 user.email_verified = True
                 user.email_verified_at = timezone.now()
                 needs_save = True
-            if user.signup_method != 'google':
-                user.signup_method = 'google'
-                needs_save = True
             if needs_save:
                 user.save()
+
+        if not user.is_active:
+            return Response({
+                'success': False,
+                'error': 'User account is disabled.'
+            }, status=status.HTTP_403_FORBIDDEN)
             
         # Generate tokens
         tokens = get_tokens_for_user(user)
@@ -289,7 +333,7 @@ def google_auth_view(request):
         auth_logger.error(f"Firebase Auth Error: {str(e)}")
         return Response({
             'success': False,
-            'error': f'Firebase authentication failed: {str(e)}'
+            'error': 'Google authentication failed. Please try again.'
         }, status=status.HTTP_401_UNAUTHORIZED)
     except Exception as e:
         auth_logger.error(f"Unexpected Auth Error: {str(e)}")
@@ -300,6 +344,7 @@ def google_auth_view(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def google_callback_view(request):
     """
     Handle Google OAuth2 callback.
@@ -520,11 +565,16 @@ def send_verification_email(user, otp_code):
         raise
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def send_verification_otp_view(request):
     """Send OTP to user's email for verification"""
-    email = request.data.get('email')
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
     
     if not email:
         return Response({
@@ -533,7 +583,7 @@ def send_verification_otp_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
     
     try:
-        user = User.objects.get(email=email)
+        user = User.objects.get(email__iexact=email)
         
         if user.email_verified:
             return Response({
@@ -543,6 +593,7 @@ def send_verification_otp_view(request):
         
         # Invalidate old OTPs
         EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+        cache.delete(_otp_attempts_key(user))
         
         # Create new OTP
         otp_obj = EmailVerificationOTP.create_otp(user)
@@ -578,9 +629,10 @@ def send_verification_otp_view(request):
         
     except User.DoesNotExist:
         return Response({
-            'success': False,
-            'error': 'User not found'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'success': True,
+            'message': 'If an account exists for this email, a verification code has been sent.',
+            'expires_in': 900
+        }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({
             'success': False,
@@ -590,12 +642,18 @@ def send_verification_otp_view(request):
 
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def verify_email_otp_view(request):
     """Verify email using OTP"""
-    email = request.data.get('email')
-    otp = request.data.get('otp')
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
+    otp = str(request.data.get('otp') or '').strip()
     
     if not all([email, otp]):
         return Response({
@@ -604,7 +662,7 @@ def verify_email_otp_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
     
     try:
-        user = User.objects.get(email=email)
+        user = User.objects.get(email__iexact=email)
         
         if user.email_verified:
             return Response({
@@ -612,6 +670,15 @@ def verify_email_otp_view(request):
                 'error': 'Email is already verified'
             }, status=status.HTTP_400_BAD_REQUEST)
         
+        attempts_key = _otp_attempts_key(user)
+        if cache.get(attempts_key, 0) >= OTP_MAX_ATTEMPTS:
+            EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+            return Response({
+                'success': False,
+                'error': 'Too many incorrect attempts. Please request a new code.',
+                'code': 'OTP_ATTEMPTS_EXCEEDED',
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         # Get the latest valid OTP
         otp_obj = EmailVerificationOTP.objects.filter(
             user=user,
@@ -620,6 +687,11 @@ def verify_email_otp_view(request):
         ).order_by('-created_at').first()
         
         if not otp_obj:
+            try:
+                cache.add(attempts_key, 0, 900)
+                cache.incr(attempts_key)
+            except Exception:
+                pass
             return Response({
                 'success': False,
                 'error': 'Invalid OTP code'
@@ -664,8 +736,8 @@ def verify_email_otp_view(request):
     except User.DoesNotExist:
         return Response({
             'success': False,
-            'error': 'User not found'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'error': 'Invalid OTP code'
+        }, status=status.HTTP_400_BAD_REQUEST)
 
 
 
@@ -684,18 +756,15 @@ def calculate_travel_speed(lat1, lon1, time1, lat2, lon2, time2):
         
     return distance / time_diff
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@cookie_tokens
 def login_view(request):
     """User login with device recognition and anomaly detection"""
-    # Rate-limiting disabled in development mode for easier testing
-    # Enable by setting RATELIMIT_ENABLE=True in environment
-    if settings.RATELIMIT_ENABLE and getattr(request, 'limited', False):
-        return Response({
-            'success': False,
-            'error': 'Too many login attempts. Please wait a minute and try again.',
-            'code': 'RATE_LIMITED',
-        }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
 
     serializer = UserLoginSerializer(data=request.data, context={'request': request})
     if serializer.is_valid():
@@ -740,11 +809,7 @@ def login_view(request):
             try:
                 from .tasks import process_login_security_async
 
-                x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-                if x_forwarded_for:
-                    ip_address = x_forwarded_for.split(',')[0]
-                else:
-                    ip_address = request.META.get('REMOTE_ADDR', '0.0.0.0')
+                ip_address = get_client_ip(request) or '0.0.0.0'
                 process_login_security_async.delay(
                     user_id=str(user.id),
                     ip_address=ip_address,
@@ -796,29 +861,38 @@ def login_view(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def logout_view(request):
     """User logout"""
-    try:
-        refresh_token = request.data.get('refresh_token')
-        if refresh_token:
-            try:
-                token = RefreshToken(refresh_token)
-                token.blacklist()
-            except Exception:
-                # If token is already blacklisted or invalid, we still want to log out locally
-                pass
-        return Response({
-            'success': True,
-            'message': 'Logout successful'
-        }, status=status.HTTP_200_OK)
-    except Exception as e:
-        auth_logger.error(f"Logout error: {str(e)}")
-        return Response({
-            'success': True,
-            'message': 'Logout completed with errors',
-            'error': str(e)
-        }, status=status.HTTP_200_OK)
+    refresh_token = request.data.get('refresh_token') or refresh_from_cookie(request)
+    if refresh_token:
+        try:
+            RefreshToken(refresh_token).blacklist()
+        except Exception:
+            pass
+    response = Response({
+        'success': True,
+        'message': 'Logout successful'
+    }, status=status.HTTP_200_OK)
+    return clear_refresh_cookie(response)
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    def post(self, request, *args, **kwargs):
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        if not data.get('refresh'):
+            cookie = refresh_from_cookie(request)
+            if cookie:
+                data['refresh'] = cookie
+        serializer = self.get_serializer(data=data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0])
+        response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+        return deliver_tokens(request, response)
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def current_user_view(request):
@@ -852,6 +926,14 @@ def upload_signature_view(request):
             {'success': False, 'error': 'No image provided. Send "signature" as a file or "signature_base64" as a data-URI.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    try:
+        upload_data = validate_image_upload(
+            file_obj=upload_data if 'signature' in request.FILES else None,
+            data_uri=None if 'signature' in request.FILES else upload_data,
+        )
+    except InvalidImage as exc:
+        return Response({'success': False, 'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         # Upload to Cloudinary with a specific folder
@@ -937,6 +1019,14 @@ def upload_avatar_view(request):
         )
 
     try:
+        upload_data = validate_image_upload(
+            file_obj=upload_data if 'avatar' in request.FILES else None,
+            data_uri=None if 'avatar' in request.FILES else upload_data,
+        )
+    except InvalidImage as exc:
+        return Response({'success': False, 'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
         result = cloudinary.uploader.upload(
             upload_data,
             folder='presently/avatars',
@@ -981,11 +1071,16 @@ def dashboard_venues_head(request):
     return Response(status=status.HTTP_200_OK)
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def request_password_reset_view(request):
     """Request password reset - sends email with reset link"""
-    email = (request.data.get('email') or '').strip().lower()
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
+    email = _request_email(request)
 
     if not email:
         return Response({
@@ -994,7 +1089,7 @@ def request_password_reset_view(request):
         }, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        user = User.objects.get(email=email, is_active=True)
+        user = User.objects.get(email__iexact=email, is_active=True)
 
         # Generate password reset token
         token = default_token_generator.make_token(user)
@@ -1029,9 +1124,9 @@ def request_password_reset_view(request):
     except User.DoesNotExist:
         logger.warning("Password reset requested for non-existent email: %s", email)
         return Response({
-            'success': False,
-            'error': 'No active account found with this email address'
-        }, status=status.HTTP_404_NOT_FOUND)
+            'success': True,
+            'message': 'If an account exists for this email, a password reset link has been sent.'
+        }, status=status.HTTP_200_OK)
     except Exception as e:
         logger.error(f"Failed to process password reset request for {email}: {str(e)}", exc_info=True)
         return Response({
@@ -1041,10 +1136,15 @@ def request_password_reset_view(request):
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def reset_password_view(request):
     """Reset password using token from email"""
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
     uid = request.data.get('uid')
     token = request.data.get('token')
     new_password = request.data.get('new_password')
@@ -1080,6 +1180,7 @@ def reset_password_view(request):
         # Set new password
         user.set_password(new_password)
         user.save()
+        blacklist_user_tokens(user)
         
         return Response({
             'success': True,
@@ -1152,6 +1253,9 @@ class IsLecturerOrAdmin(permissions.BasePermission):
         )
 
 
+MAX_UNPAGINATED_ROWS = 2000
+
+
 class RequireRBACPermission(permissions.BasePermission):
     """Permission class that enforces resource.action RBAC checks."""
 
@@ -1202,10 +1306,13 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active institutions
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'id')
         return queryset
 
 
-class CollegeViewSet(viewsets.ModelViewSet):
+class CollegeViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for College CRUD"""
     queryset = College.objects.all()
     serializer_class = CollegeSerializer
@@ -1235,10 +1342,13 @@ class CollegeViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active colleges
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
 
-class DepartmentViewSet(viewsets.ModelViewSet):
+class DepartmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for Department CRUD"""
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
@@ -1294,10 +1404,13 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         # Non-admin users can only see active departments
         if self.request.user.is_authenticated and self.request.user.role != UserRole.ADMIN:
             queryset = queryset.filter(is_active=True)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
 
-class VenueViewSet(viewsets.ModelViewSet):
+class VenueViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """ViewSet for Venue CRUD"""
     queryset = Venue.objects.all()
     serializer_class = VenueSerializer
@@ -1363,6 +1476,8 @@ class VenueViewSet(viewsets.ModelViewSet):
         # Role-based access control
         # Superusers and ADMIN role see everything
         if user.is_superuser or user.role == UserRole.ADMIN:
+            if self.request.method not in permissions.SAFE_METHODS:
+                queryset = scope_for_admin(queryset, user, 'institution_id')
             return queryset
         
         # Others see active venues from their institution OR global venues
@@ -1403,7 +1518,8 @@ class VenueViewSet(viewsets.ModelViewSet):
         })
 
 
-class SpatialFeatureViewSet(viewsets.ModelViewSet):
+class SpatialFeatureViewSet(TenantWriteMixin, viewsets.ModelViewSet):
+    tenant_force_institution = True
     """
     Canonical production-grade ViewSet for SpatialFeature management.
     Supports filtering by category, institution, parent, status, search.
@@ -1454,6 +1570,8 @@ class SpatialFeatureViewSet(viewsets.ModelViewSet):
                 Q(name__icontains=search) | Q(code__icontains=search) | Q(description__icontains=search)
             )
 
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         return queryset
 
     @action(detail=False, methods=['get'], url_path='export-geojson')
@@ -1530,7 +1648,7 @@ class SpatialFeatureViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_207_MULTI_STATUS if errors else status.HTTP_201_CREATED)
 
 
-class CourseViewSet(viewsets.ModelViewSet):
+class CourseViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Course CRUD"""
     queryset = Course.objects.all()
     serializer_class = CourseSerializer
@@ -1596,11 +1714,13 @@ class CourseViewSet(viewsets.ModelViewSet):
         else:
             # Non-lecturers (admins) only see active courses
             queryset = queryset.filter(is_active=True)
+            queryset = scope_courses(queryset, self.request.user, '')
             
         return queryset.distinct()
 
     def perform_create(self, serializer):
         """Auto-assign the lecturer if the user is a lecturer"""
+        self.tenant_guard(serializer)
         if self.request.user.role == UserRole.LECTURER:
             course = serializer.save(lecturer=self.request.user)
             from .models import CourseMembership
@@ -1831,7 +1951,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         return Response({'success': True, 'memberships': serializer.data})
 
 
-class CourseEnrollmentViewSet(viewsets.ModelViewSet):
+class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Course Enrollment CRUD"""
     queryset = CourseEnrollment.objects.all()
     serializer_class = CourseEnrollmentSerializer
@@ -1869,12 +1989,16 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
                 models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
             )
         
+        queryset = scope_courses(queryset, self.request.user, 'course__')
         return queryset.select_related('student', 'course')
     
     def perform_create(self, serializer):
         """Handle enrollment creation"""
+        self.tenant_guard(serializer)
         # Students can only enroll themselves
         if self.request.user.role == UserRole.STUDENT:
+            if not student_may_enroll(self.request.user, serializer.validated_data['course']):
+                raise PermissionDenied('This course belongs to a different institution.')
             serializer.save(student=self.request.user)
         else:
             serializer.save()
@@ -1903,6 +2027,12 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
                 'error': 'Course not found or inactive'
             }, status=status.HTTP_404_NOT_FOUND)
         
+        if not student_may_enroll(request.user, course):
+            return Response({
+                'success': False,
+                'error': 'This course belongs to a different institution.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
         # Check if already enrolled
         existing_enrollment = CourseEnrollment.objects.filter(
             student=request.user,
@@ -1927,13 +2057,19 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
                     'enrollment': serializer.data
                 })
         
-        # Create new enrollment
-        enrollment = CourseEnrollment.objects.create(
-            student=request.user,
-            course=course,
-            status='ENROLLED',
-            is_active=True
-        )
+        try:
+            with transaction.atomic():
+                enrollment = CourseEnrollment.objects.create(
+                    student=request.user,
+                    course=course,
+                    status='ENROLLED',
+                    is_active=True
+                )
+        except IntegrityError:
+            return Response({
+                'success': False,
+                'error': 'Already enrolled in this course'
+            }, status=status.HTTP_400_BAD_REQUEST)
         
         serializer = self.get_serializer(enrollment)
         return Response({
@@ -1964,7 +2100,7 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
         })
 
 
-class AttendanceSessionViewSet(viewsets.ModelViewSet):
+class AttendanceSessionViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Attendance Session CRUD"""
     queryset = AttendanceSession.objects.all()
     serializer_class = AttendanceSessionSerializer
@@ -2000,70 +2136,22 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         return super().get_object()
 
     def perform_create(self, serializer):
-        """Create session and notify enrolled students"""
+        """Create session and queue notifications for enrolled students"""
+        self.tenant_guard(serializer)
         session = serializer.save()
-        
-        # Notify all enrolled students about the new session
-        from notifications.models import Notification, NotificationType
-        from notifications.services import NotificationService
-        
-        try:
-            # Get all enrolled students for this course
-            enrolled_students = CourseEnrollment.objects.filter(
-                course=session.course,
-                is_active=True
-            ).select_related('student')
-            
-            # Create notifications for each enrolled student
-            for enrollment in enrolled_students:
-                student = enrollment.student
-                
-                # Create in-app notification
-                notification = Notification.objects.create(
-                    user=student,
-                    title=f"New Session: {session.course.code}",
-                    message=f"A new attendance session has been created for {session.course.title}. Session starts at {session.start_time.strftime('%I:%M %p')}.",
-                    notification_type=NotificationType.SESSION_STARTED,
-                    data={
-                        'session_id': str(session.id),
-                        'course_id': str(session.course.id),
-                        'course_code': session.course.code,
-                        'course_name': session.course.title,
-                        'session_code': session.session_code,
-                        'venue_name': session.venue.name if session.venue else None,
-                        'start_time': session.start_time.isoformat(),
-                        'end_time': session.end_time.isoformat(),
-                    }
-                )
-                
-                # Send push notification
-                NotificationService.send_push_notification(
-                    user=student,
-                    title=notification.title,
-                    message=notification.message,
-                    data=notification.data,
-                    notification_type=NotificationType.SESSION_STARTED
-                )
+        session_id = session.id
 
-                # Send email notification
-                send_session_live_email(
-                    to=student.email,
-                    first_name=student.full_name.split(' ')[0],
-                    course_code=session.course.code,
-                    course_name=session.course.title,
-                    lecturer_name=session.course.lecturer.full_name if session.course.lecturer else "Lecturer",
-                    room_location=session.venue.name if session.venue else "Main Hall",
-                    session_time=session.start_time.strftime('%I:%M %p'),
-                    minutes_remaining=max(int((session.end_time - timezone.now()).total_seconds() // 60), 0),
-                    closes_at=session.end_time.strftime('%I:%M %p'),
-                    mark_url=f"{settings.FRONTEND_URL}/check-in/{session.session_code}",
-                )
-                
-            logger.info(f"Sent notifications to {enrolled_students.count()} students for session {session.id}")
-        except Exception as e:
-            logger.error(f"Error sending session notifications: {str(e)}")
-            # Don't fail session creation if notifications fail
-    
+        def _queue_notifications():
+            try:
+                if str(getattr(settings, 'CELERY_BROKER_URL', '')).startswith('memory'):
+                    notify_session_created_task.apply(args=[session_id])
+                else:
+                    notify_session_created_task.delay(session_id)
+            except Exception as exc:
+                logger.error("Could not queue session notifications for %s: %s", session_id, exc)
+
+        transaction.on_commit(_queue_notifications)
+
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):
             return self.queryset.model.objects.none()
@@ -2099,7 +2187,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                     models.Q(course__lecturer=self.request.user) | models.Q(course_id__in=member_course_ids)
                 )
         
-        return queryset
+        return scope_courses(queryset, self.request.user, 'course__')
     
     def get_object(self):
         obj = super().get_object()
@@ -2273,7 +2361,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def check_in(self, request, pk=None):
         """Student check-in with multi-sample verification"""
-        session = self.get_object()
+        session = get_object_or_404(AttendanceSession.objects.select_related('course', 'venue'), pk=pk)
         return perform_attendance_check_in(request, session, method='QR Check-in')
 
 
@@ -2321,7 +2409,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
                 models.Q(session__course__lecturer=user) | models.Q(session__course_id__in=member_course_ids)
             )
 
-        return queryset
+        return scope_courses(queryset, user, 'session__course__')
 
 
 @api_view(['GET'])
@@ -2429,7 +2517,7 @@ def lecturer_dashboard_summary(request):
     })
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for User management (Admin only)"""
     queryset = User.objects.all()
     serializer_class = UserProfileSerializer
@@ -2438,7 +2526,7 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def stats(self, request):
         """Get summary statistics for users, respecting filters"""
-        queryset = User.objects.all() # Use clean queryset for count
+        queryset = scope_for_admin(User.objects.all(), request.user, 'institution_id')
         
         # We need to bypass pagination for stats
         total_users = queryset.count()
@@ -2468,6 +2556,7 @@ class UserViewSet(viewsets.ModelViewSet):
             'rbac_user_permissions',
             'rbac_user_permissions__permission'
         ).order_by('-date_joined')
+        queryset = scope_for_admin(queryset, self.request.user, 'institution_id')
         
         role = self.request.query_params.get('role', None)
         institution_id = self.request.query_params.get('institution', None)
@@ -2508,7 +2597,7 @@ class UserViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
 
         if request.query_params.get('nopagination') == 'true':
-            serializer = self.get_serializer(queryset, many=True)
+            serializer = self.get_serializer(queryset[:MAX_UNPAGINATED_ROWS], many=True)
             return Response(serializer.data)
 
         page = self.paginate_queryset(queryset)
@@ -2725,7 +2814,7 @@ def public_check_in_view(request, session_code):
 
     if request.method == 'GET':
         # GET is public — no auth needed, no rate limit
-        serializer = AttendanceSessionSerializer(session)
+        serializer = PublicSessionSerializer(session)
         return Response({
             'success': True,
             'session': serializer.data
@@ -2759,7 +2848,7 @@ def public_check_in_view(request, session_code):
 
         return perform_attendance_check_in(request, session, method='Magic Link')
 
-class TimetableViewSet(viewsets.ModelViewSet):
+class TimetableViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for managing Timetable entries"""
     queryset = Timetable.objects.filter(is_active=True)
     serializer_class = TimetableSerializer
@@ -2791,9 +2880,14 @@ class TimetableViewSet(viewsets.ModelViewSet):
                 return self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department').filter(
                     models.Q(course__lecturer=user) | models.Q(course_id__in=member_course_ids)
                 )
-        return self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department')
+        return scope_courses(
+            self.queryset.select_related('course', 'venue', 'created_by').prefetch_related('course__department'),
+            user,
+            'course__',
+        )
 
     def perform_create(self, serializer):
+        self.tenant_guard(serializer)
         serializer.save(created_by=self.request.user)
 
     @action(detail=False, methods=['GET'])

@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -9,8 +10,7 @@ from institutions.models import (
     Course, CourseEnrollment, AttendanceSession, Venue,
 )
 from .models import AttendanceSubmission, AttendanceRecord
-from .views import _haversine_metres
-from .scoring import _server_recompute_score, _determine_verdict
+from .scoring import _haversine_metres, _server_recompute_score, _determine_verdict
 from .tasks import score_submission_task
 import datetime
 
@@ -201,6 +201,7 @@ class DetermineVerdictTests(TestCase):
 
 class AttendanceSubmitViewTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.inst = make_institution()
         self.college = make_college(self.inst)
@@ -246,6 +247,15 @@ class AttendanceSubmitViewTests(TestCase):
         self.session.is_active = False
         self.session.save()
         self.client.force_authenticate(user=self.student)
+        response = self.client.post('/api/attendance/submit/', self._payload(), format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_session_ended_after_cache_warm_returns_400(self):
+        self.client.force_authenticate(user=self.student)
+        from attendance.views import _get_session_cached
+        _get_session_cached(self.session.id)
+        self.session.is_active = False
+        self.session.save()
         response = self.client.post('/api/attendance/submit/', self._payload(), format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -447,6 +457,7 @@ class AsyncScoringTests(TestCase):
     """Tests for the async Celery scoring flow."""
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.inst = make_institution()
         self.college = make_college(self.inst)
@@ -578,3 +589,35 @@ class AsyncScoringTests(TestCase):
             any('Automated scoring failed' in r for r in submission.fail_reasons)
         )
 
+
+
+class IdempotentTaskLockTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_lock_released_when_task_raises(self):
+        from utils.tasks import IdempotentTask
+
+        calls = []
+
+        @IdempotentTask(key_func=lambda n: 'lock-test:{}'.format(n), timeout=300)
+        def flaky(n):
+            calls.append(n)
+            if len(calls) == 1:
+                raise RuntimeError('boom')
+            return 'ok'
+
+        with self.assertRaises(RuntimeError):
+            flaky(1)
+        self.assertEqual(flaky(1), 'ok')
+        self.assertEqual(calls, [1, 1])
+
+    def test_lock_kept_after_success(self):
+        from utils.tasks import IdempotentTask
+
+        @IdempotentTask(key_func=lambda n: 'lock-test:{}'.format(n), timeout=300)
+        def once(n):
+            return 'ran'
+
+        self.assertEqual(once(2), 'ran')
+        self.assertIsNone(once(2))

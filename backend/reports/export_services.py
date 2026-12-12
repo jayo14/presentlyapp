@@ -7,8 +7,15 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from openpyxl import Workbook
+from utils.sanitize import safe_row
 from openpyxl.styles import Font, Border, Side, Alignment, PatternFill
 from institutions.models import Course, Attendance, AttendanceSession, CourseEnrollment
+
+def _present_pairs(sessions):
+    return set(
+        Attendance.objects.filter(session__in=sessions, status='PRESENT').values_list('session_id', 'student_id')
+    )
+
 
 def generate_attendance_csv(course_id, date_from=None, date_to=None):
     course = Course.objects.get(id=course_id)
@@ -30,14 +37,15 @@ def generate_attendance_csv(course_id, date_from=None, date_to=None):
         header.append(session.start_time.strftime('%Y-%m-%d'))
     header.append('Total Present')
     header.append('Percentage')
-    writer.writerow(header)
+    writer.writerow(safe_row(header))
 
+    present_pairs = _present_pairs(sessions)
     for enrollment in enrollments:
         student = enrollment.student
         row = [student.full_name, student.matric_number]
         present_count = 0
         for session in sessions:
-            is_present = Attendance.objects.filter(session=session, student=student, status='PRESENT').exists()
+            is_present = (session.id, student.id) in present_pairs
             row.append('P' if is_present else 'A')
             if is_present:
                 present_count += 1
@@ -45,7 +53,7 @@ def generate_attendance_csv(course_id, date_from=None, date_to=None):
         row.append(present_count)
         percentage = (present_count / len(sessions) * 100) if sessions else 0
         row.append(f"{percentage:.1f}%")
-        writer.writerow(row)
+        writer.writerow(safe_row(row))
     
     return output.getvalue()
 
@@ -76,19 +84,20 @@ def generate_attendance_excel(course_id, date_from=None, date_to=None):
         headers.append(session.start_time.strftime('%b %d'))
     headers.extend(['Total', '%'])
     
-    ws.append(headers)
+    ws.append(safe_row(headers))
     for cell in ws[2]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill(start_color="F5C518", end_color="F5C518", fill_type="solid")
     
     # Data Rows
+    present_pairs = _present_pairs(sessions)
     for enrollment in enrollments:
         student = enrollment.student
         present_count = 0
         row_data = [student.full_name, student.matric_number]
         
         for session in sessions:
-            is_present = Attendance.objects.filter(session=session, student=student, status='PRESENT').exists()
+            is_present = (session.id, student.id) in present_pairs
             row_data.append('P' if is_present else 'A')
             if is_present:
                 present_count += 1
@@ -97,7 +106,7 @@ def generate_attendance_excel(course_id, date_from=None, date_to=None):
         percentage = (present_count / len(sessions)) if sessions else 0
         row_data.append(percentage)
         
-        ws.append(row_data)
+        ws.append(safe_row(row_data))
         
         # Color coding for percentage
         percent_cell = ws.cell(row=ws.max_row, column=ws.max_column)
@@ -151,9 +160,12 @@ def generate_attendance_pdf(course_id, date_from=None, date_to=None):
 
     # Attendance Table
     data = [['Student Name', 'Matric Number', 'Attended', '%']]
+    present_counts = {}
+    for _, student_id in _present_pairs(sessions):
+        present_counts[student_id] = present_counts.get(student_id, 0) + 1
     for enrollment in enrollments:
         student = enrollment.student
-        count = Attendance.objects.filter(session__in=sessions, student=student, status='PRESENT').count()
+        count = present_counts.get(student.id, 0)
         perc = (count / len(sessions) * 100) if sessions else 0
         data.append([student.full_name, student.matric_number, str(count), f"{perc:.1f}%"])
 

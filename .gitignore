@@ -80,3 +80,10 @@ playwright-report/
 test-results/
 .vercel
 .env*.local
+
+# Generated tool output
+eslint-output.json
+hooks-output.txt
+**/supabase/.temp/
+all_migrations_out.txt
+templates_output.json

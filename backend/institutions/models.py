@@ -918,7 +918,7 @@ class EmailVerificationOTP(models.Model):
         ordering = ['-created_at']
     
     def __str__(self):
-        return f"OTP for {self.user.email} - {self.otp}"
+        return f"Verification OTP for {self.user.email}"
     
     def is_valid(self):
         """Check if OTP is still valid"""

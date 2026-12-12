@@ -21,30 +21,26 @@ class StrictVenuePayloadFeatureFlagTests(TestCase):
         ]
 
     def test_boundary_limit_not_enforced_when_flag_disabled(self):
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='strict_venue_payload_validation',
-            name='Strict Venue Payload Validation',
-            enabled=False,
+            defaults={'name': 'Strict Venue Payload Validation', 'enabled': False},
         )
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='venue_max_boundary_points',
-            name='Venue Max Boundary Points',
-            int_value=3,
+            defaults={'name': 'Venue Max Boundary Points', 'int_value': 3},
         )
 
         serializer = VenueSerializer(data={'name': 'Test Hall', 'boundary_coordinates': self.boundary})
         self.assertTrue(serializer.is_valid(), serializer.errors)
 
     def test_boundary_limit_enforced_when_flag_enabled(self):
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='strict_venue_payload_validation',
-            name='Strict Venue Payload Validation',
-            enabled=True,
+            defaults={'name': 'Strict Venue Payload Validation', 'enabled': True},
         )
-        FeatureFlag.objects.create(
+        FeatureFlag.objects.update_or_create(
             key='venue_max_boundary_points',
-            name='Venue Max Boundary Points',
-            int_value=3,
+            defaults={'name': 'Venue Max Boundary Points', 'int_value': 3},
         )
 
         serializer = VenueSerializer(data={'name': 'Test Hall', 'boundary_coordinates': self.boundary})
@@ -116,7 +112,7 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         )
         self.course = Course.objects.create(
             code='CS101',
-            name='Intro to CS',
+            title='Intro to CS',
             credit_units=3,
         )
         now = timezone.now()
@@ -132,28 +128,27 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         today = timezone.now().date()
 
         # Create 3 PRESENT, 2 LATE, 1 FLAGGED attendance records for today
-        for _ in range(3):
+        statuses = ['PRESENT'] * 3 + ['LATE'] * 2 + ['FLAGGED']
+        for index, attendance_status in enumerate(statuses):
+            student = self.student if index == 0 else User.objects.create_user(
+                email='extra{}@test.com'.format(index),
+                password='pass',
+                full_name='Extra {}'.format(index),
+                role=UserRole.STUDENT,
+            )
             Attendance.objects.create(
                 session=self.session,
-                student=self.student,
-                status='PRESENT',
+                student=student,
+                status=attendance_status,
             )
-        for _ in range(2):
-            Attendance.objects.create(
-                session=self.session,
-                student=self.student,
-                status='LATE',
-            )
-        Attendance.objects.create(
-            session=self.session,
-            student=self.student,
-            status='FLAGGED',
-        )
 
         # Create 2 hard-rejected attempt logs for today (no Attendance created)
+        rejected_student = User.objects.create_user(
+            email='rejected@test.com', password='pass', full_name='Rejected', role=UserRole.STUDENT,
+        )
         for _ in range(2):
             AttendanceAttemptLog.objects.create(
-                student=self.student,
+                student=rejected_student,
                 session=self.session,
                 rejected_reason='Outside geofence',
             )
@@ -203,3 +198,57 @@ class AdminDashboardAttendanceStatsTests(TestCase):
         self.assertEqual(response.data['platform_health']['emails_sent_today'], latest.emails_sent_today)
         self.assertEqual(response.data['platform_health']['db_latency_ms'], latest.db_latency_ms)
         self.assertEqual(response.data['platform_health']['storage_used_pct'], latest.storage_used_pct)
+
+
+class AiProxyTests(TestCase):
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.user = User.objects.create_user(
+            email='ai@test.com', password='pass', full_name='Ai User', role=UserRole.STUDENT,
+        )
+
+    def test_requires_authentication(self):
+        response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_returns_503_when_key_missing(self):
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        with override_settings(GEMINI_API_KEY=''):
+            response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 503)
+
+    def test_chat_proxies_to_gemini_with_server_side_key(self):
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        fake = MagicMock()
+        fake.json.return_value = {'candidates': [{'content': {'parts': [{'text': 'Hello there'}]}}]}
+        with override_settings(GEMINI_API_KEY='server-key'), \
+                patch('system.ai_views.requests.post', return_value=fake) as post:
+            response = self.client.post('/api/system/ai/chat/', {'message': 'hi'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['reply'], 'Hello there')
+        self.assertEqual(post.call_args.kwargs['headers']['x-goog-api-key'], 'server-key')
+        self.assertEqual(post.call_args.kwargs['timeout'], 30)
+
+    def test_rejects_oversized_message_and_image(self):
+        self.client.force_authenticate(user=self.user)
+        self.assertEqual(
+            self.client.post('/api/system/ai/chat/', {'message': 'x' * 2001}, format='json').status_code, 400)
+        self.assertEqual(
+            self.client.post('/api/system/ai/timetable/', {'image': 'A' * 7_000_001}, format='json').status_code, 400)
+
+    def test_timetable_returns_parsed_entries(self):
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.user)
+        fake = MagicMock()
+        fake.json.return_value = {'candidates': [{'content': {'parts': [{'text': '[{"courseCode":"CSC101","day":"Monday"}]'}]}}]}
+        with override_settings(GEMINI_API_KEY='server-key'), patch('system.ai_views.requests.post', return_value=fake):
+            response = self.client.post('/api/system/ai/timetable/', {'image': 'data:image/png;base64,AAAA'}, format='json')
+        self.assertEqual(response.json()['entries'][0]['courseCode'], 'CSC101')

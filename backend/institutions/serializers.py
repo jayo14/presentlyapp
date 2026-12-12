@@ -538,6 +538,17 @@ class OnboardingSerializer(serializers.ModelSerializer):
             'avatar_url', 'notifications_enabled', 'location_enabled', 'dark_mode', 'timezone'
         ]
     
+    SELF_ASSIGNABLE_ROLES = ('STUDENT', 'LECTURER')
+
+    def validate_role(self, value):
+        user = self.instance
+        if value not in self.SELF_ASSIGNABLE_ROLES:
+            raise serializers.ValidationError('This role cannot be selected during onboarding.')
+        if user is not None and user.role != value:
+            if user.role not in self.SELF_ASSIGNABLE_ROLES or user.onboarding_complete:
+                raise serializers.ValidationError('Your role cannot be changed.')
+        return value
+
     def update(self, instance, validated_data):
         from .models import CourseEnrollment, Course, UserRole
         import logging
@@ -728,6 +739,25 @@ class TimetableSerializer(serializers.ModelSerializer):
         model = Timetable
         fields = '__all__'
         read_only_fields = ['created_at', 'updated_at', 'created_by']
+
+
+class PublicSessionSerializer(serializers.ModelSerializer):
+    """Minimal session view for unauthenticated check-in links."""
+    course_name = serializers.CharField(source='course.title', read_only=True)
+    course_code = serializers.CharField(source='course.code', read_only=True)
+    venue_name = serializers.CharField(source='venue.name', read_only=True, default=None)
+    is_within_time = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AttendanceSession
+        fields = [
+            'id', 'course', 'course_code', 'course_name', 'venue_name', 'session_code',
+            'start_time', 'end_time', 'is_active', 'is_within_time', 'location_radius',
+        ]
+        read_only_fields = fields
+
+    def get_is_within_time(self, obj):
+        return obj.is_within_time_range()
 
 
 class AttendanceSessionSerializer(serializers.ModelSerializer):

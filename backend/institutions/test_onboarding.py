@@ -294,25 +294,15 @@ class AdminOnboardingTests(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-    def test_admin_onboarding_sets_role(self):
-        """Role is updated to ADMIN."""
+    def test_admin_role_cannot_be_self_assigned(self):
         response = self.client.post('/api/auth/onboarding/', {
             'role': 'ADMIN',
             'institution': self.institution.id,
         }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.user.refresh_from_db()
-        self.assertEqual(self.user.role, UserRole.ADMIN)
-
-    def test_admin_onboarding_marks_complete(self):
-        """Onboarding is marked complete for an admin."""
-        response = self.client.post('/api/auth/onboarding/', {
-            'role': 'ADMIN',
-            'institution': self.institution.id,
-        }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.onboarding_complete)
+        self.assertNotEqual(self.user.role, UserRole.ADMIN)
+        self.assertFalse(self.user.onboarding_complete)
 
 
 class OnboardingPreferencesTests(TestCase):

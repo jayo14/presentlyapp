@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from .views import AttendanceSessionViewSet, public_check_in_view
 from .models import User, AttendanceSession, Course, Venue, Institution, College, Department, Attendance, UserRole, CourseEnrollment, CourseMembership
-from unittest.mock import patch, MagicMock
+from unittest.mock import ANY, patch, MagicMock
 import datetime
 
 class CheckInTests(TestCase):
@@ -56,7 +56,7 @@ class CheckInTests(TestCase):
         mock_verify.return_value = (True, 10.0)
         
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
-        data = {'latitude': 10.0, 'longitude': 10.0, 'code': self.session.session_code}
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'code': self.session.session_code}
         request = self.factory.post(f'/api/sessions/{self.session.id}/check_in/', data)
         force_authenticate(request, user=self.student)
         
@@ -75,7 +75,7 @@ class CheckInTests(TestCase):
         self.session.save()
         
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
-        data = {'latitude': 10.0, 'longitude': 10.0, 'code': self.session.session_code}
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'code': self.session.session_code}
         request = self.factory.post(f'/api/sessions/{self.session.id}/check_in/', data)
         force_authenticate(request, user=self.student)
         
@@ -101,6 +101,17 @@ class CheckInTests(TestCase):
         self.assertEqual(Attendance.objects.count(), 0)
 
     @patch('institutions.attendance_logic.verify_location')
+    def test_check_in_with_poor_gps_accuracy_is_flagged_not_present(self, mock_verify):
+        mock_verify.return_value = (True, 10.0)
+        view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 90, 'code': self.session.session_code}
+        request = self.factory.post(f'/api/sessions/{self.session.id}/check_in/', data)
+        force_authenticate(request, user=self.student)
+        response = view(request, pk=self.session.id)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Attendance.objects.get(student=self.student).status, 'FLAGGED')
+
+    @patch('institutions.attendance_logic.verify_location')
     def test_check_in_requires_active_course_enrollment(self, mock_verify):
         mock_verify.return_value = (True, 10.0)
 
@@ -112,7 +123,7 @@ class CheckInTests(TestCase):
         )
 
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
-        data = {'latitude': 10.0, 'longitude': 10.0, 'code': self.session.session_code}
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'code': self.session.session_code}
         request = self.factory.post(f'/api/sessions/{self.session.id}/check_in/', data)
         force_authenticate(request, user=unenrolled_student)
 
@@ -136,14 +147,14 @@ class CheckInTests(TestCase):
         )
         
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
-        data = {'latitude': 10.0, 'longitude': 10.0, 'code': self.session.session_code}
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'code': self.session.session_code}
         request = self.factory.post(f'/api/sessions/{self.session.id}/check_in/', data)
         force_authenticate(request, user=self.student)
         
         response = view(request, pk=self.session.id)
         
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('already checked in', response.data['error'])
+        self.assertIn('already marked', response.data['error'].lower())
 
     @patch('institutions.attendance_logic.verify_location')
     def test_public_check_in_view(self, mock_verify):
@@ -207,7 +218,7 @@ class CheckInTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         mock_ratelimited.assert_called_once_with(
-            request,
+            ANY,
             group='check_in_post',
             key='user',
             rate='20/m',
@@ -234,8 +245,8 @@ class CheckInTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     @patch('institutions.attendance_logic.verify_location')
-    def test_check_in_rejects_location_jump(self, mock_verify):
-        """A sudden jump > 50m between samples should be rejected."""
+    def test_check_in_flags_location_jump(self, mock_verify):
+        """A sudden jump > 50m between samples lowers trust and flags the check-in."""
         mock_verify.return_value = (True, 10.0)
         base_ts = 1700000000000
         # Second sample is ~0.001° lat ≈ ~111m jump
@@ -251,19 +262,21 @@ class CheckInTests(TestCase):
         )
         force_authenticate(request, user=self.student)
         response = view(request, pk=self.session.id)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('jump', response.data['error'].lower())
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        attendance = Attendance.objects.get(session=self.session, student=self.student)
+        self.assertEqual(attendance.status, 'FLAGGED')
+        self.assertIn('jump', ' '.join(attendance.verification_metadata['flags']).lower())
 
     @patch('institutions.attendance_logic.verify_location')
-    def test_check_in_rejects_excessive_drift(self, mock_verify):
-        """Cumulative drift > 15m from the window start should be rejected."""
+    def test_check_in_flags_excessive_drift(self, mock_verify):
+        """Cumulative drift > 15m from the window start lowers trust and flags the check-in."""
         mock_verify.return_value = (True, 10.0)
         base_ts = 1700000000000
-        # Drift of ~0.0002° lat per step ≈ 22m total drift after 2 steps
+        # ~33m per step, ~66m total drift (limit is 40m)
         samples = [
             {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts},
-            {'latitude': 10.0001, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 5000},
-            {'latitude': 10.0002, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 10000},
+            {'latitude': 10.0003, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 5000},
+            {'latitude': 10.0006, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 10000},
         ]
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
         request = self.factory.post(
@@ -273,18 +286,20 @@ class CheckInTests(TestCase):
         )
         force_authenticate(request, user=self.student)
         response = view(request, pk=self.session.id)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('drift', response.data['error'].lower())
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        attendance = Attendance.objects.get(session=self.session, student=self.student)
+        self.assertEqual(attendance.status, 'FLAGGED')
+        self.assertIn('drift', ' '.join(attendance.verification_metadata['flags']).lower())
 
     @patch('institutions.attendance_logic.verify_location')
-    def test_check_in_rejects_high_speed(self, mock_verify):
-        """Movement at > 2.5 m/s between samples should be rejected."""
+    def test_check_in_flags_high_speed(self, mock_verify):
+        """Movement at > 10 m/s between samples lowers trust and flags the check-in."""
         mock_verify.return_value = (True, 10.0)
         base_ts = 1700000000000
-        # 0.00005° lat ≈ 5.5m in 1 second → ~5.5 m/s (exceeds 2.5 m/s)
+        # 0.0002° lat ≈ 22m in 1 second → ~22 m/s (limit is 10 m/s)
         samples = [
             {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts},
-            {'latitude': 10.00005, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 1000},
+            {'latitude': 10.0002, 'longitude': 10.0, 'accuracy': 10, 'timestamp': base_ts + 1000},
         ]
         view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
         request = self.factory.post(
@@ -294,8 +309,10 @@ class CheckInTests(TestCase):
         )
         force_authenticate(request, user=self.student)
         response = view(request, pk=self.session.id)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('speed', response.data['error'].lower())
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        attendance = Attendance.objects.get(session=self.session, student=self.student)
+        self.assertEqual(attendance.status, 'FLAGGED')
+        self.assertIn('speed', ' '.join(attendance.verification_metadata['flags']).lower())
 
     def test_manual_mark_accepts_matric_number(self):
         view = AttendanceSessionViewSet.as_view({'post': 'manual_mark'})
@@ -316,7 +333,7 @@ class CheckInTests(TestCase):
         self.assertTrue(response.data['success'])
         self.assertEqual(Attendance.objects.filter(session=self.session, student=self.student).count(), 1)
 
-    def test_manual_mark_with_invalid_uuid_like_student_identifier_returns_404(self):
+    def test_manual_mark_with_invalid_student_identifier_returns_400(self):
         view = AttendanceSessionViewSet.as_view({'post': 'manual_mark'})
         request = self.factory.post(
             f'/api/sessions/{self.session.id}/manual_mark/',
@@ -327,9 +344,8 @@ class CheckInTests(TestCase):
 
         response = view(request, pk=self.session.id)
 
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(response.data['success'])
-        self.assertIn('Student not found', response.data['error'])
 
 
 class ClassRepManualMarkTests(TestCase):

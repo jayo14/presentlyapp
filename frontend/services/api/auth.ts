@@ -104,7 +104,7 @@ export const authApi = {
     
     if (result.success && result.tokens) {
       // Default to rememberMe = true for registration
-      tokenManager.setTokens(result.tokens.access, result.tokens.refresh, true);
+      tokenManager.setTokens(result.tokens.access, true);
     }
     
     return result;
@@ -118,7 +118,7 @@ export const authApi = {
     if (result.success && result.tokens) {
       // Use rememberMe preference from login data, default to true
       const rememberMe = data.rememberMe !== undefined ? data.rememberMe : true;
-      tokenManager.setTokens(result.tokens.access, result.tokens.refresh, rememberMe);
+      tokenManager.setTokens(result.tokens.access, rememberMe);
     }
     
     return result;
@@ -126,11 +126,11 @@ export const authApi = {
 
   // Google Auth
   googleAuth: async (idToken: string, rememberMe: boolean = true): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/google-auth/', { id_token: idToken });
+    const response = await apiClient.post('/auth/google-auth/', { id_token: idToken, rememberMe });
     const result = response.data;
     
     if (result.success && result.tokens) {
-      tokenManager.setTokens(result.tokens.access, result.tokens.refresh, rememberMe);
+      tokenManager.setTokens(result.tokens.access, rememberMe);
     }
     
     return result;
@@ -138,11 +138,11 @@ export const authApi = {
 
   // Google OAuth2 Callback
   googleCallback: async (code: string, redirectUri: string, rememberMe: boolean = true): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/google-callback/', { code, redirect_uri: redirectUri });
+    const response = await apiClient.post('/auth/google-callback/', { code, redirect_uri: redirectUri, rememberMe });
     const result = response.data;
 
     if (result.success && result.tokens) {
-      tokenManager.setTokens(result.tokens.access, result.tokens.refresh, rememberMe);
+      tokenManager.setTokens(result.tokens.access, rememberMe);
     }
 
     return result;
@@ -150,9 +150,8 @@ export const authApi = {
 
   // Logout
   logout: async (): Promise<void> => {
-    const refreshToken = tokenManager.getRefreshToken();
     try {
-      await apiClient.post('/auth/logout/', { refresh_token: refreshToken });
+      await apiClient.post('/auth/logout/');
     } finally {
       tokenManager.clearTokens();
     }
@@ -190,7 +189,7 @@ export const authApi = {
 
   // Check if user is authenticated
   isAuthenticated: (): boolean => {
-    return !!tokenManager.getAccessToken();
+    return !!tokenManager.getAccessToken() || tokenManager.hasSessionHint();
   },
 
   // Request password reset email
@@ -223,11 +222,11 @@ export const authApi = {
 
   // Verify email with OTP
   verifyEmailOTP: async (email: string, otp: string, rememberMe: boolean = true): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/email-verification/verify/', { email, otp });
+    const response = await apiClient.post('/auth/email-verification/verify/', { email, otp, rememberMe });
     const result = response.data;
     
     if (result.success && result.tokens) {
-      tokenManager.setTokens(result.tokens.access, result.tokens.refresh, rememberMe);
+      tokenManager.setTokens(result.tokens.access, rememberMe);
     }
     
     return result;

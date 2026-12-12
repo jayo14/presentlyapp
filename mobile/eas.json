@@ -35,7 +35,7 @@
         "EXPO_PUBLIC_API_BASE_URL": "https://presentlyapp-alpha.onrender.com",
         "EXPO_PUBLIC_API_TIMEOUT": "30000",
         "EXPO_PUBLIC_USE_MOCK_DATA": "false",
-        "EXPO_PUBLIC_ENABLE_LOGGING": "true"
+        "EXPO_PUBLIC_ENABLE_LOGGING": "false"
       }
     }
   },

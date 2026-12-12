@@ -65,6 +65,10 @@ class IdempotentTask:
             try:
                 return func(*args, **kwargs)
             except Exception:
+                try:
+                    cache.delete(key)
+                except Exception as exc:
+                    logger.warning("Could not release idempotency lock %s: %s", key, exc)
                 raise
 
         return wrapper

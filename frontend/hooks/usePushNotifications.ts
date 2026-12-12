@@ -6,7 +6,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getFirebaseMessaging } from '../services/firebase/config';
-import { tokenManager } from '../services/api/client';
+import { ensureAccessToken } from '../services/api/client';
 import {
   subscribeToPushNotifications,
   getNotificationPermission,
@@ -123,7 +123,7 @@ export const usePushNotifications = (
         setToken(result.token);
         
         // Send token to server
-        const accessToken = tokenManager.getAccessToken();
+        const accessToken = await ensureAccessToken();
         if (accessToken) {
           const sent = await sendTokenToServer(result.token, accessToken);
           

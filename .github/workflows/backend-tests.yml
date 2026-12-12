@@ -1,0 +1,30 @@
+name: Backend tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-tests.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DEBUG: 'True'
+      SECRET_KEY: ci-only-secret-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - name: Run stable suites
+        run: python manage.py test attendance billing utils analytics notifications system institutions.test_auth_rate_limit institutions.test_session_notifications institutions.test_staff_invites institutions.test_onboarding institutions.tests_onboarding institutions.test_spatial institutions.test_stability institutions.tests institutions.test_comprehensive institutions.test_tenancy institutions.test_privilege_escalation

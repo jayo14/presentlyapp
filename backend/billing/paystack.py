@@ -7,6 +7,7 @@ from django.conf import settings
 
 
 PAYSTACK_BASE = 'https://api.paystack.co'
+REQUEST_TIMEOUT = 10
 
 
 def _headers():
@@ -25,14 +26,14 @@ def initialize_transaction(email, amount_kobo, callback_url, metadata=None):
     }
     if metadata:
         payload['metadata'] = metadata
-    resp = requests.post(url, json=payload, headers=_headers())
+    resp = requests.post(url, json=payload, headers=_headers(), timeout=REQUEST_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
 
 
 def verify_transaction(reference):
     url = f'{PAYSTACK_BASE}/transaction/verify/{reference}'
-    resp = requests.get(url, headers=_headers())
+    resp = requests.get(url, headers=_headers(), timeout=REQUEST_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
 
@@ -50,7 +51,7 @@ def create_paystack_plan(plan):
         'amount': plan.price_kobo,
         'interval': interval_map.get(plan.interval, 'monthly'),
     }
-    resp = requests.post(url, json=payload, headers=_headers())
+    resp = requests.post(url, json=payload, headers=_headers(), timeout=REQUEST_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
 
@@ -61,16 +62,17 @@ def create_subscription(customer_email, paystack_plan_code):
         'customer': customer_email,
         'plan': paystack_plan_code,
     }
-    resp = requests.post(url, json=payload, headers=_headers())
+    resp = requests.post(url, json=payload, headers=_headers(), timeout=REQUEST_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
 
 
 def verify_webhook_signature(payload_body, signature_header):
-    if not signature_header:
+    secret = settings.PAYSTACK_SECRET_KEY
+    if not secret or not signature_header:
         return False
     computed = hmac.new(
-        settings.PAYSTACK_SECRET_KEY.encode(),
+        secret.encode(),
         payload_body,
         hashlib.sha512,
     ).hexdigest()
