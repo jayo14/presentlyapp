@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.db.models.query import QuerySet
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,6 +41,7 @@ class RequireBlogPermission(BasePermission):
 # --- PUBLIC VIEWS ---
 
 class PostListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
     serializer_class = PostListSerializer
     pagination_class = BlogPostPagination
 
@@ -72,6 +73,7 @@ class PostListView(generics.ListAPIView):
 
 
 class PostDetailView(generics.RetrieveAPIView):
+    permission_classes = [AllowAny]
     serializer_class = PostDetailSerializer
     lookup_field = 'slug'
 
@@ -87,19 +89,21 @@ class PostDetailView(generics.RetrieveAPIView):
 
 
 class TagListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
     serializer_class = TagSerializer
     queryset = Tag.objects.all().order_by('name')
     pagination_class = None
 
 
 class CategoryListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
     serializer_class = CategorySerializer
     queryset = Category.objects.all().order_by('name')
     pagination_class = None
 
 
 class NewsletterSubscribeView(APIView):
-    permission_classes = []
+    permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request, *args, **kwargs):

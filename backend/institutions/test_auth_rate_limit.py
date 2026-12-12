@@ -136,3 +136,18 @@ class GoogleAuthTests(TestCase):
         User.objects.create_user(email='off@test.com', password='Str0ng-Pass-123', full_name='Off', is_active=False)
         response = self._login({'uid': 'u3', 'email': 'off@test.com', 'email_verified': True})
         self.assertEqual(response.status_code, 403)
+
+
+class DefaultPermissionTests(TestCase):
+    def test_default_permission_requires_authentication(self):
+        from django.conf import settings
+        self.assertEqual(
+            settings.REST_FRAMEWORK['DEFAULT_PERMISSION_CLASSES'],
+            ('rest_framework.permissions.IsAuthenticated',),
+        )
+
+    def test_public_blog_listing_stays_public(self):
+        client = APIClient()
+        client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        for path in ('/api/blog/posts/', '/api/blog/tags/', '/api/blog/categories/'):
+            self.assertEqual(client.get(path).status_code, 200, path)
