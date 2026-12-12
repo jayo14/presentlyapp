@@ -162,3 +162,15 @@ class ApiDocsExposureTests(TestCase):
         client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
         self.assertEqual(client.get('/api/swagger/').status_code, 404)
         self.assertEqual(client.get('/api/redoc/').status_code, 404)
+
+
+class AllowedHostsTests(TestCase):
+    def test_production_hosts_include_api_domain_and_no_wildcard(self):
+        from django.conf import settings
+        self.assertIn('api.getpresently.com.ng', settings.PRODUCTION_HOSTS)
+        self.assertIn('getpresently.com.ng', settings.PRODUCTION_HOSTS)
+        self.assertNotIn('*', settings.PRODUCTION_HOSTS)
+
+    def test_api_domain_is_trusted_for_csrf(self):
+        from django.conf import settings
+        self.assertIn('https://api.getpresently.com.ng', settings.CSRF_TRUSTED_ORIGINS)

@@ -59,7 +59,24 @@ def _csv_env(*names, default='*'):
     return [host.strip() for host in default.split(',') if host.strip()]
 
 
-ALLOWED_HOSTS = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS', default='*')
+PRODUCTION_HOSTS = [
+    'getpresently.com.ng',
+    'www.getpresently.com.ng',
+    'api.getpresently.com.ng',
+    # Legacy Render hostnames, still used by the mobile app and keep-alive until DNS cutover is complete
+    'presentlyapp-alpha.onrender.com',
+    'presentlyapp-2.onrender.com',
+]
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if _render_host:
+    PRODUCTION_HOSTS.append(_render_host)
+
+if os.environ.get('ALLOWED_HOSTS') or os.environ.get('DJANGO_ALLOWED_HOSTS'):
+    ALLOWED_HOSTS = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS')
+elif DEBUG:
+    ALLOWED_HOSTS = ['*']
+else:
+    ALLOWED_HOSTS = PRODUCTION_HOSTS
 
 # Site Configuration
 SITE_NAME = os.environ.get('SITE_NAME', 'Presently')
@@ -293,6 +310,7 @@ else:
         'http://127.0.0.1:3000',
         'http://localhost:5173',
         'https://getpresently.com.ng',
+        'https://www.getpresently.com.ng',
         FRONTEND_ORIGIN,
     ]
 
@@ -307,6 +325,7 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173",
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
+    "https://api.getpresently.com.ng",
 ]
 
 # Number of reverse proxies (Render, Cloudflare, ...) in front of the app that append to X-Forwarded-For

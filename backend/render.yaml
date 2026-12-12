@@ -24,7 +24,7 @@ services:
           name: presently-redis
           property: connectionString
       - key: ALLOWED_HOSTS
-        value: "*"
+        value: "getpresently.com.ng,www.getpresently.com.ng,api.getpresently.com.ng,presentlyapp-alpha.onrender.com,presentlyapp-2.onrender.com"
       - key: CORS_ALLOW_ALL_ORIGINS
         value: "False"
       - key: ADMIN_URL
