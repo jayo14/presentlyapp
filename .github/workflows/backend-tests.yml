@@ -27,4 +27,4 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py check
       - name: Run stable suites
-        run: python manage.py test attendance billing utils institutions.test_auth_rate_limit institutions.test_session_notifications
+        run: python manage.py test attendance billing utils analytics notifications system institutions.test_auth_rate_limit institutions.test_session_notifications institutions.test_staff_invites institutions.test_onboarding institutions.tests_onboarding institutions.test_spatial institutions.test_stability
