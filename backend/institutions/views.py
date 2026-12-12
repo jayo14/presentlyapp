@@ -1,3 +1,4 @@
+import json
 import requests
 import uuid
 from rest_framework import viewsets, status, permissions
@@ -76,18 +77,50 @@ def _rate_limit_client_ip(group, request):
     return _get_client_ip(request)
 
 
+def _request_email(request):
+    try:
+        data = request.data
+    except Exception:
+        try:
+            data = json.loads(request.body or b'{}')
+        except Exception:
+            return ''
+    try:
+        return str(data.get('email', '')).strip().lower()
+    except Exception:
+        return ''
+
+
 def _rate_limit_auth_identifier(group, request):
     """Rate-limit auth attempts by IP plus principal to reduce shared-IP collisions."""
     client_ip = _get_client_ip(request) or 'unknown'
-
-    try:
-        email = str(request.data.get('email', '')).strip().lower()
-    except Exception:
-        email = ''
+    email = _request_email(request)
 
     if email:
         return f"{client_ip}:{email}"
     return client_ip
+
+
+def _rate_limit_email_only(group, request):
+    return _request_email(request) or _get_client_ip(request) or 'unknown'
+
+
+def auth_rate_limited(view):
+    """Throttle per IP+email, per email across IPs, and per IP across emails."""
+    view = ratelimit(key=_rate_limit_client_ip, rate='60/m', method='POST', block=False)(view)
+    view = ratelimit(key=_rate_limit_email_only, rate='20/m', method='POST', block=False)(view)
+    view = ratelimit(key=_rate_limit_auth_identifier, rate='10/m', method='POST', block=False)(view)
+    return view
+
+
+def rate_limited_response(request):
+    if getattr(request, 'limited', False):
+        return Response({
+            'success': False,
+            'error': 'Too many attempts. Please wait a minute and try again.',
+            'code': 'RATE_LIMITED',
+        }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    return None
 
 
 def _normalize_matric(matric_number: str) -> str:
@@ -684,18 +717,14 @@ def calculate_travel_speed(lat1, lon1, time1, lat2, lon2, time2):
         
     return distance / time_diff
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def login_view(request):
     """User login with device recognition and anomaly detection"""
-    # Rate-limiting disabled in development mode for easier testing
-    # Enable by setting RATELIMIT_ENABLE=True in environment
-    if settings.RATELIMIT_ENABLE and getattr(request, 'limited', False):
-        return Response({
-            'success': False,
-            'error': 'Too many login attempts. Please wait a minute and try again.',
-            'code': 'RATE_LIMITED',
-        }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
 
     serializer = UserLoginSerializer(data=request.data, context={'request': request})
     if serializer.is_valid():
