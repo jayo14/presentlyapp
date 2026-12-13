@@ -72,7 +72,8 @@ if _render_host:
     PRODUCTION_HOSTS.append(_render_host)
 
 if os.environ.get('ALLOWED_HOSTS') or os.environ.get('DJANGO_ALLOWED_HOSTS'):
-    ALLOWED_HOSTS = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS')
+    _env_hosts = _csv_env('ALLOWED_HOSTS', 'DJANGO_ALLOWED_HOSTS')
+    ALLOWED_HOSTS = list(dict.fromkeys([*PRODUCTION_HOSTS, *_env_hosts]))
 elif DEBUG:
     ALLOWED_HOSTS = ['*']
 else:
