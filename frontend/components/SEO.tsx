@@ -21,6 +21,8 @@ interface SEOProps {
   /** Prevent search-engine indexing while still allowing social-preview crawlers to read OG tags */
   noIndex?: boolean;
   jsonLd?: Record<string, unknown>;
+  /** Breadcrumb items for BreadcrumbList schema: [{ name, url }] */
+  breadcrumbs?: Array<{ name: string; url: string }>;
 }
 
 export const SEO: React.FC<SEOProps> = ({
@@ -33,17 +35,51 @@ export const SEO: React.FC<SEOProps> = ({
   type = 'website',
   noIndex = false,
   jsonLd,
+  breadcrumbs,
 }) => {
   const location = useLocation();
   // SEO: Build canonical URL from route when explicit URL is not provided.
   const computedPath = canonicalPath || location.pathname;
   const canonicalUrl = url || `${SITE_URL}${computedPath}`;
 
+  // SEO: Breadcrumb path from canonical path when breadcrumbs not explicitly provided.
+  const defaultBreadcrumbs = breadcrumbs || buildDefaultBreadcrumbs(computedPath);
+
   // SEO: Normalize title into default + template format.
   const fullTitle =
     title === DEFAULT_TITLE
       ? DEFAULT_TITLE
       : TITLE_TEMPLATE.replace('%s', title.replace(/\s*\|\s*Presently$/, ''));
+
+  // SEO: WebPage schema for every public page.
+  const webPageJSONLD = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${canonicalUrl}#webpage`,
+    name: fullTitle,
+    description,
+    url: canonicalUrl,
+    isPartOf: {
+      '@id': `${SITE_URL}#website`,
+    },
+    publisher: {
+      '@id': `${SITE_URL}#organization`,
+    },
+    inLanguage: 'en-NG',
+    isAccessibleForFree: true,
+  };
+
+  // SEO: BreadcrumbList schema matching exact route hierarchy.
+  const breadcrumbListJSONLD = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: defaultBreadcrumbs.map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.name,
+      item: crumb.url,
+    })),
+  };
 
   // SEO: Organization schema provides global brand context.
   const schemaOrgJSONLD = {
@@ -120,7 +156,47 @@ export const SEO: React.FC<SEOProps> = ({
       <script type="application/ld+json">
         {JSON.stringify(websiteSchemaJSONLD)}
       </script>
+      <script type="application/ld+json">
+        {JSON.stringify(webPageJSONLD)}
+      </script>
+      <script type="application/ld+json">
+        {JSON.stringify(breadcrumbListJSONLD)}
+      </script>
       {jsonLd && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
     </Helmet>
   );
 };
+
+// Build default breadcrumbs from URL path.
+function buildDefaultBreadcrumbs(pathname: string): Array<{ name: string; url: string }> {
+  const crumbs: Array<{ name: string; url: string }> = [
+    { name: 'Home', url: `${SITE_URL}/` },
+  ];
+
+  const segments = pathname.split('/').filter(Boolean);
+  let currentPath = '';
+
+  segments.forEach((segment) => {
+    currentPath += `/${segment}`;
+    const labelMap: Record<string, string> = {
+      features: 'Features',
+      'how-it-works': 'How It Works',
+      pricing: 'Pricing',
+      documentation: 'Documentation',
+      blog: 'Blog',
+      volunteers: 'Volunteers',
+      privacy: 'Privacy Policy',
+      terms: 'Terms of Service',
+      'check-in': 'Check In',
+      'accept-invite': 'Accept Invite',
+      login: 'Login',
+      register: 'Register',
+    };
+    crumbs.push({
+      name: labelMap[segment] || segment.charAt(0).toUpperCase() + segment.slice(1),
+      url: `${SITE_URL}${currentPath}`,
+    });
+  });
+
+  return crumbs;
+}
