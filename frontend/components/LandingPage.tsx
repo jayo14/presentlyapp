@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { SEO } from './SEO';
 import './LandingPage/newLanding.css';
 
 // QR Code generation algorithm with deterministic LCG PRNG (seed 7)
@@ -397,9 +397,12 @@ export default function LandingPage() {
 
   return (
     <div className="landing-page-root" data-theme={currentTheme}>
-      <Helmet>
-        <title>Presently — GPS-verified attendance for Nigerian universities</title>
-      </Helmet>
+      <SEO
+        title="Presently | GPS-Verified Attendance for Nigerian Universities"
+        description="Location-aware lecture attendance management built for Nigerian universities. Reduce proxy signing and streamline exam clearance without expensive hardware."
+        keywords="university attendance management system, lecture attendance software, student attendance tracking Nigeria, location verified attendance, anti proxy attendance"
+        canonicalPath="/"
+      />
 
       {/* Top scroll progress bar */}
       <div className="pb" id="pb" ref={pbRef}></div>
