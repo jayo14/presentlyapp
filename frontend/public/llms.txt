@@ -1,0 +1,25 @@
+# Presently
+
+Location-aware lecture attendance management built for Nigerian universities. Lecturers open a geofenced session, students check in from their phone, and the server scores each check-in for authenticity using GPS, device, and network signals. Reduces proxy attendance and streamlines exam clearance without expensive hardware.
+
+## Core Features
+
+- GPS-verified check-in with venue boundary enforcement
+- Anti-proxy security with device fingerprint and session integrity checks
+- Real-time notifications for students and lecturers
+- Compliance-ready attendance reports and exam eligibility
+- Department-wide analytics and clearance lists
+
+## Pages
+
+- https://www.getpresently.com.ng/ — Homepage: GPS-verified attendance platform for Nigerian universities
+- https://www.getpresently.com.ng/features — Feature overview: GPS check-in, anti-proxy security, real-time alerts, compliance reports
+- https://www.getpresently.com.ng/how-it-works — Four-step workflow: lecturer creates session, students receive alerts, GPS check-in verification, reports and compliance
+- https://www.getpresently.com.ng/pricing — Pricing plans: Free Starter, ₦30,000/mo Lecturer Pro, ₦200,000 Department plan
+- https://www.getpresently.com.ng/documentation — Product documentation: onboarding, lecturer workflows, student check-in, reporting guides, FAQ, troubleshooting
+- https://www.getpresently.com.ng/blog — Blog: attendance tech, EdTech, and building for Nigerian universities
+- https://www.getpresently.com.ng/volunteers — Volunteer application: join Presently to build academic integrity infrastructure
+- https://www.getpresently.com.ng/privacy — Privacy policy
+- https://www.getpresently.com.ng/terms — Terms of service
+- https://www.getpresently.com.ng/check-in/:sessionCode — Public check-in page for students attending a specific session
+- https://www.getpresently.com.ng/accept-invite — Accept staff invitation to join an institution
