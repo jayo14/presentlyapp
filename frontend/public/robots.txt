@@ -1,7 +1,63 @@
-User-agent: *
+# SEO: Crawl rules for search engines and AI retrieval bots.
+# Training crawlers (model trainers) are disallowed by default.
+# Toggle Allow for GPTBot, ClaudeBot, Google-Extended if you want your content used for AI training.
+
+# --- Search engine crawlers (indexing & retrieval) ---
+User-agent: Googlebot
 Allow: /
-Disallow: /dashboard
+Disallow: /dashboard/
 Disallow: /api/
 Disallow: /auth/
+Disallow: /billing/
+Disallow: /onboarding
+Disallow: /unauthorized
 
-Sitemap: https://getpresently.com.ng/sitemap.xml
+User-agent: Bingbot
+Allow: /
+Disallow: /dashboard/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /billing/
+Disallow: /onboarding
+Disallow: /unauthorized
+
+# --- AI search / retrieval bots (citation-ready answers) ---
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+# --- AI model-training crawlers (disallowed by default) ---
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+# --- All other bots ---
+User-agent: *
+Allow: /
+Disallow: /dashboard/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /billing/
+Disallow: /onboarding
+Disallow: /unauthorized
+
+Sitemap: https://www.getpresently.com.ng/sitemap.xml
