@@ -93,15 +93,15 @@ export const LandingFooter: React.FC = () => {
             <li><Link to="/documentation" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Documentation</Link></li>
             <li><Link to="/volunteers" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Volunteers</Link></li>
             <li><Link to="/blog" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Blog</Link></li>
-            <li><Link to="/support" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Help Center</Link></li>
+            <li><Link to="/documentation" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Help Center</Link></li>
           </ul>
         </div>
 
         <div>
           <h4 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Company</h4>
           <ul className="space-y-3">
-            <li><Link to="/about" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">About Us</Link></li>
-            <li><Link to="/contact" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Contact</Link></li>
+            <li><Link to="/#campus" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">About Us</Link></li>
+            <li><Link to="/#pricing" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Contact</Link></li>
             <li><Link to="/privacy" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Privacy Policy</Link></li>
             <li><Link to="/terms" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Terms of Service</Link></li>
           </ul>
