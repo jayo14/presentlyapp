@@ -22,7 +22,10 @@ export const PostHeader: React.FC<PostHeaderProps> = ({ post }) => {
         <img
           src={post.cover_image}
           alt={post.title}
+          width="1200"
+          height="630"
           className="h-auto max-h-[280px] sm:max-h-[360px] md:max-h-[420px] w-full rounded-lg sm:rounded-2xl object-cover shadow-lg sm:shadow-2xl border border-outline/10"
+          loading="eager"
         />
       )}
 
@@ -42,7 +45,7 @@ export const PostHeader: React.FC<PostHeaderProps> = ({ post }) => {
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 py-4 sm:py-6 border-y border-outline/10 text-xs sm:text-sm text-textMuted">
           {post.author_avatar ? (
-            <img src={post.author_avatar} alt={post.author_name} className="h-9 sm:h-10 w-9 sm:w-10 rounded-full object-cover border border-outline/20" />
+            <img src={post.author_avatar} alt={post.author_name} width="32" height="32" className="h-9 sm:h-10 w-9 sm:w-10 rounded-full object-cover border border-outline/20" />
           ) : (
             <span className="inline-flex h-9 sm:h-10 w-9 sm:w-10 items-center justify-center rounded-full bg-surfaceHigh text-text font-bold border border-outline/20 text-sm">
               {post.author_name.slice(0, 1).toUpperCase()}

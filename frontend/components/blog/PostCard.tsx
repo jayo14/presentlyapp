@@ -28,6 +28,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             <img
               src={post.cover_image}
               alt={post.title}
+              width="800"
+              height="400"
               className="h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
               loading="lazy"
             />
@@ -59,6 +61,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             <img
               src={post.author_avatar}
               alt={`Avatar for ${post.author_name}, author`}
+              width="32"
+              height="32"
               className="h-8 sm:h-9 w-8 sm:w-9 rounded-full object-cover border border-outline/20 group-hover:border-primary/40 transition-colors duration-500 shrink-0"
               loading="lazy"
             />
