@@ -174,3 +174,43 @@ class StaffInvitePolicyTests(TestCase):
         admin.refresh_from_db()
         self.assertTrue(admin.check_password('Keep-Pass-12345'))
         self.assertEqual(StaffInvitation.objects.get().status, StaffInvitation.STATUS_ACCEPTED)
+
+
+class FailClosedTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+
+    @override_settings(RATELIMIT_ENABLE=False)
+    def test_otp_verification_refused_when_security_cache_is_down(self):
+        from unittest.mock import patch
+        from institutions.models import EmailVerificationOTP
+
+        user = User.objects.create_user(email='otp-down@example.com', password='Str0ng-Pass-123', full_name='Otp', email_verified=False)
+        otp = EmailVerificationOTP.create_otp(user)
+
+        class BrokenCache:
+            def get(self, *a, **k):
+                raise ConnectionError('redis down')
+
+        with patch('institutions.views.caches', {'security': BrokenCache()}):
+            response = self.client.post(
+                '/api/auth/email-verification/verify/', {'email': user.email, 'otp': otp.otp}, format='json'
+            )
+
+        self.assertEqual(response.status_code, 503)
+        user.refresh_from_db()
+        self.assertFalse(user.email_verified)
+
+    @override_settings(RATELIMIT_ENABLE=True, RATELIMIT_FAIL_OPEN=False)
+    def test_login_rate_limit_fails_closed_when_counter_unreadable(self):
+        from unittest.mock import patch
+
+        User.objects.create_user(email='rl-down@example.com', password='Str0ng-Pass-123', full_name='Rl')
+        with patch('django.core.cache.backends.locmem.LocMemCache.add', return_value=None), \
+                patch('django.core.cache.backends.locmem.LocMemCache.incr', side_effect=ValueError):
+            response = self.client.post(
+                '/api/auth/login/', {'email': 'rl-down@example.com', 'password': 'Str0ng-Pass-123'}, format='json'
+            )
+        self.assertEqual(response.status_code, 429)

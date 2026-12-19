@@ -188,6 +188,17 @@ else:
         }
     }
 
+# Dedicated cache for OTP attempt counters. Unlike the default cache it does not swallow connection errors,
+# so OTP verification fails closed when Redis is unreachable. django-ratelimit uses the default cache and
+# treats an unreadable counter as 'limited' unless RATELIMIT_FAIL_OPEN is enabled.
+CACHES['security'] = {
+    **CACHES['default'],
+    'OPTIONS': {**CACHES['default'].get('OPTIONS', {}), 'IGNORE_EXCEPTIONS': False},
+}
+if 'LOCATION' in CACHES['security'] and CACHES['security']['BACKEND'].endswith('LocMemCache'):
+    CACHES['security']['LOCATION'] = 'presently-security-cache'
+RATELIMIT_FAIL_OPEN = os.environ.get('RATELIMIT_FAIL_OPEN', 'False') == 'True'
+
 # Rate-limiting configuration - disable in development for easier testing
 RATELIMIT_ENABLE = os.environ.get('RATELIMIT_ENABLE', 'False' if DEBUG else 'True') == 'True'
 
@@ -286,7 +297,19 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 30,
+    'DEFAULT_THROTTLE_CLASSES': (
+        'utils.throttling.ClientIPAnonThrottle',
+        'utils.throttling.DefaultUserThrottle',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        # Backstop limits, deliberately generous: a whole lecture hall can share one campus NAT address.
+        'anon': os.environ.get('THROTTLE_RATE_ANON', '600/min'),
+        'user': os.environ.get('THROTTLE_RATE_USER', '1200/min'),
+    },
 }
+
+# Default API throttling is off in DEBUG (and tests) so local development is never rate limited.
+API_THROTTLING_ENABLED = os.environ.get('API_THROTTLING_ENABLED', 'False' if DEBUG else 'True') == 'True'
 
 # Password reset links expire after 30 minutes, matching the email copy
 PASSWORD_RESET_TIMEOUT = 30 * 60

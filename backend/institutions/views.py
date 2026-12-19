@@ -22,7 +22,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes, force_str
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.utils import timezone
 from django.db import models, transaction
 from django.db.utils import IntegrityError
@@ -593,7 +593,10 @@ def send_verification_otp_view(request):
         
         # Invalidate old OTPs
         EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-        cache.delete(_otp_attempts_key(user))
+        try:
+            caches['security'].delete(_otp_attempts_key(user))
+        except Exception:
+            logger.warning('Security cache unavailable while resetting OTP attempts', exc_info=True)
         
         # Create new OTP
         otp_obj = EmailVerificationOTP.create_otp(user)
@@ -671,7 +674,17 @@ def verify_email_otp_view(request):
             }, status=status.HTTP_400_BAD_REQUEST)
         
         attempts_key = _otp_attempts_key(user)
-        if cache.get(attempts_key, 0) >= OTP_MAX_ATTEMPTS:
+        security_cache = caches['security']
+        try:
+            attempts = security_cache.get(attempts_key, 0)
+        except Exception:
+            logger.error('Security cache unavailable; refusing OTP verification', exc_info=True)
+            return Response({
+                'success': False,
+                'error': 'Verification is temporarily unavailable. Please try again shortly.',
+                'code': 'SERVICE_UNAVAILABLE',
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if attempts >= OTP_MAX_ATTEMPTS:
             EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
             return Response({
                 'success': False,
@@ -688,10 +701,10 @@ def verify_email_otp_view(request):
         
         if not otp_obj:
             try:
-                cache.add(attempts_key, 0, 900)
-                cache.incr(attempts_key)
+                security_cache.add(attempts_key, 0, 900)
+                security_cache.incr(attempts_key)
             except Exception:
-                pass
+                logger.error('Security cache unavailable while recording failed OTP attempt', exc_info=True)
             return Response({
                 'success': False,
                 'error': 'Invalid OTP code'
