@@ -58,16 +58,24 @@ class EmailTests(TestCase):
         self.assertTrue(response.data["success"])
         self.assertTrue(response.data["otp_send_failed"])
 
-    def test_new_device_alert_email(self):
-        with patch("utils.email._dispatch_template_email") as mock_dispatch:
-            request = self.factory.post('/api/auth/login/', {
-                'email': self.user.email,
-                'password': 'password123'
-            })
-            request.META['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
-            request.META['REMOTE_ADDR'] = '1.2.3.4'
+    @patch("utils.email.send_login_alert_email")
+    @patch("utils.geoip.get_geoip_data", return_value={"city": "Lagos", "country": "NG", "isp": "ISP", "timezone": "Africa/Lagos"})
+    def test_new_device_alert_email(self, _geo, mock_alert):
+        from django.core.cache import cache
+        from institutions.tasks.security_tasks import process_login_security_async
 
-            response = login_view(request)
+        cache.clear()
+        process_login_security_async.apply(
+            kwargs={
+                "user_id": str(self.user.id),
+                "ip_address": "1.2.3.4",
+                "user_agent_raw": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+                "device_fingerprint_from_client": "fp-new-device",
+            }
+        ).get()
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(mock_dispatch.call_args.kwargs["template_key"], "login_alert")
+        mock_alert.assert_called_once()
+        confirm_url = mock_alert.call_args.kwargs["confirm_url"]
+        self.assertIn("/api/auth/security/devices/trust-confirm/?token=", confirm_url)
+        self.assertEqual(mock_alert.call_args.kwargs["to"], self.user.email)
+
