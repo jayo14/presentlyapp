@@ -160,7 +160,7 @@ def process_login_security_async(self, user_id, ip_address, user_agent_raw, devi
 
         if send_alert and not parsed_ua.is_bot:
             trust_token = signing.dumps({"device_id": existing_device.id}, salt="trust-device")
-            confirm_url = f"{settings.BACKEND_URL}/api/accounts/devices/trust-confirm/?token={trust_token}"
+            confirm_url = f"{settings.BACKEND_URL}/api/auth/security/devices/trust-confirm/?token={trust_token}"
             send_login_alert_email(
                 to=user.email,
                 first_name=user.full_name.split(" ")[0],

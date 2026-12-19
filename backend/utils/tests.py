@@ -152,3 +152,31 @@ class ImageUploadValidationTests(SimpleTestCase):
         bad = SimpleUploadedFile('a.png', b'GARBAGE-NOT-AN-IMAGE', content_type='image/png')
         with self.assertRaises(InvalidImage):
             validate_image_upload(file_obj=bad)
+
+
+class DefaultThrottlingTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    @override_settings(API_THROTTLING_ENABLED=True)
+    def test_anonymous_requests_are_throttled_once_limit_is_reached(self):
+        from unittest.mock import patch
+        from rest_framework.test import APIClient
+        from utils.throttling import ClientIPAnonThrottle
+
+        with patch.object(ClientIPAnonThrottle, 'THROTTLE_RATES', {'anon': '3/min'}):
+            statuses = [APIClient().get('/api/warmup/').status_code for _ in range(5)]
+        self.assertEqual(statuses[:3], [200, 200, 200])
+        self.assertEqual(statuses[3:], [429, 429])
+
+    @override_settings(API_THROTTLING_ENABLED=False)
+    def test_throttling_can_be_disabled(self):
+        from unittest.mock import patch
+        from rest_framework.test import APIClient
+        from utils.throttling import ClientIPAnonThrottle
+
+        with patch.object(ClientIPAnonThrottle, 'THROTTLE_RATES', {'anon': '1/min'}):
+            statuses = [APIClient().get('/api/warmup/').status_code for _ in range(4)]
+        self.assertNotIn(429, statuses)

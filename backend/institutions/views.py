@@ -16,13 +16,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes, force_str
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.utils import timezone
 from django.db import models, transaction
 from django.db.utils import IntegrityError
@@ -593,7 +593,10 @@ def send_verification_otp_view(request):
         
         # Invalidate old OTPs
         EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-        cache.delete(_otp_attempts_key(user))
+        try:
+            caches['security'].delete(_otp_attempts_key(user))
+        except Exception:
+            logger.warning('Security cache unavailable while resetting OTP attempts', exc_info=True)
         
         # Create new OTP
         otp_obj = EmailVerificationOTP.create_otp(user)
@@ -671,7 +674,17 @@ def verify_email_otp_view(request):
             }, status=status.HTTP_400_BAD_REQUEST)
         
         attempts_key = _otp_attempts_key(user)
-        if cache.get(attempts_key, 0) >= OTP_MAX_ATTEMPTS:
+        security_cache = caches['security']
+        try:
+            attempts = security_cache.get(attempts_key, 0)
+        except Exception:
+            logger.error('Security cache unavailable; refusing OTP verification', exc_info=True)
+            return Response({
+                'success': False,
+                'error': 'Verification is temporarily unavailable. Please try again shortly.',
+                'code': 'SERVICE_UNAVAILABLE',
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if attempts >= OTP_MAX_ATTEMPTS:
             EmailVerificationOTP.objects.filter(user=user, is_used=False).update(is_used=True)
             return Response({
                 'success': False,
@@ -688,10 +701,10 @@ def verify_email_otp_view(request):
         
         if not otp_obj:
             try:
-                cache.add(attempts_key, 0, 900)
-                cache.incr(attempts_key)
+                security_cache.add(attempts_key, 0, 900)
+                security_cache.incr(attempts_key)
             except Exception:
-                pass
+                logger.error('Security cache unavailable while recording failed OTP attempt', exc_info=True)
             return Response({
                 'success': False,
                 'error': 'Invalid OTP code'
@@ -1187,17 +1200,22 @@ def reset_password_view(request):
             'message': 'Password reset successfully'
         }, status=status.HTTP_200_OK)
         
-    except (User.DoesNotExist, ValueError, TypeError):
+    except (User.DoesNotExist, ValueError, TypeError, ValidationError, OverflowError):
         return Response({
             'success': False,
             'error': 'Invalid reset link'
         }, status=status.HTTP_400_BAD_REQUEST)
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def verify_reset_token_view(request):
     """Verify if password reset token is valid"""
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
     uid = request.data.get('uid')
     token = request.data.get('token')
     
@@ -1224,7 +1242,7 @@ def verify_reset_token_view(request):
                 'error': 'Invalid or expired token'
             }, status=status.HTTP_200_OK)
             
-    except (User.DoesNotExist, ValueError, TypeError):
+    except (User.DoesNotExist, ValueError, TypeError, ValidationError, OverflowError):
         return Response({
             'success': True,
             'valid': False,

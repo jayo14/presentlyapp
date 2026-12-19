@@ -4,7 +4,6 @@ import {
   BookOpen,
   Clock,
   WarningCircle,
-  TrendingUp,
   MapPin,
   CaretRight,
   Pulse,
@@ -19,7 +18,6 @@ import {
   Trophy,
   Star,
   ArrowUpRight,
-  Layers,
   Atom,
   ShieldCheck
 } from '@phosphor-icons/react';

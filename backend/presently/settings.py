@@ -188,6 +188,17 @@ else:
         }
     }
 
+# Dedicated cache for OTP attempt counters. Unlike the default cache it does not swallow connection errors,
+# so OTP verification fails closed when Redis is unreachable. django-ratelimit uses the default cache and
+# treats an unreadable counter as 'limited' unless RATELIMIT_FAIL_OPEN is enabled.
+CACHES['security'] = {
+    **CACHES['default'],
+    'OPTIONS': {**CACHES['default'].get('OPTIONS', {}), 'IGNORE_EXCEPTIONS': False},
+}
+if 'LOCATION' in CACHES['security'] and CACHES['security']['BACKEND'].endswith('LocMemCache'):
+    CACHES['security']['LOCATION'] = 'presently-security-cache'
+RATELIMIT_FAIL_OPEN = os.environ.get('RATELIMIT_FAIL_OPEN', 'False') == 'True'
+
 # Rate-limiting configuration - disable in development for easier testing
 RATELIMIT_ENABLE = os.environ.get('RATELIMIT_ENABLE', 'False' if DEBUG else 'True') == 'True'
 
@@ -286,7 +297,19 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 30,
+    'DEFAULT_THROTTLE_CLASSES': (
+        'utils.throttling.ClientIPAnonThrottle',
+        'utils.throttling.DefaultUserThrottle',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        # Backstop limits, deliberately generous: a whole lecture hall can share one campus NAT address.
+        'anon': os.environ.get('THROTTLE_RATE_ANON', '600/min'),
+        'user': os.environ.get('THROTTLE_RATE_USER', '1200/min'),
+    },
 }
+
+# Default API throttling is off in DEBUG (and tests) so local development is never rate limited.
+API_THROTTLING_ENABLED = os.environ.get('API_THROTTLING_ENABLED', 'False' if DEBUG else 'True') == 'True'
 
 # Password reset links expire after 30 minutes, matching the email copy
 PASSWORD_RESET_TIMEOUT = 30 * 60
@@ -305,7 +328,9 @@ SIMPLE_JWT = {
 }
 
 # CORS Configuration for frontend
-FRONTEND_ORIGIN = os.environ.get('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+FRONTEND_ORIGIN = os.environ.get(
+    'FRONTEND_URL', 'http://localhost:3000' if DEBUG else 'https://getpresently.com.ng'
+).rstrip('/')
 
 # For development: Allow all origins. For production: restrict to specific origins
 if DEBUG or os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False') == 'True':
@@ -313,28 +338,38 @@ if DEBUG or os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False') == 'True':
     CORS_ALLOWED_ORIGINS = []
 else:
     CORS_ALLOW_ALL_ORIGINS = False
-    CORS_ALLOWED_ORIGINS = [
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
-        'http://localhost:5173',
+    CORS_ALLOWED_ORIGINS = list(dict.fromkeys([
         'https://getpresently.com.ng',
         'https://www.getpresently.com.ng',
         FRONTEND_ORIGIN,
-    ]
+        *_csv_env('CORS_ALLOWED_ORIGINS', default=''),
+    ]))
+
+if CORS_ALLOW_ALL_ORIGINS and not DEBUG:
+    import warnings
+    warnings.warn(
+        'CORS_ALLOW_ALL_ORIGINS=True with credentials enabled lets any website make authenticated '
+        'cross-origin requests. Set it to False and list origins in CORS_ALLOWED_ORIGINS.',
+        RuntimeWarning,
+    )
 
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
-    "https://*.app.github.dev",
-    "http://localhost:8000",
-    "http://127.0.0.1:8000",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
     "https://api.getpresently.com.ng",
+    *_csv_env('CSRF_TRUSTED_ORIGINS', default=''),
 ]
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += [
+        "https://*.app.github.dev",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
 # Number of reverse proxies (Render, Cloudflare, ...) in front of the app that append to X-Forwarded-For
 TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))

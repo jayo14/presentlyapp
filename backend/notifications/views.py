@@ -24,8 +24,8 @@ class NotificationListView(generics.ListAPIView):
         return Notification.objects.filter(user=self.request.user)
 
 
-class NotificationDetailView(generics.RetrieveAPIView):
-    """Get notification details"""
+class NotificationDetailView(generics.RetrieveDestroyAPIView):
+    """Get or delete one of the caller's own notifications"""
     permission_classes = [IsAuthenticated]
     serializer_class = NotificationSerializer
     

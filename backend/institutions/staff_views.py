@@ -33,6 +33,7 @@ from institutions.serializers import (
     StaffRoleSerializer,
 )
 from utils.email import send_staff_access_invitation_email
+from institutions.views import auth_rate_limited, rate_limited_response
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +187,14 @@ def staff_invite_view(request):
     if payload.get('role_id'):
         role = StaffRole.objects.filter(id=payload['role_id'], is_active=True).first()
 
+    invitee_email = payload['email'].lower().strip()
+    conflict = User.objects.filter(email__iexact=invitee_email).exclude(role=UserRole.ADMIN).exclude(is_superuser=True).exists()
+    if conflict:
+        return Response(
+            {'success': False, 'error': 'This email belongs to an existing non-staff account. Use a different email address.'},
+            status=status.HTTP_409_CONFLICT,
+        )
+
     invite_token = secrets.token_urlsafe(32)
     token_hash = _hash_token(invite_token)
     expires_at = timezone.now() + timezone.timedelta(hours=int(getattr(settings, 'STAFF_INVITE_EXPIRY_HOURS', 48)))
@@ -256,9 +265,14 @@ def staff_revoke_invite_view(request, invitation_id: int):
     return Response({'success': True, 'message': 'Invitation revoked.'})
 
 
+@auth_rate_limited
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def staff_accept_invite_view(request):
+    limited = rate_limited_response(request)
+    if limited:
+        return limited
+
     serializer = StaffAcceptInviteSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
@@ -266,42 +280,51 @@ def staff_accept_invite_view(request):
     raw_password = serializer.validated_data['password']
     validate_password(raw_password)
 
-    invitation = StaffInvitation.objects.select_related('role').filter(token_hash=_hash_token(token)).first()
-    if not invitation:
-        return Response({'success': False, 'error': 'Invalid invitation token'}, status=status.HTTP_400_BAD_REQUEST)
-
-    if invitation.status == StaffInvitation.STATUS_REVOKED:
-        return Response({'success': False, 'error': 'Invitation has been revoked'}, status=status.HTTP_400_BAD_REQUEST)
-
-    if invitation.status == StaffInvitation.STATUS_ACCEPTED:
-        return Response({'success': False, 'error': 'Invitation has already been accepted'}, status=status.HTTP_400_BAD_REQUEST)
-
-    if invitation.expires_at < timezone.now():
-        invitation.status = StaffInvitation.STATUS_EXPIRED
-        invitation.save(update_fields=['status', 'updated_at'])
-        return Response({'success': False, 'error': 'Invitation has expired'}, status=status.HTTP_400_BAD_REQUEST)
-
     with transaction.atomic():
-        user, _ = User.objects.get_or_create(
-            email=invitation.email,
-            defaults={
-                'full_name': invitation.full_name,
-                'role': UserRole.ADMIN,
-                'is_active': True,
-                'email_verified': True,
-                'email_verified_at': timezone.now(),
-                'onboarding_complete': True,
-            },
+        invitation = (
+            StaffInvitation.objects.select_for_update()
+            .select_related('role')
+            .filter(token_hash=_hash_token(token))
+            .first()
         )
+        if not invitation:
+            return Response({'success': False, 'error': 'Invalid invitation token'}, status=status.HTTP_400_BAD_REQUEST)
 
-        user.full_name = invitation.full_name
-        user.role = UserRole.ADMIN
-        user.is_active = True
-        user.email_verified = True
-        user.email_verified_at = timezone.now()
-        user.onboarding_complete = True
-        user.set_password(raw_password)
-        user.save()
+        if invitation.status == StaffInvitation.STATUS_REVOKED:
+            return Response({'success': False, 'error': 'Invitation has been revoked'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if invitation.status == StaffInvitation.STATUS_ACCEPTED:
+            return Response({'success': False, 'error': 'Invitation has already been accepted'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if invitation.expires_at < timezone.now():
+            invitation.status = StaffInvitation.STATUS_EXPIRED
+            invitation.save(update_fields=['status', 'updated_at'])
+            return Response({'success': False, 'error': 'Invitation has expired'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(email__iexact=invitation.email).first()
+        if user is not None:
+            if not user.is_active:
+                return Response(
+                    {'success': False, 'error': 'This account is deactivated. Contact support.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if user.role != UserRole.ADMIN and not user.is_superuser:
+                return Response(
+                    {'success': False, 'error': 'This email belongs to an existing non-staff account. Ask for an invitation to a different email address.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+        else:
+            user = User(
+                email=invitation.email,
+                full_name=invitation.full_name,
+                role=UserRole.ADMIN,
+                is_active=True,
+                email_verified=True,
+                email_verified_at=timezone.now(),
+                onboarding_complete=True,
+            )
+            user.set_password(raw_password)
+            user.save()
 
         profile, _ = StaffProfile.objects.get_or_create(
             user=user,

@@ -10,7 +10,7 @@ Live at [getpresently.com.ng](https://getpresently.com.ng). API at `api.getprese
 - **Students** scan the QR code or open the link, and the app collects location samples and device signals before submitting.
 - **Class reps** can mark attendance manually for their own courses.
 - **Admins** manage institutions, colleges, departments, venues, courses, users and staff permissions.
-- **Reports and exam clearance** are built from the recorded attendance: PDF/Excel/CSV export and a configurable attendance threshold.
+- **Reports** export recorded attendance as PDF, Excel or CSV. **Exam clearance** is calculated from recorded attendance against the configured threshold (`EXAM_CLEARANCE_THRESHOLD`), with lecturer/admin approve and reject overrides and a CSV report. Stored/scheduled reports, session/student/department reports and clearance certificates return `501 Not Implemented` (see [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md), item C1).
 
 ### What verification does, and does not, guarantee
 
@@ -78,13 +78,15 @@ Backend tests need `DEBUG=True` locally (otherwise the HTTPS redirect returns 30
 
 ```bash
 cd backend
-DEBUG=True python manage.py test attendance billing utils analytics notifications system \
+DEBUG=True SECRET_KEY=local python manage.py test attendance billing utils analytics notifications system \
   institutions.test_auth_rate_limit institutions.test_session_notifications \
   institutions.test_staff_invites institutions.test_onboarding institutions.tests_onboarding \
-  institutions.test_spatial institutions.test_stability
+  institutions.test_spatial institutions.test_stability institutions.tests \
+  institutions.test_comprehensive institutions.test_tenancy institutions.test_privilege_escalation \
+  institutions.test_security_hardening institutions.test_emails exam_clearance reports presently
 ```
 
-That list is what CI runs (`.github/workflows/backend-tests.yml`). `institutions.tests` and `institutions.test_comprehensive` still contain check-in tests written for an older scoring model and are known to fail; see the audit plan.
+That list is what CI runs (`.github/workflows/backend-tests.yml`, including the security regression suites).
 
 ```bash
 cd frontend && npm test          # Vitest unit tests
@@ -99,6 +101,12 @@ cd mobile && npx jest            # Jest
 - **Mobile:** EAS Build and Submit.
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for step-by-step notes.
+
+## Security and maintenance
+
+- [`SECURITY.md`](SECURITY.md): security model, reporting, contributor rules.
+- [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md): known gaps with evidence and next steps.
+- Production CORS/CSRF trust only the production origins and `FRONTEND_URL`; add more with `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (comma-separated, https).
 
 ## Roles
 
