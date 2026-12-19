@@ -3,6 +3,8 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from django.core import signing
+from urllib.parse import urlencode
+
 from django.http import HttpResponseRedirect
 from django.conf import settings
 from .models import UserDevice
@@ -72,7 +74,7 @@ def trust_device_confirm_view(request):
         device = UserDevice.objects.get(id=device_id)
         device.is_trusted = True
         device.save()
-        return HttpResponseRedirect(f"{settings.FRONTEND_URL}/dashboard?device_trusted=true&device_name={device.device_name}")
+        return HttpResponseRedirect(f"{settings.FRONTEND_URL}/dashboard?{urlencode({'device_trusted': 'true', 'device_name': device.device_name})}")
     except (signing.SignatureExpired, signing.BadSignature, UserDevice.DoesNotExist) as e:
         logger.error(f"Trust device confirmation failed: {str(e)}")
         return HttpResponseRedirect(f"{settings.FRONTEND_URL}/security?error=invalid_token")
