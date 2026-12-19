@@ -111,3 +111,27 @@ class CourseRegistrationTestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(response.data['is_enrolled'])
         self.assertFalse(CourseEnrollment.objects.get(student=self.student, course=self.course).is_active)
+
+
+class NotificationDeleteTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.owner = User.objects.create_user(email="owner@test.com", password="password123", full_name="Owner", role=UserRole.STUDENT)
+        self.other = User.objects.create_user(email="other@test.com", password="password123", full_name="Other", role=UserRole.STUDENT)
+        self.note = Notification.objects.create(user=self.owner, title="t", message="m", notification_type="SYSTEM")
+
+    def test_owner_can_delete_own_notification(self):
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.delete(reverse('notifications:notification-detail', args=[self.note.pk]))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Notification.objects.filter(pk=self.note.pk).exists())
+
+    def test_user_cannot_delete_someone_elses_notification(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.delete(reverse('notifications:notification-detail', args=[self.note.pk]))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Notification.objects.filter(pk=self.note.pk).exists())
+
+    def test_anonymous_cannot_delete(self):
+        response = self.client.delete(reverse('notifications:notification-detail', args=[self.note.pk]))
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
