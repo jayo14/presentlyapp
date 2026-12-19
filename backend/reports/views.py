@@ -6,6 +6,13 @@ from django.http import HttpResponse
 from .export_services import generate_attendance_csv, generate_attendance_excel, generate_attendance_pdf
 
 
+def _not_implemented():
+    return Response(
+        {'error': 'This report feature is not available yet.', 'code': 'NOT_IMPLEMENTED'},
+        status=501,
+    )
+
+
 class ReportListView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
@@ -15,36 +22,22 @@ class ReportListView(APIView):
 class ReportDetailView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, pk):
-        return Response({'id': pk, 'message': 'Report detail'})
+        return _not_implemented()
 
 
 class DownloadReportView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, pk):
-        return Response({'message': 'Report download', 'id': pk})
+        return _not_implemented()
 
 
 class DeleteReportView(APIView):
     permission_classes = [IsAuthenticated]
     def delete(self, request, pk):
-        return Response({'message': 'Report deleted', 'id': pk})
+        return _not_implemented()
 
 
-def _user_can_export_course(user, course_id):
-    from institutions.models import Course, UserRole
-    from utils.tenancy import scope_courses
-
-    if getattr(user, 'is_superuser', False):
-        return True
-    try:
-        course = Course.objects.get(id=course_id)
-    except (Course.DoesNotExist, ValueError, ValidationError):
-        return False
-    if user.role == UserRole.ADMIN:
-        return scope_courses(Course.objects.filter(id=course.id), user).exists()
-    if user.role in (UserRole.LECTURER, UserRole.CLASS_REP):
-        return course.is_user_lecturer(user) or course.is_user_class_rep(user)
-    return False
+from utils.tenancy import user_can_manage_course as _user_can_export_course
 
 
 def _export_attendance_response(course_id, fmt, date_from=None, date_to=None):
@@ -97,19 +90,19 @@ class GenerateAttendanceReportView(APIView):
 class GenerateExamClearanceReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Exam clearance report generated'})
+        return _not_implemented()
 
 
 class GenerateSessionReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Session report generated'})
+        return _not_implemented()
 
 
 class GenerateStudentReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Student report generated'})
+        return _not_implemented()
 
 
 class GenerateCourseReportView(APIView):
@@ -139,7 +132,7 @@ class GenerateCourseReportView(APIView):
 class GenerateDepartmentReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Department report generated'})
+        return _not_implemented()
 
 
 class ScheduledReportListView(APIView):
@@ -151,31 +144,31 @@ class ScheduledReportListView(APIView):
 class CreateScheduledReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Scheduled report created'})
+        return _not_implemented()
 
 
 class ScheduledReportDetailView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, pk):
-        return Response({'id': pk, 'message': 'Scheduled report detail'})
+        return _not_implemented()
 
 
 class ToggleScheduledReportView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request, pk):
-        return Response({'message': 'Scheduled report toggled', 'id': pk})
+        return _not_implemented()
 
 
 class QuickExportAttendanceView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Attendance exported'})
+        return _not_implemented()
 
 
 class QuickExportStudentsView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({'message': 'Students exported'})
+        return _not_implemented()
 
 
 class ExportAttendanceView(APIView):
