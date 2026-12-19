@@ -170,7 +170,7 @@ const DashboardLayout: React.FC = () => {
             <RestrictedAccountModal
                 reason={activeUser.restriction_reason}
                 note={activeUser.restriction_note}
-                restrictedAt={activeUser.restricted_at}
+                restrictedAt={activeUser.restricted_at ?? undefined}
                 userEmail={activeUser.email}
                 userName={activeUser.full_name}
             />
