@@ -32,7 +32,8 @@ RUN pip install --upgrade pip && \
 # Copy project
 COPY . /app/
 
-# Collect static files
+# Collect static files at build time (the entrypoint repeats this at start-up so a mounted
+# static volume is populated on every deployment).
 # We use a dummy SQLite database and secret key to avoid connection errors during build time.
 # Setting SECRET_KEY here ensures it is available for this command but doesn't persist in the image environment.
 RUN DATABASE_URL=sqlite://:memory: SECRET_KEY=dummy_secret_key_for_build python manage.py collectstatic --noinput
