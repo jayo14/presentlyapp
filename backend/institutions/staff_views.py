@@ -187,6 +187,14 @@ def staff_invite_view(request):
     if payload.get('role_id'):
         role = StaffRole.objects.filter(id=payload['role_id'], is_active=True).first()
 
+    invitee_email = payload['email'].lower().strip()
+    conflict = User.objects.filter(email__iexact=invitee_email).exclude(role=UserRole.ADMIN).exclude(is_superuser=True).exists()
+    if conflict:
+        return Response(
+            {'success': False, 'error': 'This email belongs to an existing non-staff account. Use a different email address.'},
+            status=status.HTTP_409_CONFLICT,
+        )
+
     invite_token = secrets.token_urlsafe(32)
     token_hash = _hash_token(invite_token)
     expires_at = timezone.now() + timezone.timedelta(hours=int(getattr(settings, 'STAFF_INVITE_EXPIRY_HOURS', 48)))
@@ -293,32 +301,30 @@ def staff_accept_invite_view(request):
             invitation.save(update_fields=['status', 'updated_at'])
             return Response({'success': False, 'error': 'Invitation has expired'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if User.objects.filter(email__iexact=invitation.email, is_active=False).exists():
-            return Response(
-                {'success': False, 'error': 'This account is deactivated. Contact support.'},
-                status=status.HTTP_403_FORBIDDEN,
+        user = User.objects.filter(email__iexact=invitation.email).first()
+        if user is not None:
+            if not user.is_active:
+                return Response(
+                    {'success': False, 'error': 'This account is deactivated. Contact support.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if user.role != UserRole.ADMIN and not user.is_superuser:
+                return Response(
+                    {'success': False, 'error': 'This email belongs to an existing non-staff account. Ask for an invitation to a different email address.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+        else:
+            user = User(
+                email=invitation.email,
+                full_name=invitation.full_name,
+                role=UserRole.ADMIN,
+                is_active=True,
+                email_verified=True,
+                email_verified_at=timezone.now(),
+                onboarding_complete=True,
             )
-
-        user, _ = User.objects.get_or_create(
-            email=invitation.email,
-            defaults={
-                'full_name': invitation.full_name,
-                'role': UserRole.ADMIN,
-                'is_active': True,
-                'email_verified': True,
-                'email_verified_at': timezone.now(),
-                'onboarding_complete': True,
-            },
-        )
-
-        user.full_name = invitation.full_name
-        user.role = UserRole.ADMIN
-        user.is_active = True
-        user.email_verified = True
-        user.email_verified_at = timezone.now()
-        user.onboarding_complete = True
-        user.set_password(raw_password)
-        user.save()
+            user.set_password(raw_password)
+            user.save()
 
         profile, _ = StaffProfile.objects.get_or_create(
             user=user,

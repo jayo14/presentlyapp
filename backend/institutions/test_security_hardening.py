@@ -121,3 +121,56 @@ class MalformedResetUidTests(TestCase):
             format='json',
         )
         self.assertLess(reset.status_code, 500)
+
+
+class StaffInvitePolicyTests(TestCase):
+    ACCEPT = '/api/auth/staff-invitations/accept/'
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+        self.admin = User.objects.create_user(
+            email='root-admin@example.com', password='Admin-Pass-12345', full_name='Root',
+            role=UserRole.ADMIN, onboarding_complete=True, email_verified=True,
+        )
+
+    @override_settings(RATELIMIT_ENABLE=False)
+    def test_invite_for_existing_student_is_refused_at_creation(self):
+        User.objects.create_user(email='stu@example.com', password='Stu-Pass-12345', full_name='Stu', role=UserRole.STUDENT)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            '/api/staff/invitations/invite/',
+            {'email': 'stu@example.com', 'full_name': 'Stu', 'permissions': ['system.analytics.view']},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(StaffInvitation.objects.filter(email='stu@example.com').exists())
+
+    @override_settings(RATELIMIT_ENABLE=False)
+    def test_pending_invite_cannot_promote_existing_lecturer(self):
+        lecturer = User.objects.create_user(email='lec@example.com', password='Lec-Pass-12345', full_name='Lec', role=UserRole.LECTURER)
+        _invite('lec@example.com')
+
+        response = self.client.post(self.ACCEPT, {'token': 'invite-token-123', 'password': 'Attacker-Pass-987'}, format='json')
+
+        self.assertEqual(response.status_code, 409)
+        lecturer.refresh_from_db()
+        self.assertEqual(lecturer.role, UserRole.LECTURER)
+        self.assertTrue(lecturer.check_password('Lec-Pass-12345'))
+        self.assertEqual(StaffInvitation.objects.get().status, StaffInvitation.STATUS_PENDING)
+
+    @override_settings(RATELIMIT_ENABLE=False)
+    def test_existing_admin_keeps_password_when_accepting(self):
+        admin = User.objects.create_user(
+            email='second-admin@example.com', password='Keep-Pass-12345', full_name='Second',
+            role=UserRole.ADMIN, onboarding_complete=True, email_verified=True,
+        )
+        _invite('second-admin@example.com')
+
+        response = self.client.post(self.ACCEPT, {'token': 'invite-token-123', 'password': 'Other-Pass-987654'}, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password('Keep-Pass-12345'))
+        self.assertEqual(StaffInvitation.objects.get().status, StaffInvitation.STATUS_ACCEPTED)
