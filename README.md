@@ -10,7 +10,7 @@ Live at [getpresently.com.ng](https://getpresently.com.ng). API at `api.getprese
 - **Students** scan the QR code or open the link, and the app collects location samples and device signals before submitting.
 - **Class reps** can mark attendance manually for their own courses.
 - **Admins** manage institutions, colleges, departments, venues, courses, users and staff permissions.
-- **Reports** export recorded attendance as PDF, Excel or CSV. The exam-clearance and report-management API routes are currently placeholders (see [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md), item C1).
+- **Reports** export recorded attendance as PDF, Excel or CSV. **Exam clearance** is calculated from recorded attendance against the configured threshold (`EXAM_CLEARANCE_THRESHOLD`), with lecturer/admin approve and reject overrides and a CSV report. Stored/scheduled reports, session/student/department reports and clearance certificates return `501 Not Implemented` (see [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md), item C1).
 
 ### What verification does, and does not, guarantee
 
@@ -83,10 +83,10 @@ DEBUG=True SECRET_KEY=local python manage.py test attendance billing utils analy
   institutions.test_staff_invites institutions.test_onboarding institutions.tests_onboarding \
   institutions.test_spatial institutions.test_stability institutions.tests \
   institutions.test_comprehensive institutions.test_tenancy institutions.test_privilege_escalation \
-  institutions.test_security_hardening presently
+  institutions.test_security_hardening institutions.test_emails exam_clearance reports presently
 ```
 
-That list is what CI runs (`.github/workflows/backend-tests.yml`, 283 tests including the security regression suites). `institutions.test_emails` has a known failure on `main` and is not in CI; see [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md).
+That list is what CI runs (`.github/workflows/backend-tests.yml`, including the security regression suites).
 
 ```bash
 cd frontend && npm test          # Vitest unit tests
