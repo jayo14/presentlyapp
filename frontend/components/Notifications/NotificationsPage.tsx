@@ -64,13 +64,15 @@ export const NotificationsPage: React.FC = () => {
 
   const clearAll = async () => {
     if (!confirm('Are you sure you want to clear all notifications?')) return;
-    try {
-      // Assuming API has a clear all method
-      await notificationsApi.clearAll?.();
-      setNotifications([]);
+    const results = await Promise.allSettled(notifications.map((n) => notificationsApi.delete(n.id)));
+    const deletedIds = new Set(
+      notifications.filter((_, index) => results[index].status === 'fulfilled').map((n) => n.id),
+    );
+    setNotifications((current) => current.filter((n) => !deletedIds.has(n.id)));
+    if (deletedIds.size === notifications.length) {
       toast.success('All notifications cleared');
-    } catch (err) {
-      toast.error('Failed to clear notifications');
+    } else {
+      toast.error('Some notifications could not be cleared');
     }
   };
 

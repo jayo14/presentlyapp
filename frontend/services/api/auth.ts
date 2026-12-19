@@ -68,6 +68,10 @@ export interface UserProfile {
   attendance_rate?: number;
   completed_courses_count?: number;
   permissions?: string[];
+  is_restricted?: boolean;
+  restriction_reason?: string;
+  restriction_note?: string;
+  restricted_at?: string | null;
 }
 
 export interface AuthResponse {
