@@ -305,7 +305,9 @@ SIMPLE_JWT = {
 }
 
 # CORS Configuration for frontend
-FRONTEND_ORIGIN = os.environ.get('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+FRONTEND_ORIGIN = os.environ.get(
+    'FRONTEND_URL', 'http://localhost:3000' if DEBUG else 'https://getpresently.com.ng'
+).rstrip('/')
 
 # For development: Allow all origins. For production: restrict to specific origins
 if DEBUG or os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False') == 'True':
@@ -313,28 +315,38 @@ if DEBUG or os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False') == 'True':
     CORS_ALLOWED_ORIGINS = []
 else:
     CORS_ALLOW_ALL_ORIGINS = False
-    CORS_ALLOWED_ORIGINS = [
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
-        'http://localhost:5173',
+    CORS_ALLOWED_ORIGINS = list(dict.fromkeys([
         'https://getpresently.com.ng',
         'https://www.getpresently.com.ng',
         FRONTEND_ORIGIN,
-    ]
+        *_csv_env('CORS_ALLOWED_ORIGINS', default=''),
+    ]))
+
+if CORS_ALLOW_ALL_ORIGINS and not DEBUG:
+    import warnings
+    warnings.warn(
+        'CORS_ALLOW_ALL_ORIGINS=True with credentials enabled lets any website make authenticated '
+        'cross-origin requests. Set it to False and list origins in CORS_ALLOWED_ORIGINS.',
+        RuntimeWarning,
+    )
 
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
-    "https://*.app.github.dev",
-    "http://localhost:8000",
-    "http://127.0.0.1:8000",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
     "https://api.getpresently.com.ng",
+    *_csv_env('CSRF_TRUSTED_ORIGINS', default=''),
 ]
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += [
+        "https://*.app.github.dev",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
 # Number of reverse proxies (Render, Cloudflare, ...) in front of the app that append to X-Forwarded-For
 TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))
