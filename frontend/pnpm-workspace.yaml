@@ -1,0 +1,4 @@
+packages:
+  - "."
+overrides:
+  "@grpc/grpc-js": "^1.14.4"
