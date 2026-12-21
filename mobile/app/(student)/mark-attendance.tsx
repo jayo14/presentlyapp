@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import * as Clipboard from 'expo-clipboard';
-import { MapPin, ShieldCheck, Check, AlertCircle, Clipboard as PasteIcon } from 'lucide-react-native';
+import { MapPin, ShieldCheck, Check, AlertCircle, X } from 'lucide-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { useAttendance } from '@/contexts/AttendanceContext';
 import { useAttendanceSession } from '@/hooks/useAttendanceSession';
@@ -14,11 +14,19 @@ import { enrollmentsService } from '@/services/enrollments';
 import type { SessionConfig } from '@/utils/attendanceScoring';
 import { Button } from '@/components/Button';
 import { Segmented } from '@/components/Chip';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { ScreenHeader, goBackOr } from '@/components/ScreenHeader';
+import { ManualCheckinHelp } from '@/components/ManualCheckinHelp';
 import Fonts from '@/constants/fonts';
 import { radius } from '@/constants/layout';
 
 const CODE_LENGTH = 8;
+const CAMERA_BG = '#12110D';
+const CORNERS = [
+  { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 20 },
+  { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 20 },
+  { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 20 },
+  { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 20 },
+];
 
 const friendlyError = (e: any): string => {
   const raw: string = e?.response?.data?.detail || e?.response?.data?.reason || e?.response?.data?.error || '';
@@ -46,6 +54,7 @@ export default function CheckInScreen() {
   const [info, setInfo] = useState<any>(null);
   const [config, setConfig] = useState<SessionConfig | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const startedFor = useRef<string | null>(null);
   const scanning = useRef(false);
@@ -164,27 +173,29 @@ export default function CheckInScreen() {
   const verifying = status === 'collecting' || status === 'processing';
   const failed = status === 'rejected' || status === 'error';
 
+  const helpSheet = <ManualCheckinHelp visible={help} onClose={() => setHelp(false)} />;
+
   if (locationGranted === false) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="" fallback="/(student)" />
+        <View style={styles.headerPad}>
+          <ScreenHeader title="Check in" fallback="/(student)" />
+        </View>
         <View style={styles.centerBody}>
           <View style={[styles.iconCircle, { backgroundColor: colors.goldSoft }]}>
             <MapPin size={32} color={colors.goldInk} />
           </View>
           <Text style={[styles.title, { color: colors.text }]}>Allow location to check in</Text>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            We confirm you are in the lecture hall for a few seconds when you check in. We never track you in the background.
+            Presently confirms you are in the lecture hall when you check in.
           </Text>
-          <View style={styles.bullets}>
-            <View style={styles.bullet}>
-              <ShieldCheck size={18} color={colors.success} />
-              <Text style={[styles.bulletText, { color: colors.text }]}>Only while you check in</Text>
-            </View>
-            <View style={styles.bullet}>
-              <ShieldCheck size={18} color={colors.success} />
-              <Text style={[styles.bulletText, { color: colors.text }]}>Used only for attendance</Text>
-            </View>
+          <View style={[styles.bullets, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {['Checked only when you tap check in', 'Never tracked in the background'].map((line) => (
+              <View key={line} style={styles.bullet}>
+                <ShieldCheck size={20} color={colors.success} />
+                <Text style={[styles.bulletText, { color: colors.text }]}>{line}</Text>
+              </View>
+            ))}
           </View>
         </View>
         <View style={styles.footer}>
@@ -193,6 +204,7 @@ export default function CheckInScreen() {
           ) : (
             <Button title="Allow location" onPress={requestLocation} />
           )}
+          <Button title="Not now" variant="ghost" size="sm" onPress={() => router.replace('/(student)')} />
         </View>
       </SafeAreaView>
     );
@@ -200,20 +212,20 @@ export default function CheckInScreen() {
 
   if (verifying || fetching || (config && status === 'idle' && !failed)) {
     const steps = [
-      { label: 'Code accepted', done: true },
-      { label: 'Checking your location', done: status === 'processing' },
-      { label: 'Recording attendance', done: false },
+      { label: info?.course_code ? `Session found: ${info.course_code}` : 'Finding the session', done: !!info },
+      { label: 'Location signal is good', done: status === 'processing' },
+      { label: 'Confirming your check-in', done: false },
     ];
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.centerBody}>
-          <Text style={[styles.codeTag, { color: colors.goldInk }]}>{info?.course_code}</Text>
-          <Text style={[styles.title, { color: colors.text }]}>Stay where you are</Text>
-          <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {status === 'collecting'
-              ? `Verifying your location, ${Math.round(windowProgress)}% done.`
-              : 'Almost done.'}
+          <View style={[styles.iconCircle, { backgroundColor: colors.goldSoft }]}>
+            <MapPin size={32} color={colors.goldInk} />
+          </View>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Checking you are in {info?.venue_name || 'the hall'}
           </Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>Keep the app open. This takes a few seconds.</Text>
           <View style={[styles.track, { backgroundColor: colors.border }]}>
             <View style={[styles.trackFill, { backgroundColor: colors.primary, width: `${Math.max(4, Math.round(windowProgress))}%` }]} />
           </View>
@@ -221,7 +233,7 @@ export default function CheckInScreen() {
             {steps.map((s, i) => {
               const current = !s.done && (i === 0 || steps[i - 1].done);
               return (
-                <View key={s.label} style={styles.step}>
+                <View key={i} style={styles.step}>
                   <View style={[styles.stepDot, { backgroundColor: s.done ? colors.success : current ? colors.primary : colors.border }]}>
                     {s.done ? <Check size={12} color="#FFFFFF" strokeWidth={3} /> : null}
                   </View>
@@ -235,28 +247,38 @@ export default function CheckInScreen() {
           </View>
         </View>
         <View style={styles.footer}>
-          <Button title="Cancel" variant="outline" onPress={reset} />
+          <Button title="Cancel" variant="secondary" onPress={reset} />
         </View>
       </SafeAreaView>
     );
   }
 
   if (failed) {
+    const outOfRange = status === 'rejected' || /area|distance|outside|radius/i.test(error || '');
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.headerPad}>
+          <ScreenHeader title="Check in" onBack={reset} />
+        </View>
         <View style={styles.centerBody}>
-          <View style={[styles.iconCircle, { backgroundColor: colors.errorBg }]}>
-            <AlertCircle size={32} color={colors.error} />
+          <View style={[styles.iconCircle, { backgroundColor: colors.warningBg }]}>
+            <AlertCircle size={32} color={colors.warning} />
           </View>
-          <Text style={[styles.title, { color: colors.text }]}>Could not verify you</Text>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {outOfRange ? 'You are not in the hall yet' : 'Could not verify you'}
+          </Text>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {error || 'We could not confirm you are in the lecture hall. Move closer to the front, keep the app open, and try again.'}
+            {error || 'Move closer to the front, keep the app open, and try again.'}
+          </Text>
+          <Text style={[styles.tip, { color: colors.textMuted, backgroundColor: colors.surfaceMuted }]}>
+            Weak GPS inside a building? Stand near a window or doorway for a few seconds, then retry.
           </Text>
         </View>
         <View style={styles.footer}>
           <Button title="Try again" onPress={reset} />
-          <Button title="Back to home" variant="ghost" size="sm" onPress={() => router.replace('/(student)')} />
+          <Button title="Ask lecturer for manual check-in" variant="ghost" size="sm" onPress={() => setHelp(true)} />
         </View>
+        {helpSheet}
       </SafeAreaView>
     );
   }
@@ -280,15 +302,29 @@ export default function CheckInScreen() {
     );
   }
 
-  const grouped = (i: number) => (i === 4 ? { marginLeft: 12 } : null);
+  const grouped = (i: number) => (i === 4 ? { marginLeft: 8 } : null);
+  const dark = mode === 'qr';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Check in" fallback="/(student)" />
-      <View style={styles.toggle}>
+    <SafeAreaView style={[styles.container, { backgroundColor: dark ? CAMERA_BG : colors.background }]}>
+      <View style={styles.headerPad}>
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            style={styles.close}
+            onPress={() => goBackOr(router, '/(student)')}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <X size={22} color={dark ? '#FBF9F4' : colors.text} />
+          </TouchableOpacity>
+          <Text style={[styles.topTitle, { color: dark ? '#FBF9F4' : colors.text }]} accessibilityRole="header">
+            Check in
+          </Text>
+          <View style={styles.close} />
+        </View>
         <Segmented
           options={[
-            { value: 'code', label: 'Enter code' },
+            { value: 'code', label: 'Code' },
             { value: 'qr', label: 'Scan QR' },
           ]}
           value={mode}
@@ -299,8 +335,8 @@ export default function CheckInScreen() {
       {mode === 'code' ? (
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.codeBody} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.title, { color: colors.text }]}>Enter the 8-character code</Text>
-            <Text style={[styles.body, { color: colors.textSecondary }]}>Your lecturer shows it on the board or shares it in class.</Text>
+            <Text style={[styles.title, { color: colors.text }]}>Enter the {CODE_LENGTH}-character code</Text>
+            <Text style={[styles.body, { color: colors.textSecondary }]}>Your lecturer shows it on screen in class.</Text>
             <Pressable onPress={() => inputRef.current?.focus()} style={styles.codeRow} accessibilityLabel="Session code input">
               {Array.from({ length: CODE_LENGTH }).map((_, i) => {
                 const active = i === Math.min(code.length, CODE_LENGTH - 1);
@@ -326,7 +362,7 @@ export default function CheckInScreen() {
               ref={inputRef}
               value={code}
               onChangeText={onCodeChange}
-              autoFocus={mode === 'code'}
+              autoFocus
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={CODE_LENGTH}
@@ -337,68 +373,70 @@ export default function CheckInScreen() {
               <View style={[styles.problem, { backgroundColor: colors.errorBg }]} accessibilityRole="alert">
                 <Text style={[styles.problemText, { color: colors.error }]}>{problem}</Text>
                 {problem.includes('not registered') ? (
-                  <TouchableOpacity style={styles.problemLink} onPress={() => router.push('/(student)/courses/register')} accessibilityRole="button">
+                  <TouchableOpacity style={styles.textLink} onPress={() => router.push('/(student)/courses/register')} accessibilityRole="button">
                     <Text style={[styles.problemLinkText, { color: colors.error }]}>Register courses</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
-            ) : null}
+            ) : (
+              <Text style={[styles.hint, { color: colors.textMuted }]}>We check your location after the last character.</Text>
+            )}
             <TouchableOpacity
-              style={styles.paste}
+              style={styles.textLink}
               onPress={async () => onCodeChange(await Clipboard.getStringAsync())}
               accessibilityRole="button"
             >
-              <PasteIcon size={18} color={colors.goldInk} />
-              <Text style={[styles.pasteText, { color: colors.goldInk }]}>Paste code</Text>
+              <Text style={[styles.textLinkText, { color: colors.goldInk }]}>Paste code</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.textLink} onPress={() => setHelp(true)} accessibilityRole="button">
+              <Text style={[styles.textLinkText, { color: colors.goldInk }]}>Code not working? Ask for manual check-in</Text>
             </TouchableOpacity>
           </ScrollView>
-          <View style={styles.footer}>
-            <Button title="Check in" onPress={() => begin(code)} disabled={code.length < 6} loading={fetching} />
-          </View>
         </KeyboardAvoidingView>
       ) : (
         <View style={styles.scanBody}>
           {cameraPermission?.granted ? (
-            <View style={styles.cameraWrap}>
+            <View style={styles.frame}>
               <CameraView
                 style={StyleSheet.absoluteFill}
                 facing="back"
                 barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
                 onBarcodeScanned={onScanned}
               />
-              <View style={[styles.frame, { borderColor: colors.primary }]} />
+              {CORNERS.map((corner, i) => (
+                <View key={i} style={[styles.corner, corner, { borderColor: colors.primary }]} />
+              ))}
             </View>
           ) : (
-            <View style={styles.centerBody}>
-              <Text style={[styles.title, { color: colors.text }]}>Camera access needed</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>Allow the camera to scan the QR code, or enter the code instead.</Text>
-              <Button title="Allow camera" onPress={requestCameraPermission} />
-            </View>
+            <Button title="Allow camera" onPress={requestCameraPermission} fullWidth={false} />
           )}
-          {problem ? (
-            <View style={[styles.problem, { backgroundColor: colors.errorBg, marginHorizontal: 24 }]} accessibilityRole="alert">
-              <Text style={[styles.problemText, { color: colors.error }]}>{problem}</Text>
-            </View>
-          ) : (
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>Point the camera at the QR code on the lecturer screen.</Text>
-          )}
+          <Text style={[styles.scanHint, problem ? { color: '#FEE2E2' } : null]} accessibilityRole={problem ? 'alert' : 'text'}>
+            {problem || "Point your camera at the QR code on your lecturer's screen."}
+          </Text>
+          <TouchableOpacity style={styles.codeInstead} onPress={() => switchMode('code')} accessibilityRole="button">
+            <Text style={styles.codeInsteadText}>Enter code instead</Text>
+          </TouchableOpacity>
         </View>
       )}
+      {helpSheet}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  toggle: { paddingHorizontal: 24, paddingBottom: 8 },
+  headerPad: { paddingHorizontal: 24, paddingBottom: 8 },
+  topBar: { flexDirection: 'row', alignItems: 'center', height: 56 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontFamily: Fonts.lexend.bold },
   centerBody: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 12 },
   iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  title: { fontSize: 24, lineHeight: 30, letterSpacing: -0.4, fontFamily: Fonts.lexend.extraBold, textAlign: 'center' },
+  title: { fontSize: 22, lineHeight: 28, fontFamily: Fonts.lexend.bold, textAlign: 'center' },
   body: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular, textAlign: 'center' },
-  codeTag: { fontSize: 14, fontFamily: Fonts.lexend.bold },
-  bullets: { gap: 10, marginTop: 8 },
+  tip: { alignSelf: 'stretch', marginTop: 12, padding: 14, borderRadius: radius.field, fontSize: 13, lineHeight: 20, fontFamily: Fonts.lexend.regular },
+  bullets: { alignSelf: 'stretch', gap: 14, marginTop: 12, padding: 16, borderWidth: 1, borderRadius: radius.card },
   bullet: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  bulletText: { fontSize: 15, fontFamily: Fonts.lexend.medium },
+  bulletText: { flex: 1, fontSize: 14, fontFamily: Fonts.lexend.medium },
   footer: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
   track: { height: 8, borderRadius: radius.pill, alignSelf: 'stretch', overflow: 'hidden', marginTop: 16 },
   trackFill: { height: 8, borderRadius: radius.pill },
@@ -406,19 +444,21 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   stepDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 15, fontFamily: Fonts.lexend.medium },
-  codeBody: { paddingHorizontal: 24, paddingTop: 16, gap: 12, alignItems: 'center' },
-  codeRow: { flexDirection: 'row', gap: 6, marginTop: 20 },
-  box: { width: 38, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  codeBody: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 8, alignItems: 'center' },
+  codeRow: { flexDirection: 'row', gap: 4, marginTop: 20, marginBottom: 8, alignSelf: 'stretch', justifyContent: 'center' },
+  box: { flex: 1, maxWidth: 40, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   boxText: { fontSize: 22, fontFamily: Fonts.lexend.bold },
   hiddenInput: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+  hint: { fontSize: 13, textAlign: 'center', fontFamily: Fonts.lexend.regular },
   problem: { alignSelf: 'stretch', padding: 12, borderRadius: 12, gap: 4 },
   problemText: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.lexend.medium },
-  problemLink: { minHeight: 44, justifyContent: 'center' },
   problemLinkText: { fontSize: 14, fontFamily: Fonts.lexend.bold, textDecorationLine: 'underline' },
-  paste: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  pasteText: { fontSize: 15, fontFamily: Fonts.lexend.bold },
-  scanBody: { flex: 1, gap: 16, paddingBottom: 24 },
-  cameraWrap: { flex: 1, marginHorizontal: 24, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  frame: { width: 220, height: 220, borderRadius: 24, borderWidth: 3 },
-  hint: { textAlign: 'center', fontSize: 14, paddingHorizontal: 32, fontFamily: Fonts.lexend.regular },
+  textLink: { minHeight: 44, justifyContent: 'center' },
+  textLinkText: { fontSize: 14, textAlign: 'center', fontFamily: Fonts.lexend.semiBold },
+  scanBody: { flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 24, gap: 36 },
+  frame: { width: 252, height: 252, borderRadius: 20, overflow: 'hidden' },
+  corner: { position: 'absolute', width: 52, height: 52 },
+  scanHint: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: '#D9D2BD', fontFamily: Fonts.lexend.regular },
+  codeInstead: { marginTop: 'auto', alignSelf: 'stretch', height: 56, borderRadius: radius.pill, borderWidth: 1, borderColor: '#363223', backgroundColor: '#26221A', alignItems: 'center', justifyContent: 'center' },
+  codeInsteadText: { fontSize: 16, color: '#FBF9F4', fontFamily: Fonts.lexend.bold },
 });
