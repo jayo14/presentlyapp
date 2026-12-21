@@ -317,15 +317,8 @@ export const systemApi = {
     return response.data;
   },
 
-  getEmailLogsExportUrl: (filters?: EmailDeliveryFilters): string => {
-    const base = apiClient.defaults.baseURL ?? '';
-    const params = new URLSearchParams();
-    Object.entries(filters || {}).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && String(value).trim() !== '') {
-        params.append(key, String(value));
-      }
-    });
-    const query = params.toString();
-    return `${base}/system/email/logs/export/csv/${query ? `?${query}` : ''}`;
+  exportEmailLogs: async (filters?: EmailDeliveryFilters): Promise<Blob> => {
+    const response = await apiClient.get('/system/email/logs/export/csv/', { params: filters, responseType: 'blob' });
+    return response.data;
   },
 };
