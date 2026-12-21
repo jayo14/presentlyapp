@@ -19,6 +19,7 @@ const HIDDEN = [
   'students',
   'venues',
   'settings',
+  'courses/[id]',
   'session/[id]',
   'session/attendance/[id]',
   'session/override/[id]',
