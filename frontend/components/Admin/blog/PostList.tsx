@@ -1,310 +1,212 @@
 import React, { useState } from 'react';
-import { 
-  Plus, 
-  Search, 
-  Filter, 
-  MoreVertical, 
-  Edit2, 
-  Trash2, 
-  Eye, 
-  Copy,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  X
-} from 'lucide-react';
-import { Button } from '../../Button';
-import type { Post } from '../../../src/types/blog';
+import { useNavigate } from 'react-router-dom';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, Eye, MoreHorizontal, Pencil, Search, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { adminGetAllPosts, deletePost, updatePost } from '../../../src/lib/blog';
+import { ConfirmDialog, Confirmation, LoadError, Pager, TableState } from '../AdminPage';
+import { apiErrorMessage } from '../EntityForm';
 
-interface PostListProps {
-  posts: Post[];
-  totalPosts: number;
-  onNewPost: () => void;
-  onEditPost: (post: Post) => void;
-  onDeletePost: (slug: string) => void;
-  onPreviewPost: (slug: string) => void;
-  onDuplicatePost: (post: Post) => void;
-  onSearch: (term: string) => void;
-  onFilterStatus: (status: string) => void;
-  onFilterCategory: (categoryId: string) => void;
-  onSort: (sort: string) => void;
-  onPageChange: (page: number) => void;
-  currentPage: number;
-}
+const PAGE_SIZE = 30;
 
-export const PostList: React.FC<PostListProps> = ({
-  posts,
-  totalPosts,
-  onNewPost,
-  onEditPost,
-  onDeletePost,
-  onPreviewPost,
-  onDuplicatePost,
-  onSearch,
-  onFilterStatus,
-  onFilterCategory,
-  onSort,
-  onPageChange,
-  currentPage
-}) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-    onSearch(e.target.value);
+export const PostList: React.FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const [ordering, setOrdering] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const filters = {
+    search: search.trim(),
+    status: status === 'all' ? '' : status,
+    ordering: ordering === 'views' ? '-views' : '',
+    page,
   };
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['blog', 'posts', filters],
+    queryFn: () => adminGetAllPosts(filters),
+    placeholderData: keepPreviousData,
+  });
+  const rows = data?.results ?? [];
+  const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE_SIZE));
 
-  const toggleSelectAll = () => {
-    if (selectedIds.length === posts.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(posts.map(p => p.id!).filter(id => id !== undefined));
+  const reset = (apply: () => void) => {
+    apply();
+    setPage(1);
+    setSelected([]);
+  };
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    try {
+      await action();
+      toast.success(done);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, 'Action failed'));
     }
+    setSelected([]);
+    await queryClient.invalidateQueries({ queryKey: ['blog'] });
   };
-
-  const toggleSelect = (id: number) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter(i => i !== id));
-    } else {
-      setSelectedIds([...selectedIds, id]);
-    }
-  };
+  const remove = (slugs: string[], title: string) =>
+    setConfirmation({
+      title,
+      description: 'This cannot be undone.',
+      action: 'Delete',
+      destructive: true,
+      onConfirm: () => {
+        if (rows.length === slugs.length && page > 1) setPage(page - 1);
+        run(() => Promise.all(slugs.map(deletePost)), 'Deleted');
+      },
+    });
+  const setStatusFor = (next: 'draft' | 'published') =>
+    run(() => Promise.all(selected.map((slug) => updatePost(slug, { status: next }))), next === 'draft' ? 'Unpublished' : 'Published');
 
   return (
-    <div className="space-y-8 pb-24 relative">
-      {/* Header Row */}
-      <div className="flex items-end justify-between">
-        <div className="flex items-center gap-4">
-          <h2 className="text-5xl font-headline font-black text-text tracking-tight">Posts</h2>
-          <span className="px-3 py-1 bg-surfaceHigh text-textMuted text-xs font-bold rounded-full mt-2 uppercase tracking-widest">{totalPosts} posts</span>
-        </div>
-        <Button 
-          onClick={onNewPost}
-          className="bg-gradient-to-r from-primary to-primary/80 text-background px-8 py-3 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-[1.02] transition-transform"
-        >
-          <Plus size={20} />
-          New Post
-        </Button>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="bg-surface p-6 rounded-[2rem] shadow-sm border border-outline">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="relative flex-1 min-w-[300px]">
-            <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
-            <input 
-              type="text" 
-              value={searchTerm}
-              onChange={handleSearch}
-              className="w-full bg-surfaceHigh/40 border-none rounded-full pl-12 pr-4 py-3 focus:ring-4 focus:ring-primary/10 text-sm font-medium transition-all"
+    <Card>
+      <CardContent className="flex flex-col gap-4 p-4">
+        {isError && <LoadError message="Failed to load posts." onRetry={() => refetch()} />}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
               placeholder="Search posts..."
+              value={search}
+              onChange={(event) => reset(() => setSearch(event.target.value))}
             />
           </div>
-          <select 
-            onChange={(e) => onFilterStatus(e.target.value)}
-            className="bg-surfaceHigh/40 border-none rounded-full px-6 py-3 text-sm font-bold focus:ring-4 focus:ring-primary/10 cursor-pointer text-text hover:bg-surfaceHigh transition-colors"
-          >
-            <option value="">Status: All</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-          </select>
-          <select 
-            onChange={(e) => onSort(e.target.value)}
-            className="bg-surfaceHigh/40 border-none rounded-full px-6 py-3 text-sm font-bold focus:ring-4 focus:ring-primary/10 cursor-pointer text-text hover:bg-surfaceHigh transition-colors"
-          >
-            <option value="-created_at">Sort: Newest</option>
-            <option value="views">Most Viewed</option>
-          </select>
+          <Select value={status} onValueChange={(value) => reset(() => setStatus(value))}>
+            <SelectTrigger className="sm:w-40" aria-label="Status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="published">Published</SelectItem>
+              <SelectItem value="draft">Drafts</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={ordering} onValueChange={(value) => reset(() => setOrdering(value))}>
+            <SelectTrigger className="sm:w-40" aria-label="Sort">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest</SelectItem>
+              <SelectItem value="views">Most viewed</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-8 border-b border-outline">
-        <button className="pb-4 text-sm font-black border-b-2 border-primary text-text">All ({totalPosts})</button>
-        <button className="pb-4 text-sm font-bold text-textMuted/60 hover:text-text transition-colors">Published</button>
-        <button className="pb-4 text-sm font-bold text-textMuted/60 hover:text-text transition-colors">Drafts</button>
-        <button className="pb-4 text-sm font-bold text-textMuted/60 hover:text-text transition-colors">Scheduled</button>
-      </div>
-
-      {/* Posts Table */}
-      <div className="bg-surface rounded-[2rem] overflow-hidden shadow-sm border border-outline transition-all">
-        <table className="w-full text-left">
-          <thead className="bg-surfaceHigh/30">
-            <tr className="h-14">
-              <th className="pl-8 w-12 text-center">
-                <input 
-                  type="checkbox" 
-                  checked={selectedIds.length === posts.length && posts.length > 0}
-                  onChange={toggleSelectAll}
-                  className="rounded border-outline/20 text-primary focus:ring-primary w-4 h-4 cursor-pointer" 
-                />
-              </th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60">Cover</th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60">Title & Excerpt</th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60">Author</th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60 text-center">Category</th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60">Status</th>
-              <th className="px-4 text-[11px] uppercase tracking-widest font-black text-textMuted/60">Views</th>
-              <th className="pr-8 text-[11px] uppercase tracking-widest font-black text-textMuted/60 text-right">Date</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-outline/5">
-            {posts.map((post) => (
-              <tr 
-                key={post.id} 
-                className="group h-16 hover:bg-surfaceHigh/40 transition-colors relative cursor-default"
-              >
-                <td className="pl-8 text-center">
-                  <input 
-                    type="checkbox" 
-                    checked={selectedIds.includes(post.id!)}
-                    onChange={() => toggleSelect(post.id!)}
-                    className="rounded border-outline/20 text-primary focus:ring-primary w-4 h-4 cursor-pointer" 
-                  />
-                </td>
-                <td className="px-4">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden shadow-sm border border-outline bg-surfaceHigh">
-                    {post.cover_image ? (
-                      <img src={post.cover_image} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-surfaceHigh to-surface" />
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 max-w-xs">
-                  <p className="text-sm font-bold text-text truncate group-hover:text-primary transition-colors">{post.title}</p>
-                  <p className="text-[11px] text-textMuted truncate font-medium">{post.excerpt}</p>
-                </td>
-                <td className="px-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-surfaceHigh border border-outline flex items-center justify-center text-[10px] font-black text-textMuted">
-                      {post.author_avatar ? (
-                        <img src={post.author_avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        post.author_name.slice(0, 1).toUpperCase()
-                      )}
-                    </div>
-                    <span className="text-xs font-bold text-text">{post.author_name}</span>
-                  </div>
-                </td>
-                <td className="px-4 text-center">
-                  <span className="px-2.5 py-1 bg-surfaceHigh text-[9px] font-black text-textMuted rounded-full uppercase tracking-tighter border border-outline">
-                    {post.category?.name || 'Uncategorized'}
-                  </span>
-                </td>
-                <td className="px-4">
-                  <div className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest ${post.status === 'published' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${post.status === 'published' ? 'bg-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.3)]' : 'bg-amber-600 shadow-[0_0_8px_rgba(245,158,11,0.3)]'}`}></span>
-                    {post.status}
-                  </div>
-                </td>
-                <td className="px-4 text-xs font-black text-text tracking-tight">{(post.views || 0).toLocaleString()}</td>
-                <td className="pr-8 text-right relative">
-                  <span className="text-[11px] text-textMuted font-black uppercase tracking-wider">
-                    {post.published_at ? new Date(post.published_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric' }) : 'Draft'}
-                  </span>
-                  
-                  {/* Row Actions (Visible on Hover) */}
-                  <div className="absolute right-8 top-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-surfaceHigh/90 backdrop-blur pb-1 pt-1 pl-4 rounded-xl opacity-0 group-hover:opacity-100 transition-all transform scale-95 group-hover:scale-100 shadow-xl border border-outline px-2">
-                    <button 
-                      onClick={() => onEditPost(post)}
-                      className="p-2 hover:bg-white rounded-lg text-textMuted hover:text-primary transition-colors"
-                      title="Edit"
-                    >
-                      <Edit2 size={16} />
-                    </button>
-                    <button 
-                      onClick={() => onPreviewPost(post.slug)}
-                      className="p-2 hover:bg-white rounded-lg text-textMuted hover:text-blue-500 transition-colors"
-                      title="Preview"
-                    >
-                      <Eye size={16} />
-                    </button>
-                    <button 
-                      onClick={() => onDuplicatePost(post)}
-                      className="p-2 hover:bg-white rounded-lg text-textMuted hover:text-tertiary transition-colors"
-                      title="Duplicate"
-                    >
-                      <Copy size={16} />
-                    </button>
-                    <div className="w-px h-6 bg-outline/10 mx-1" />
-                    <button 
-                      onClick={() => onDeletePost(post.slug)}
-                      className="p-2 hover:bg-white rounded-lg text-textMuted hover:text-error transition-colors"
-                      title="Delete"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {posts.length === 0 && (
-              <tr>
-                <td colSpan={9} className="py-20 text-center">
-                  <p className="text-textMuted font-bold italic">No posts found matching your criteria</p>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Bulk Action Bar (Floating) */}
-      {selectedIds.length > 0 && (
-        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 w-[600px] bg-text shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-background rounded-full px-8 py-5 flex items-center justify-between z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
-          <div className="flex items-center gap-6">
-            <div className="flex flex-col">
-              <span className="text-sm font-black tracking-tight">{selectedIds.length} posts selected</span>
-              <span className="text-[10px] text-background/50 font-bold uppercase tracking-widest">Multi-edit mode</span>
-            </div>
-            <div className="h-8 w-[1px] bg-white/20"></div>
-            <div className="flex gap-3">
-               <button className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl text-xs font-black transition-colors border border-outline">Publish</button>
-               <button className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl text-xs font-black transition-colors border border-outline">Unpublish</button>
-              <button className="bg-error hover:bg-error/80 px-4 py-2 rounded-xl text-xs font-black transition-colors shadow-lg shadow-error/20">Delete</button>
-            </div>
+        {selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted p-2 text-sm">
+            <span className="mr-auto">{selected.length} selected</span>
+            <Button size="sm" variant="outline" onClick={() => setStatusFor('published')}>
+              Publish
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setStatusFor('draft')}>
+              Unpublish
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => remove(selected, `Delete ${selected.length} posts?`)}>
+              Delete
+            </Button>
           </div>
-          <button onClick={() => setSelectedIds([])} className="p-2 text-background/40 hover:text-background transition-colors">
-            <X size={20} />
-          </button>
+        )}
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">
+                  <Checkbox
+                    aria-label="Select all"
+                    checked={rows.length > 0 && selected.length === rows.length}
+                    onCheckedChange={(checked) => setSelected(checked ? rows.map((post) => post.slug) : [])}
+                  />
+                </TableHead>
+                <TableHead>Title</TableHead>
+                <TableHead>Author</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Views</TableHead>
+                <TableHead>Published</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableState columns={8} loading={isLoading} empty={rows.length === 0} message="No posts found" />
+              {rows.map((post) => (
+                <TableRow key={post.slug}>
+                  <TableCell>
+                    <Checkbox
+                      aria-label={`Select ${post.title}`}
+                      checked={selected.includes(post.slug)}
+                      onCheckedChange={(checked) =>
+                        setSelected(checked ? [...selected, post.slug] : selected.filter((slug) => slug !== post.slug))
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="max-w-xs">
+                    <p className="truncate font-medium">{post.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">{post.excerpt}</p>
+                  </TableCell>
+                  <TableCell>{post.author_name}</TableCell>
+                  <TableCell>{post.category?.name ?? 'Uncategorized'}</TableCell>
+                  <TableCell>
+                    <Badge variant={post.status === 'published' ? 'default' : 'secondary'} className="capitalize">
+                      {post.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="tabular-nums">{post.views ?? 0}</TableCell>
+                  <TableCell>{post.published_at ? new Date(post.published_at).toLocaleDateString() : '—'}</TableCell>
+                  <TableCell>
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={`Actions for ${post.title}`}>
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => navigate(`/dashboard/blog/new?slug=${post.slug}`)}>
+                          <Pencil className="size-4" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={post.status !== 'published'}
+                          onSelect={() => window.open(`/blog/${post.slug}`, '_blank')}
+                        >
+                          <Eye className="size-4" />
+                          Preview
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => navigate(`/dashboard/blog/new?copy=${post.slug}`)}>
+                          <Copy className="size-4" />
+                          Duplicate
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onSelect={() => remove([post.slug], `Delete "${post.title}"?`)}
+                        >
+                          <Trash2 className="size-4" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
-      )}
-
-      {/* Pagination Bottom */}
-      <div className="flex items-center justify-between mt-8 text-sm">
-        <p className="text-textMuted font-bold tracking-tight italic">
-          Showing <span className="text-text font-black not-italic">{(currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, totalPosts)}</span> of {totalPosts} posts
-        </p>
-        <div className="flex items-center gap-2">
-          <button 
-            disabled={currentPage === 1}
-            onClick={() => onPageChange(currentPage - 1)}
-            className="w-11 h-11 flex items-center justify-center rounded-full border border-outline text-textMuted hover:bg-surfaceHigh transition-colors disabled:opacity-30 disabled:cursor-not-allowed group"
-          >
-            <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
-          </button>
-          {[...Array(Math.ceil(totalPosts / 10))].map((_, i) => (
-            <button 
-              key={i}
-              onClick={() => onPageChange(i + 1)}
-              className={`w-11 h-11 flex items-center justify-center rounded-full text-sm font-black transition-all ${
-                currentPage === i + 1 ? 'bg-primary text-background shadow-lg shadow-primary/20 scale-110' : 'text-text hover:bg-surfaceHigh'
-              }`}
-            >
-              {i + 1}
-            </button>
-          ))}
-          <button 
-            disabled={currentPage >= Math.ceil(totalPosts / 10)}
-            onClick={() => onPageChange(currentPage + 1)}
-            className="w-11 h-11 flex items-center justify-center rounded-full border border-outline text-textMuted hover:bg-surfaceHigh transition-colors disabled:opacity-30 disabled:cursor-not-allowed group"
-          >
-            <ChevronRight size={20} className="group-hover:translate-x-0.5 transition-transform" />
-          </button>
-        </div>
-      </div>
-    </div>
+        <Pager summary={`${data?.count ?? 0} posts`} page={page} pages={pages} onChange={(next) => {
+            setSelected([]);
+            setPage(next);
+          }} />
+      </CardContent>
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />
+    </Card>
   );
 };
