@@ -1,8 +1,18 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Plus, Edit2, Trash2, Search, Building, AlertCircle, Loader, Loader2, Map as MapIcon, List, Grid, X as CloseIcon, RefreshCw, Download, Upload } from 'lucide-react';
-import { Button } from '../Button';
-import { Input } from '../Input';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { Plus, Search, Map as MapIcon, RefreshCw, Download, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdminPage, ConfirmDialog, Confirmation, LoadError, TableState } from './AdminPage';
+import { apiErrorMessage } from './EntityForm';
+import { RowActions } from './RowActions';
 import { Venue, Institution } from '../../types';
 import { venueApi } from '../../services/api/venues';
 import { spatialApi } from '../../services/api/spatial';
@@ -29,26 +39,10 @@ export const VenueManagement: React.FC = () => {
   const [newVenueBoundary, setNewVenueBoundary] = useState<number[][] | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [isMapFullScreen, setIsMapFullScreen] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const boundaryDrawnAt = useRef(0);
   const [activeVenueIds, setActiveVenueIds] = useState<Set<number>>(new Set());
-
-  // ESC handler and body overflow for fullscreen map dialog
-  useEffect(() => {
-    if (!isMapFullScreen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsMapFullScreen(false);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isMapFullScreen]);
 
   // Debounce search term
   useEffect(() => {
@@ -144,7 +138,7 @@ export const VenueManagement: React.FC = () => {
 
   const handleMapClick = (lat: number, lng: number) => {
     // When clicking on map in non-drawing mode, create venue at that location (point mode)
-    if (!isDrawing) {
+    if (!isDrawing && Date.now() - boundaryDrawnAt.current > 1000) {
       setNewVenueLocation({ lat, lng });
       setNewVenueBoundary(null);
       setEditingVenue(null);
@@ -154,11 +148,12 @@ export const VenueManagement: React.FC = () => {
 
   const handleBoundaryComplete = (coords: number[][]) => {
     if (coords.length > 0) {
+        boundaryDrawnAt.current = Date.now();
         if (isDrawing) {
             if (selectedVenue) {
               // Update selected venue boundary directly from drawing mode
               setIsDrawing(false);
-              handleSaveVenue({ ...selectedVenue, boundary_coordinates: coords });
+              saveBoundary(selectedVenue, coords);
             } else {
               // New venue via drawing
               setNewVenueLocation({ lat: coords[0][0], lng: coords[0][1] });
@@ -169,12 +164,22 @@ export const VenueManagement: React.FC = () => {
             }
         } else if (selectedVenue) {
             // Updating existing venue boundary directly on map
-            handleSaveVenue({ ...selectedVenue, boundary_coordinates: coords });
+            saveBoundary(selectedVenue, coords);
         }
     }
   };
 
+  const saveBoundary = async (venue: Venue, coords: number[][]) => {
+    try {
+      await handleSaveVenue({ ...venue, boundary_coordinates: coords });
+      toast.success('Boundary saved');
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
   const handleVenueClick = (venue: Venue) => {
+    if (isDrawing) return;
     setSelectedVenue(venue);
     setIsDrawing(false);
     setNewVenueBoundary(null);
@@ -212,29 +217,29 @@ export const VenueManagement: React.FC = () => {
       setSelectedVenue(savedVenue);
       setViewMode('map');
       setShowModal(false);
-    } catch (err: any) {
-      console.error('Save venue error:', err);
-      const errorMsg = err.response?.data?.detail || err.response?.data?.message || 'Failed to save venue';
-      throw new Error(errorMsg);
-    }
-  };
-
-  const handleDeleteVenue = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this venue?')) {
-      return;
-    }
-
-    try {
-      await venueApi.delete(id);
-      if (selectedVenue?.id === id) {
-        setSelectedVenue(null);
-      }
-      await loadVenues(selectedInstitution || undefined);
     } catch (err) {
-      setError('Failed to delete venue');
-      console.error(err);
+      console.error('Save venue error:', err);
+      throw new Error(apiErrorMessage(err, 'Failed to save venue'));
     }
   };
+
+  const handleDeleteVenue = (venue: Venue) =>
+    setConfirmation({
+      title: `Delete ${venue.name}?`,
+      description: 'This cannot be undone.',
+      action: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await venueApi.delete(venue.id);
+          if (selectedVenue?.id === venue.id) setSelectedVenue(null);
+          await loadVenues(selectedInstitution || undefined);
+          toast.success('Venue deleted');
+        } catch (err) {
+          toast.error(apiErrorMessage(err, 'Failed to delete venue'));
+        }
+      },
+    });
 
   const handleExportGeoJSON = async () => {
     try {
@@ -245,6 +250,7 @@ export const VenueManagement: React.FC = () => {
       a.href = url;
       a.download = `spatial-features-${Date.now()}.geojson`;
       a.click();
+      toast.success('GeoJSON exported');
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Failed to export GeoJSON:', err);
@@ -259,7 +265,7 @@ export const VenueManagement: React.FC = () => {
       const text = await file.text();
       const json = JSON.parse(text);
       const res = await spatialApi.importGeoJSON(json);
-      alert(res.message || 'GeoJSON features imported successfully.');
+      toast.success(res.message || 'GeoJSON features imported');
       await loadVenues(selectedInstitution || undefined);
     } catch (err: any) {
       console.error('Failed to import GeoJSON:', err);
@@ -268,378 +274,185 @@ export const VenueManagement: React.FC = () => {
     e.target.value = '';
   };
 
-  if (loading && venues.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const renderMap = (fullScreen: boolean) => (
+    <Suspense fallback={<Skeleton className="h-full min-h-[500px] w-full" />}>
+      <VenueMap
+        venues={filteredVenues}
+        activeSessions={activeVenueIds}
+        onVenueClick={handleVenueClick}
+        onMapClick={handleMapClick}
+        selectedVenue={selectedVenue}
+        drawingMode={isDrawing}
+        onBoundaryComplete={handleBoundaryComplete}
+        isFullScreen={fullScreen}
+        onToggleFullScreen={() => setIsMapFullScreen(!fullScreen)}
+      />
+    </Suspense>
+  );
 
   return (
-    <div className="space-y-6 h-full flex flex-col">
-      <SEO title="Venues | Admin | Presently" description="Manage campus venues with geolocation and polygon boundary mapping." />
-      {/* Header */}
-      <div className="flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <MapPin className="w-8 h-8 text-primary" />
-          <div>
-            <h2 className="font-headline text-2xl font-bold text-text flex items-center gap-2">
-              Venue & Spatial Feature Management
-              <span className="text-xs font-normal bg-surfaceHigh px-2 py-1 rounded-full text-textMuted">
-                {filteredVenues.length}
-              </span>
-            </h2>
-            <p className="text-sm text-textMuted">Manage spatial features, GeoJSON boundaries, and venue locations</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleExportGeoJSON}
-            className="gap-1.5"
-            title="Export GeoJSON FeatureCollection"
-          >
-            <Download className="w-4 h-4" />
+    <AdminPage
+      title="Venues & maps"
+      description="Venue locations and GeoJSON boundaries"
+      actions={
+        <>
+          <Button variant="outline" onClick={handleExportGeoJSON}>
+            <Download className="size-4" />
             Export GeoJSON
           </Button>
-          <label className="cursor-pointer">
-            <input
-              type="file"
-              accept=".geojson,.json"
-              onChange={handleImportGeoJSON}
-              className="hidden"
-            />
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surfaceHigh hover:bg-surface border border-outline rounded-lg text-sm font-medium text-text transition-colors">
-              <Upload className="w-4 h-4" />
-              Import GeoJSON
-            </span>
-          </label>
-          <div className="flex items-center gap-1 bg-surfaceHigh rounded-lg p-1">
-            <button
-              onClick={() => setViewMode('map')}
-              className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
-                viewMode === 'map' 
-                  ? 'bg-primary text-background' 
-                  : 'text-muted-foreground hover:text-background'
-              }`}
-            >
-              <MapIcon className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
-                viewMode === 'grid' 
-                  ? 'bg-primary text-background' 
-                  : 'text-muted-foreground hover:text-background'
-              }`}
-            >
-              <Grid className="w-4 h-4" />
-            </button>
-          </div>
-          <Button 
-            variant="secondary" 
-            size="sm"
-            onClick={() => {
-                loadData();
-                loadVenues(selectedInstitution || undefined);
-            }}
+          <Button variant="outline" onClick={() => fileInput.current?.click()}>
+            <Upload className="size-4" />
+            Import GeoJSON
+          </Button>
+          <Input ref={fileInput} type="file" accept=".geojson,.json" className="hidden" aria-label="GeoJSON file" onChange={handleImportGeoJSON} />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Refresh"
             disabled={loading}
-            title="Refresh Data"
+            onClick={() => {
+              loadData();
+              loadVenues(selectedInstitution || undefined);
+            }}
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
           </Button>
-          {viewMode === 'map' && (
-            <Button 
-              variant={isDrawing ? 'primary' : 'secondary'} 
-              onClick={() => setIsDrawing(!isDrawing)}
-              className="gap-2"
-            >
-              <MapIcon className="w-4 h-4" />
-              {isDrawing ? 'Cancel Drawing' : 'Draw Boundary'}
-            </Button>
-          )}
-          <Button onClick={handleCreateVenue} className="gap-2">
-            <Plus className="w-4 h-4" />
-            Add Venue
+          <Button onClick={handleCreateVenue}>
+            <Plus className="size-4" />
+            Add venue
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      <SEO title="Venues | Admin | Presently" description="Manage campus venues with geolocation and polygon boundary mapping." />
+      {error && <LoadError message={error} onRetry={() => loadVenues(selectedInstitution || undefined)} />}
 
-      {/* Error Message */}
-      {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-          <div>
-            <p className="text-red-500 font-semibold">Error</p>
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="bg-surface/50 border border-outline p-4 rounded-xl flex flex-col md:flex-row gap-4 flex-shrink-0">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-textMuted" />
-          <input
-            type="text"
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
             placeholder="Search by name, code or building..."
             value={searchTerm}
             onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setSelectedVenue(null); // Clear selection on search
+              setSearchTerm(e.target.value);
+              setSelectedVenue(null);
             }}
-            className="w-full pl-10 pr-4 py-2 bg-background border border-outline rounded-lg text-text focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
           />
-          {searchTerm && (
-            <button 
-              onClick={() => {
-                  setSearchTerm('');
-                  setSelectedVenue(null);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-text transition-colors"
-            >
-              <CloseIcon size={16} />
-            </button>
-          )}
         </div>
-        
-        <div className="flex items-center gap-2">
-            <Building className="w-5 h-5 text-textMuted hidden md:block" />
-            <select
-              value={selectedInstitution || ''}
-              onChange={(e) => {
-                  setSelectedInstitution(e.target.value ? Number(e.target.value) : null);
-                  setSearchTerm(''); // Clear search when switching institutions
-              }}
-              className="px-4 py-2 bg-background border border-outline rounded-lg text-text focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary min-w-[200px]"
-            >
-              <option value="">All Institutions</option>
-              {institutions.map(inst => (
-                <option key={inst.id} value={inst.id}>{inst.short_name}</option>
-              ))}
-            </select>
-        </div>
-
-        {(searchTerm || selectedInstitution) && (
-            <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => {
-                    setSearchTerm('');
-                    setSelectedInstitution(null);
-                }}
-                className="text-textMuted hover:text-text"
-            >
-                Reset
-            </Button>
-        )}
+        <Select
+          value={selectedInstitution ? String(selectedInstitution) : 'all'}
+          onValueChange={(value) => {
+            setSelectedInstitution(value === 'all' ? null : Number(value));
+            setSelectedVenue(null);
+            setSearchTerm('');
+          }}
+        >
+          <SelectTrigger className="sm:w-56" aria-label="Institution filter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All institutions</SelectItem>
+            {institutions.map((inst) => (
+              <SelectItem key={inst.id} value={String(inst.id)}>
+                {inst.short_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Map or Grid View */}
-      {viewMode === 'map' ? (
-        <>
-          {/* Normal map view */}
-          {!isMapFullScreen && (
-            <div className="flex-1 min-h-[500px] md:min-h-[600px] bg-surface border border-outline rounded-lg overflow-hidden relative flex flex-col h-full">
-              <Suspense fallback={
-                <div className="absolute inset-0 bg-surface border border-outline rounded-lg overflow-hidden flex flex-col items-center justify-center gap-4">
-                  <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-900 animate-pulse"></div>
-                  <div className="relative z-10 flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-full border-2 border-primary/20 border-t-primary animate-spin"></div>
-                    <div className="text-textMuted font-medium animate-pulse">Initializing Map Engine...</div>
-                  </div>
-                </div>
-              }>
-                <VenueMap
-                  venues={filteredVenues}
-                  activeSessions={activeVenueIds}
-                  onVenueClick={handleVenueClick}
-                  onMapClick={handleMapClick}
-                  selectedVenue={selectedVenue}
-                  drawingMode={isDrawing}
-                  onBoundaryComplete={handleBoundaryComplete}
-                  isFullScreen={false}
-                  onToggleFullScreen={() => setIsMapFullScreen(true)}
-                />
-              </Suspense>
-            </div>
-          )}
-
-          {/* Fullscreen map dialog */}
-          <AnimatePresence>
-            {isMapFullScreen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[100000] bg-black/80 backdrop-blur-sm flex items-center justify-center"
-                onClick={() => setIsMapFullScreen(false)}
-              >
-                <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.95, opacity: 0 }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                  className="w-full h-full relative"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Suspense fallback={
-                    <div className="absolute inset-0 bg-surface flex items-center justify-center">
-                      <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                    </div>
-                  }>
-                    <VenueMap
-                      venues={filteredVenues}
-                      activeSessions={activeVenueIds}
-                      onVenueClick={handleVenueClick}
-                      onMapClick={handleMapClick}
-                      selectedVenue={selectedVenue}
-                      drawingMode={isDrawing}
-                      onBoundaryComplete={handleBoundaryComplete}
-                      isFullScreen={true}
-                      onToggleFullScreen={() => setIsMapFullScreen(false)}
-                    />
-                  </Suspense>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 flex-1">
-        {displayVenues.map(venue => (
-          <div
-            key={venue.id}
-            className="bg-surface border border-outline rounded-lg p-4 hover:border-outline transition-colors"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-primary" />
-                <div>
-                  <h3 className="font-headline font-semibold text-text">{venue.name}</h3>
-                  <p className="text-xs text-textMuted">{venue.code}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => {
-                    setSelectedVenue(venue);
-                    setViewMode('map');
-                  }}
-                  className="p-2 hover:bg-surfaceHigh rounded-lg transition-colors text-primary"
-                  title="View on map"
-                >
-                  <MapIcon className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleEditVenue(venue)}
-                  className="p-2 hover:bg-surfaceHigh rounded-lg transition-colors"
-                  title="Edit venue"
-                >
-                  <Edit2 className="w-4 h-4 text-textMuted" />
-                </button>
-                <button
-                  onClick={() => handleDeleteVenue(venue.id)}
-                  className="p-2 hover:bg-surfaceHigh rounded-lg transition-colors"
-                  title="Delete venue"
-                >
-                  <Trash2 className="w-4 h-4 text-red-400" />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-sm">
-              {venue.building_name && (
-                <div className="flex items-center gap-2 text-textMuted">
-                  <Building className="w-4 h-4" />
-                  <span>{venue.building_name}</span>
-                </div>
-              )}
-              
-              <div className="flex items-center gap-2 text-textMuted">
-                <MapIcon className="w-4 h-4" />
-                <span>
-                  {venue.latitude && venue.longitude ? (
-                    <>
-                      {Number(venue.latitude).toFixed(6)}, {Number(venue.longitude).toFixed(6)}
-                      {venue.elevation && ` @ ${venue.elevation}m`}
-                    </>
-                  ) : (
-                    'No coordinates set'
-                  )}
-                </span>
-              </div>
-
-              {venue.capacity && (
-                <div className="text-textMuted">
-                  Capacity: {venue.capacity} people
-                </div>
-              )}
-
-              {venue.boundary_coordinates && venue.boundary_coordinates.length > 0 && (
-                <div className="text-green-400 text-xs">
-                  ✓ Boundary mapped ({venue.boundary_coordinates.length} points)
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-outline">
-                <span className={`px-2 py-1 rounded text-xs ${
-                  venue.is_active 
-                    ? 'bg-green-500/10 text-green-500' 
-                    : 'bg-surfaceHigh text-muted-foreground'
-                }`}>
-                  {venue.is_active ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-      )}
-
-      {filteredVenues.length === 0 && !loading && (
-        <div className="text-center py-12 bg-surface/30 border border-dashed border-outline rounded-2xl">
-          <MapPin className="w-16 h-16 text-textMuted mx-auto mb-4" />
-          <p className="text-textMuted font-medium">
-            {venues.length === 0 
-              ? "No venues created yet" 
-              : `No venues match your filters (${venues.length} total venues)`}
-          </p>
-          <p className="text-textMuted text-sm mt-1">
-            {venues.length === 0 
-              ? "Create your first venue to start mapping your campus" 
-              : "Try adjusting your search term or institution filter"}
-          </p>
-          <div className="flex justify-center gap-3 mt-6">
-            {venues.length > 0 && (
-              <Button 
-                onClick={() => {
-                  setSearchTerm('');
-                  setSelectedInstitution(null);
-                }} 
-                variant="ghost" 
-                size="sm"
-              >
-                Clear all filters
-              </Button>
-            )}
-            <Button onClick={handleCreateVenue} variant="secondary" size="sm">
-              <Plus size={16} className="mr-2" /> 
-              {venues.length === 0 ? "Create First Venue" : "Add New Venue"}
+      <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'map' | 'grid')}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="map">Map</TabsTrigger>
+            <TabsTrigger value="grid">List ({displayVenues.length})</TabsTrigger>
+          </TabsList>
+          {viewMode === 'map' && (
+            <Button variant={isDrawing ? 'default' : 'outline'} size="sm" onClick={() => setIsDrawing(!isDrawing)}>
+              <MapIcon className="size-4" />
+              {isDrawing ? 'Cancel drawing' : 'Draw boundary'}
             </Button>
-          </div>
+          )}
         </div>
-      )}
+        <TabsContent value="map">
+          <Card className="flex h-[600px] flex-col overflow-hidden">{!isMapFullScreen && renderMap(false)}</Card>
+        </TabsContent>
+        <TabsContent value="grid">
+          <Card>
+            <CardContent className="p-4">
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Venue</TableHead>
+                      <TableHead>Building</TableHead>
+                      <TableHead>Coordinates</TableHead>
+                      <TableHead>Capacity</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="w-24" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableState columns={6} loading={loading && venues.length === 0} empty={displayVenues.length === 0} message="No venues found" />
+                    {displayVenues.map((venue) => (
+                      <TableRow key={venue.id}>
+                        <TableCell className="min-w-40">
+                          <p className="font-medium">{venue.name}</p>
+                          <p className="text-xs text-muted-foreground">{venue.code}</p>
+                        </TableCell>
+                        <TableCell>{venue.building_name || '—'}</TableCell>
+                        <TableCell className="whitespace-nowrap tabular-nums">
+                          {venue.latitude && venue.longitude
+                            ? `${Number(venue.latitude).toFixed(5)}, ${Number(venue.longitude).toFixed(5)}`
+                            : '—'}
+                          {!!venue.boundary_coordinates?.length && (
+                            <p className="text-xs text-muted-foreground">Boundary: {venue.boundary_coordinates.length} points</p>
+                          )}
+                        </TableCell>
+                        <TableCell>{venue.capacity ?? '—'}</TableCell>
+                        <TableCell>
+                          <Badge variant={venue.is_active ? 'default' : 'secondary'}>{venue.is_active ? 'Active' : 'Inactive'}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`View ${venue.name} on map`}
+                              onClick={() => {
+                                setSelectedVenue(venue);
+                                setViewMode('map');
+                              }}
+                            >
+                              <MapIcon className="size-4" />
+                            </Button>
+                            <RowActions label={venue.name} onEdit={() => handleEditVenue(venue)} onDelete={() => handleDeleteVenue(venue)} />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
-      {/* Venue Modal */}
+      <Dialog open={isMapFullScreen} onOpenChange={setIsMapFullScreen}>
+        <DialogContent
+          className="flex h-screen w-screen max-w-none flex-col gap-0 p-0 [&>button]:hidden"
+          onEscapeKeyDown={(event) => isDrawing && event.preventDefault()}
+        >
+          <DialogTitle className="sr-only">Venue map</DialogTitle>
+          <DialogDescription className="sr-only">Full screen venue map</DialogDescription>
+          {isMapFullScreen && renderMap(true)}
+        </DialogContent>
+      </Dialog>
+
       {showModal && (
-        <Suspense fallback={
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <Loader className="w-8 h-8 animate-spin text-primary" />
-          </div>
-        }>
+        <Suspense fallback={null}>
           <VenueModal
             venue={editingVenue || undefined}
             institutions={institutions}
@@ -655,7 +468,8 @@ export const VenueManagement: React.FC = () => {
           />
         </Suspense>
       )}
-    </div>
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />
+    </AdminPage>
   );
 };
 

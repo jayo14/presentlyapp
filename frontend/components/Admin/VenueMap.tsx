@@ -4,8 +4,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { Venue } from '../../types';
-import { MapIcon, Satellite, RefreshCw, Search, X as CloseIcon, Navigation, Loader2 } from 'lucide-react';
+import { MapIcon, Satellite, RefreshCw, Search, X as CloseIcon, Navigation, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import { getIPLocation } from '../../services/geolocation';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 interface VenueMapProps {
   venues: Venue[];
@@ -1157,162 +1161,109 @@ export const VenueMap: React.FC<VenueMapProps> = React.memo(({
       )}
 
       {/* Search bar (top-left, above nav controls) */}
-      <div className="absolute top-4 left-14 z-10 w-56 md:w-72">
+      <div className="absolute top-4 left-14 z-10 w-48 md:w-72">
         <div className="relative">
-          <Search
-            size={15}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none"
-          />
-          <input
-            type="text"
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search venues…"
-            className="w-full pl-8 pr-8 py-1.5 text-sm bg-surface text-text border border-outline rounded-lg shadow text-text focus:outline-none focus:ring-1 focus:ring-primary"
+            placeholder="Find on map..."
+            aria-label="Find venue on map"
+            className="bg-background pl-9 pr-9 shadow"
           />
           {searchTerm && (
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+              aria-label="Clear map search"
               onClick={() => { setSearchTerm(''); setSearchResults([]); }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-textMuted hover:text-textMuted"
             >
-              <CloseIcon size={14} />
-            </button>
+              <CloseIcon className="size-4" />
+            </Button>
           )}
         </div>
 
-        {/* Dropdown results */}
         {searchResults.length > 0 && (
-          <ul className="mt-1 bg-surface text-text border border-outline rounded-lg shadow-lg overflow-hidden">
+          <Card className="mt-1 flex flex-col p-1">
             {searchResults.map((v) => (
-              <li key={v.id}>
-                <button
-                  type="button"
-                  className="w-full text-left px-3 py-2 text-sm hover:bg-surfaceLow hover:text-textMuted transition-colors flex items-center gap-2"
-                  onClick={() => {
-                    flyToVenue(v);
-                    setSearchTerm('');
-                    setSearchResults([]);
-                  }}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: v.venue_color || '#6366f1' }}
-                  />
-                  <div>
-                    <p className="font-medium text-text">{v.name}</p>
-                    {v.building_name && (
-                      <p className="text-xs text-textMuted">{v.building_name}</p>
-                    )}
-                  </div>
-                </button>
-              </li>
+              <Button
+                key={v.id}
+                variant="ghost"
+                className="h-auto justify-start gap-2 px-2 py-1.5 text-left"
+                onClick={() => {
+                  flyToVenue(v);
+                  setSearchTerm('');
+                  setSearchResults([]);
+                }}
+              >
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: v.venue_color || '#6366f1' }} />
+                <span>
+                  <span className="block font-medium">{v.name}</span>
+                  {v.building_name && <span className="block text-xs text-muted-foreground">{v.building_name}</span>}
+                </span>
+              </Button>
             ))}
-          </ul>
+          </Card>
         )}
       </div>
 
       {/* Map-style / reset controls (top-right) */}
-      <div className="absolute top-4 right-12 z-10 flex flex-col gap-2">
-        <div className="bg-surface text-text border border-outline rounded-xl shadow-xl flex flex-col overflow-hidden">
-          <button
-            onClick={() => setMapType('road')}
-            className={`p-2 transition-colors flex items-center justify-center ${mapType === 'road'
-              ? 'bg-primary text-black'
-              : 'text-secondary hover:bg-inputccent hover:text-muted-foregroundccent-foreground'
-              }`}
-            title="Road Map"
+      <Card className="absolute top-4 right-12 z-10 flex flex-col gap-1 p-1">
+        <Button size="icon" variant={mapType === 'road' ? 'default' : 'ghost'} onClick={() => setMapType('road')} title="Road Map" aria-label="Road Map">
+          <MapIcon className="size-4" />
+        </Button>
+        <Button size="icon" variant={mapType === 'satellite' ? 'default' : 'ghost'} onClick={() => setMapType('satellite')} title="Satellite View" aria-label="Satellite View">
+          <Satellite className="size-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant={showUserLocation ? 'default' : 'ghost'}
+          onClick={() => setShowUserLocation(!showUserLocation)}
+          title={showUserLocation ? 'Stop Tracking Location' : 'Find My Location'}
+          aria-label={showUserLocation ? 'Stop Tracking Location' : 'Find My Location'}
+        >
+          {isLocating ? <Loader2 className="size-4 animate-spin" /> : <Navigation className="size-4" />}
+        </Button>
+        <Button size="icon" variant="ghost" onClick={handleReset} title="Reset View" aria-label="Reset View">
+          <RefreshCw className="size-4" />
+        </Button>
+        {onToggleFullScreen && (
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={onToggleFullScreen}
+            title={isFullScreen ? 'Exit Full Screen' : 'Full Screen View'}
+            aria-label={isFullScreen ? 'Exit Full Screen' : 'Full Screen View'}
           >
-            <MapIcon size={20} />
-          </button>
-          <button
-            onClick={() => setMapType('satellite')}
-            className={`p-2 transition-colors flex items-center justify-center ${mapType === 'satellite'
-              ? 'bg-primary text-black'
-              : 'text-secondary hover:bg-inputccent hover:text-muted-foregroundccent-foreground'
-              }`}
-            title="Satellite View"
-          >
-            <Satellite size={20} />
-          </button>
-          <button
-            onClick={() => setShowUserLocation(!showUserLocation)}
-            className={`p-2 transition-colors flex items-center justify-center ${showUserLocation
-              ? 'bg-blue-500 text-background'
-              : 'text-secondary hover:bg-inputccent hover:text-muted-foregroundccent-foreground'
-              }`}
-            title={showUserLocation ? "Stop Tracking Location" : "Find My Location"}
-          >
-            {isLocating ? <Loader2 size={20} className="animate-spin" /> : <Navigation size={20} />}
-          </button>
-          <div className="h-px bg-surfaceLow" />
-          <button
-            onClick={handleReset}
-            className="p-2 text-textMuted hover:bg-surfaceLow hover:text-textMuted transition-colors flex items-center justify-center"
-            title="Reset View"
-          >
-            <RefreshCw size={20} />
-          </button>
-          {onToggleFullScreen && (
-            <button
-              onClick={onToggleFullScreen}
-              className={`p-2 border-t border-outline transition-colors flex items-center justify-center text-secondary hover:bg-inputccent hover:text-muted-foregroundccent-foreground`}
-              title={isFullScreen ? "Exit Full Screen" : "Full Screen View"}
-            >
-              {isFullScreen ? (
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              ) : (
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                </svg>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
+            {isFullScreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </Button>
+        )}
+      </Card>
 
       {/* Drawing mode badge */}
       {drawingMode && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
-          <span className="bg-primary text-black text-xs font-semibold px-4 py-2 rounded-full shadow-lg animate-pulse flex items-center gap-2">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-            Draw Mode Active
-          </span>
-          <span className="bg-surface text-textMuted text-xs px-3 py-1.5 rounded-lg border border-outline shadow">
-            Click to add vertices • Double-click to finish • ESC to cancel
-          </span>
+          <Badge>Draw Mode Active</Badge>
+          <Badge variant="secondary">Click to add vertices • Double-click to finish • ESC to cancel</Badge>
         </div>
       )}
 
       {/* Map Legend */}
-      <div className="absolute bottom-4 right-4 z-10 bg-black/50 backdrop-blur-sm border border-outline rounded-lg shadow-lg p-3 flex flex-col gap-2 min-w-[140px]">
-        <h4 className="font-headline text-[10px] font-bold uppercase tracking-wider text-textMuted">Map Legend</h4>
-
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-[#ef4444] border border-white shadow-sm relative overflow-visible">
-            <div className="absolute inset-0 rounded-full bg-[#ef4444] animate-ping opacity-40"></div>
+      <Card className="absolute bottom-10 right-4 z-10 flex min-w-[140px] flex-col gap-2 p-3 text-xs">
+        <h4 className="font-semibold">Map legend</h4>
+        {[
+          ['bg-[#ef4444] rounded-full', 'Active session'],
+          ['bg-[#f9c406] rounded-full', 'Selected venue'],
+          ['bg-[#3b82f6] rounded-full', 'Regular venue'],
+          ['bg-[#a855f7] rotate-45', 'Your location'],
+        ].map(([swatch, label]) => (
+          <div key={label} className="flex items-center gap-2">
+            <span className={`size-3 border border-white shadow-sm ${swatch}`} />
+            {label}
           </div>
-          <span className="text-xs font-medium text-text">Active Session</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-[#f9c406] border border-white shadow-sm"></div>
-          <span className="text-xs font-medium text-text">Selected Venue</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-[#3b82f6] border border-white shadow-sm"></div>
-          <span className="text-xs font-medium text-text">Regular Venue</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 bg-[#a855f7] border border-white shadow-sm transform rotate-45"></div>
-          <span className="text-xs font-medium text-text">Your Location</span>
-        </div>
-      </div>
+        ))}
+      </Card>
 
       <style>{`
         .venue-tooltip .maplibregl-popup-content {

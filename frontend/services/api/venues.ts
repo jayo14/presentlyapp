@@ -1,6 +1,7 @@
 import apiClient from './client';
 import { Venue } from '../../types';
 import { AttendanceSession } from './attendance';
+import { getAllPages } from './institutions';
 
 export interface VenueFilters {
   institution?: number;
@@ -10,11 +11,8 @@ export interface VenueFilters {
 // Venue API
 export const venueApi = {
   // Get all venues (optionally filtered)
-  getAll: async (filters?: VenueFilters): Promise<Venue[]> => {
-    const response = await apiClient.get('/venues/', { params: filters });
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getAll: (filters?: VenueFilters): Promise<Venue[]> =>
+    getAllPages<Venue>('/venues/', { ...filters } as Record<string, number>),
 
   // Get venue by ID
   getById: async (id: number): Promise<Venue> => {
