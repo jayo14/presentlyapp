@@ -32,9 +32,9 @@ export function SessionRow({ session, enrolled }: { session: any; enrolled: numb
         <Text style={[styles.detail, { color: colors.textMuted }]}>{detail}</Text>
       </View>
       {live ? (
-        <StatusPill label="Live" tone="success" />
+        <StatusPill center label="Live" tone="success" />
       ) : scheduled ? (
-        <StatusPill label="Scheduled" tone="neutral" />
+        <StatusPill center label="Scheduled" tone="neutral" />
       ) : (
         <Text style={[styles.rate, { color: colors.text }]}>{enrolled ? `${Math.round((count / enrolled) * 100)}%` : count}</Text>
       )}

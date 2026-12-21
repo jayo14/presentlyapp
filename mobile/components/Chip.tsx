@@ -5,7 +5,7 @@ import { radius } from '@/constants/layout';
 
 type Tone = 'success' | 'warning' | 'error' | 'neutral';
 
-export function StatusPill({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
+export function StatusPill({ label, tone = 'neutral', center = false }: { label: string; tone?: Tone; center?: boolean }) {
   const { colors } = useTheme();
   const map = {
     success: { bg: colors.successBg, fg: colors.success },
@@ -14,7 +14,7 @@ export function StatusPill({ label, tone = 'neutral' }: { label: string; tone?: 
     neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
   }[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: map.bg }]}>
+    <View style={[styles.pill, { backgroundColor: map.bg }, center && { alignSelf: 'center' }]}>
       <Text style={[styles.pillText, { color: map.fg }]}>{label}</Text>
     </View>
   );

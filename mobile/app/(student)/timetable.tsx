@@ -81,7 +81,7 @@ export default function TimetableScreen() {
                   <Text style={[styles.title, { color: colors.text }]}>{c.title}</Text>
                   <Text style={[styles.venue, { color: colors.textMuted }]}>{c.venue || 'Venue to be announced'}</Text>
                 </View>
-                {statuses[i] ? <StatusPill label={statuses[i]!} tone={statuses[i] === 'Next' ? 'neutral' : 'success'} /> : null}
+                {statuses[i] ? <StatusPill center label={statuses[i]!} tone={statuses[i] === 'Next' ? 'neutral' : 'success'} /> : null}
               </View>
             </View>
           ))

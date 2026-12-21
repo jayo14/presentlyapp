@@ -190,7 +190,7 @@ export default function LecturerHome() {
                         {[r.title, r.venue].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
-                    <StatusPill label={r.label} tone={r.tone} />
+                    <StatusPill center label={r.label} tone={r.tone} />
                   </View>
                 ))}
               </View>

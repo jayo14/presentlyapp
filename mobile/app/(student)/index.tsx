@@ -198,7 +198,7 @@ export default function StudentHome() {
                     {c.title}
                   </Text>
                 </View>
-                {statuses[i] ? <StatusPill label={statuses[i]!} tone={statuses[i] === 'Next' ? 'neutral' : 'success'} /> : null}
+                {statuses[i] ? <StatusPill center label={statuses[i]!} tone={statuses[i] === 'Next' ? 'neutral' : 'success'} /> : null}
               </TouchableOpacity>
             ))
           )}

@@ -31,7 +31,7 @@ export default function AttendanceSuccessScreen() {
           <Check size={44} color={colors.success} strokeWidth={3} />
         </View>
         <Text style={[styles.title, { color: colors.text }]}>You are checked in</Text>
-        <StatusPill label="Location verified" tone="success" />
+        <StatusPill center label="Location verified" tone="success" />
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {facts
             .filter(([, v]) => !!v)

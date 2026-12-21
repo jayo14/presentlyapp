@@ -162,7 +162,7 @@ export default function CourseDetailScreen() {
                         {r.verification_metadata?.source === 'manual' ? ' · Manual check-in' : ''}
                       </Text>
                     </View>
-                    <StatusPill
+                    <StatusPill center
                       label={r.status === 'PRESENT' ? 'Attended' : r.status.charAt(0) + r.status.slice(1).toLowerCase()}
                       tone={r.status === 'PRESENT' ? 'success' : 'warning'}
                     />

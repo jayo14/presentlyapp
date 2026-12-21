@@ -32,9 +32,9 @@ export function CheckInList({ rows }: { rows: any[] }) {
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{name}</Text>
               <Text style={[styles.time, { color: colors.textMuted }]}>{timeOf(r.checked_in_at)}</Text>
             </View>
-            {manual ? <StatusPill label="Manual" tone="warning" /> : null}
+            {manual ? <StatusPill center label="Manual" tone="warning" /> : null}
             {r.status && r.status !== 'PRESENT' && !manual ? (
-              <StatusPill label={r.status.charAt(0) + r.status.slice(1).toLowerCase()} tone="warning" />
+              <StatusPill center label={r.status.charAt(0) + r.status.slice(1).toLowerCase()} tone="warning" />
             ) : null}
           </View>
         );
