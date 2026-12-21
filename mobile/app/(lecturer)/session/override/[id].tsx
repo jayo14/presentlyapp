@@ -1,261 +1,173 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert, Modal, Image, Dimensions } from 'react-native';
-import { useState, useEffect } from 'react';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, TextInput, ActivityIndicator } from 'react-native';
+import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '@/hooks/useTheme';
-import { ChevronLeft, Search, X, CheckCircle } from 'lucide-react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import Fonts from '@/constants/fonts';
+import { useSessionRoster } from '@/hooks/useSessionRoster';
 import { api } from '@/services/api';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { Button } from '@/components/Button';
+import { Input } from '@/components/Input';
+import { Sheet } from '@/components/Sheet';
+import { Segmented } from '@/components/Chip';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { initialsOf } from '@/components/CheckInList';
+import Fonts from '@/constants/fonts';
+import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
+import { isLive } from '@/utils/sessions';
 
-const { width } = Dimensions.get('window');
+export default function ManualCheckinScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
+  const client = useQueryClient();
+  const { session, checkIns, students, absent } = useSessionRoster(String(id));
+  const [tab, setTab] = useState<'absent' | 'present'>('absent');
+  const [query, setQuery] = useState('');
+  const [target, setTarget] = useState<any>(null);
+  const [status, setStatus] = useState<'PRESENT' | 'LATE'>('PRESENT');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-export default function ManualOverrideScreen() {
-  const router = useRouter();
-  const { id } = useLocalSearchParams();
-  const { colors, isDark } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
-  const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
-
-  const [session, setSession] = useState<any>(null);
-  const [absentStudents, setAbsentStudents] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-
-  const [selectedStudent, setSelectedStudent] = useState<any>(null);
-  const [showModal, setShowModal] = useState(false);
-  const [reason, setReason] = useState('Late Entry');
-  const [notes, setNotes] = useState('');
-  const [marking, setMarking] = useState(false);
-
-  const loadData = async () => {
-    try {
-      if (!id) return;
-      const sessionData = await api.sessions.get(id as string);
-      setSession(sessionData);
-
-      const allStudents = await api.courses.getEnrolledStudents(sessionData.course);
-      const studentList = Array.isArray(allStudents) ? allStudents : (allStudents.students || []);
-
-      const attendances = await api.attendances.list({ session: id }) as any;
-      const presentStudentIds = new Set((attendances.results || attendances || []).map((a: any) => a.student));
-
-      const absent = studentList.filter((s: any) => !presentStudentIds.has(s.id));
-      setAbsentStudents(absent);
-    } catch (e) {
-      console.error('Failed to load override data', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [id]);
-
-  const handleMarkPresent = async () => {
-    if (!selectedStudent) return;
-    try {
-      setMarking(true);
-      await api.attendances.create({
-        session: id,
-        student: selectedStudent.id,
-        status: 'present',
-        verification_method: 'manual',
-        remarks: `${reason}: ${notes}`,
-      });
-
-      setShowModal(false);
-      setNotes('');
-      Alert.alert('Success', `${selectedStudent.name || selectedStudent.full_name} marked as present`);
-      loadData();
-    } catch (e) {
-      console.error(e);
-      Alert.alert('Error', 'Failed to mark attendance');
-    } finally {
-      setMarking(false);
-    }
-  };
-
-  const filteredStudents = absentStudents.filter(s =>
-    (s.name || s.full_name || '').toLowerCase().includes(search.toLowerCase()) ||
-    (s.matric_number || s.matricNumber || '').toLowerCase().includes(search.toLowerCase())
+  const presentIds = new Set((checkIns.data ?? []).map((c: any) => String(c.student)));
+  const present = (students.data ?? []).filter((s: any) => presentIds.has(String(s.id)));
+  const q = query.trim().toLowerCase();
+  const rows = (tab === 'absent' ? absent : present).filter(
+    (s: any) => !q || `${s.name} ${s.matric_number}`.toLowerCase().includes(q)
   );
 
-  if (loading) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center' }]}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
-    );
-  }
+  const open = (student: any) => {
+    setTarget(student);
+    setStatus('PRESENT');
+    setReason('');
+    setError(null);
+  };
+
+  const mark = async () => {
+    if (!target.matric_number) {
+      setError('This student has no matric number on their profile yet.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.sessions.manualMark(String(id), {
+        matric_number: target.matric_number,
+        full_name: target.name,
+        status,
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+      });
+      await Promise.all([session.refetch(), checkIns.refetch()]);
+      client.invalidateQueries({ queryKey: ['lecturer'] });
+      setTarget(null);
+    } catch {
+      setError('Could not mark this student. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const data = session.data;
+  const subtitle = data
+    ? [data.course_code, data.course_name, isLive(data) ? 'session is live' : 'session ended'].filter(Boolean).join(' · ')
+    : '';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[styles.header, { borderBottomColor: isDark ? 'rgba(255,255,255,0.05)' : '#E2E8F0' }]}>
-        <View style={styles.headerTop}>
-            <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.backBtn}>
-                <MaterialIcons name="arrow-back-ios" size={24} color={colors.primary} />
-            </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Manual Override</Text>
-            <View style={{ width: 44 }} />
-        </View>
-        <View style={styles.searchContainer}>
-            <MaterialIcons name="search" size={20} color={colors.primary} style={styles.searchIcon} />
-            <TextInput
-                style={[styles.searchInput, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', color: colors.text, borderColor: isDark ? colors.primary + '33' : 'transparent' }]}
-                placeholder="Search name or matric number..."
-                placeholderTextColor={isDark ? 'rgba(255,255,255,0.3)' : '#999'}
-                value={search}
-                onChangeText={setSearch}
-            />
-        </View>
+      <View style={styles.pad}>
+        <ScreenHeader title="Manual check-in" fallback={`/(lecturer)/session/${id}`} />
+        <Text style={[styles.sub, { color: colors.textMuted }]}>{subtitle}</Text>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search name or matric number"
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="Search name or matric number"
+          style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+        />
+        <Segmented
+          options={[
+            { value: 'absent', label: `Absent ${absent.length}` },
+            { value: 'present', label: `Present ${present.length}` },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v)}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomDockOffset + 24 }]}>
-        <View style={styles.listHeader}>
-            <Text style={[styles.listTitle, { color: isDark ? colors.primary + 'B3' : '#666' }]}>Absent Students ({filteredStudents.length})</Text>
-            <View style={[styles.badge, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-                <Text style={styles.badgeText}>ACTION REQUIRED</Text>
+      <FlatList
+        data={rows}
+        keyExtractor={(s: any) => String(s.id)}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: TAB_BAR_HEIGHT + 32 }}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          students.isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+          ) : (
+            <Text style={[styles.empty, { color: colors.textMuted }]}>No students here.</Text>
+          )
+        }
+        ListFooterComponent={
+          <Text style={[styles.note, { color: colors.textMuted }]}>
+            Class reps can do this too, for their own course only, while the session is live. Every mark is logged with who made it.
+          </Text>
+        }
+        renderItem={({ item }: { item: any }) => (
+          <View style={[styles.row, { borderBottomColor: colors.border }]}>
+            <View style={[styles.avatar, { backgroundColor: colors.goldSoft }]}>
+              <Text style={[styles.initials, { color: colors.goldInk }]}>{initialsOf(item.name || '')}</Text>
             </View>
-        </View>
-
-        <View style={styles.studentList}>
-            {filteredStudents.map((student, idx) => (
-                <View key={student.id || idx} style={[styles.studentCard, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#FFF', borderColor: isDark ? colors.primary + '1A' : '#E5E7EB' }]}>
-                    <View style={styles.avatarWrap}>
-                        <View style={[styles.avatar, { backgroundColor: colors.primary + '33', borderColor: colors.primary + '4D' }]}>
-                            {student.profile_picture ? (
-                                <Image source={{ uri: student.profile_picture }} style={styles.avatarImg} />
-                            ) : (
-                                <Text style={[styles.avatarInitial, { color: colors.primary }]}>{(student.name || student.full_name || 'U')[0].toUpperCase()}</Text>
-                            )}
-                        </View>
-                        <View style={styles.statusDot} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.studentName, { color: colors.text }]}>{student.name || student.full_name}</Text>
-                        <Text style={styles.studentMatric}>{student.matric_number || student.matricNumber}</Text>
-                    </View>
-                    <TouchableOpacity
-                        style={[styles.markBtn, { backgroundColor: colors.primary }]}
-                        onPress={() => {
-                            setSelectedStudent(student);
-                            setShowModal(true);
-                        }}
-                    >
-                        <Text style={styles.markBtnText}>Mark Present</Text>
-                    </TouchableOpacity>
-                </View>
-            ))}
-            {filteredStudents.length === 0 && (
-                <Text style={{ textAlign: 'center', marginTop: 40, color: '#999', fontFamily: Fonts.lexend.medium }}>No absent students found</Text>
-            )}
-        </View>
-      </ScrollView>
-
-      <Modal visible={showModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: isDark ? '#2d2816' : '#FFF', borderColor: isDark ? colors.primary + '33' : '#E5E7EB' }]}>
-                <View style={styles.modalHeader}>
-                    <Text style={[styles.modalTitle, { color: colors.text }]}>Reason for Override</Text>
-                    <TouchableOpacity onPress={() => setShowModal(false)}>
-                        <X size={24} color="#999" />
-                    </TouchableOpacity>
-                </View>
-
-                <View style={styles.reasonsList}>
-                    {['Device Issue', 'GPS Failure', 'Late Entry', 'Medical / Excused'].map((r) => (
-                        <TouchableOpacity
-                            key={r}
-                            style={[styles.reasonItem, { borderColor: isDark ? colors.primary + '33' : '#E5E7EB', backgroundColor: reason === r ? colors.primary + '0D' : 'transparent' }]}
-                            onPress={() => setReason(r)}
-                        >
-                            <View style={[styles.radio, { borderColor: colors.primary }]}>
-                                {reason === r && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
-                            </View>
-                            <Text style={[styles.reasonText, { color: reason === r ? colors.primary : colors.text }]}>{r}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <TextInput
-                    style={[styles.notesInput, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', color: colors.text, borderColor: isDark ? colors.primary + '1A' : 'transparent' }]}
-                    placeholder="Other notes..."
-                    placeholderTextColor="#666"
-                    multiline
-                    numberOfLines={2}
-                    value={notes}
-                    onChangeText={setNotes}
-                />
-
-                <View style={styles.modalFooter}>
-                    <TouchableOpacity style={[styles.cancelBtn, { borderColor: colors.primary + '4D' }]} onPress={() => setShowModal(false)}>
-                        <Text style={[styles.cancelBtnText, { color: colors.primary }]}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
-                        onPress={handleMarkPresent}
-                        disabled={marking}
-                    >
-                        {marking ? <ActivityIndicator color="#0A0A0A" /> : <Text style={styles.confirmBtnText}>Confirm</Text>}
-                    </TouchableOpacity>
-                </View>
-
-                <View style={styles.modalHandleWrap}>
-                    <View style={[styles.modalHandle, { backgroundColor: colors.primary + '4D' }]} />
-                </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
+              <Text style={[styles.sub, { color: colors.textMuted }]}>{item.matric_number || 'No matric number'}</Text>
             </View>
-        </View>
-      </Modal>
+            {tab === 'absent' ? (
+              <TouchableOpacity
+                style={[styles.mark, { borderColor: colors.borderStrong }]}
+                onPress={() => open(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark ${item.name}`}
+              >
+                <Text style={[styles.markText, { color: colors.text }]}>Mark</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+      />
 
-      <View style={{ height: 80 }} />
+      <Sheet visible={!!target} title="Mark attendance" onClose={() => !busy && setTarget(null)}>
+        <Text style={[styles.name, { color: colors.text }]}>{target?.name}</Text>
+        <Text style={[styles.sub, { color: colors.textMuted }]}>{target?.matric_number}</Text>
+        <View style={{ gap: 16, marginTop: 16 }}>
+          <Segmented
+            options={[
+              { value: 'PRESENT', label: 'Present' },
+              { value: 'LATE', label: 'Late' },
+            ]}
+            value={status}
+            onChange={(v) => setStatus(v)}
+          />
+          <Input label="Reason" value={reason} onChangeText={setReason} placeholder="Phone battery died" autoCapitalize="sentences" />
+          {error ? <Text style={[styles.sub, { color: colors.error }]} accessibilityRole="alert">{error}</Text> : null}
+          <Button title={status === 'LATE' ? 'Mark late' : 'Mark present'} onPress={mark} loading={busy} />
+          <Button title="Cancel" variant="ghost" size="sm" onPress={() => setTarget(null)} disabled={busy} />
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderBottomWidth: 1 },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontFamily: Fonts.lexend.bold },
-  searchContainer: { position: 'relative' },
-  searchIcon: { position: 'absolute', left: 12, top: 14, zIndex: 1 },
-  searchInput: { height: 48, borderRadius: 12, paddingLeft: 44, paddingRight: 16, fontSize: 14, fontFamily: Fonts.lexend.regular, borderWidth: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 100 },
-  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, marginBottom: 12 },
-  listTitle: { fontSize: 13, fontFamily: Fonts.lexend.semiBold, textTransform: 'uppercase', letterSpacing: 1 },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  badgeText: { fontSize: 10, fontFamily: Fonts.lexend.bold, color: '#EF4444' },
-  studentList: { gap: 12 },
-  studentCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, gap: 16 },
-  avatarWrap: { position: 'relative' },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, overflow: 'hidden' },
-  avatarImg: { width: '100%', height: '100%' },
-  avatarInitial: { fontSize: 18, fontFamily: Fonts.lexend.bold },
-  statusDot: { position: 'absolute', bottom: -1, right: -1, width: 14, height: 14, borderRadius: 7, backgroundColor: '#EF4444', borderWidth: 2, borderColor: '#231e0f' },
-  studentName: { fontSize: 16, fontFamily: Fonts.lexend.bold },
-  studentMatric: { fontSize: 12, fontFamily: Fonts.lexend.light, color: '#999', marginTop: 2 },
-  markBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  markBtnText: { fontSize: 11, fontFamily: Fonts.lexend.bold, color: '#0A0A0A' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, borderWidth: 1, borderBottomWidth: 0 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  modalTitle: { fontSize: 20, fontFamily: Fonts.lexend.bold },
-  reasonsList: { gap: 12, marginBottom: 16 },
-  reasonItem: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, borderWidth: 1, gap: 12 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioInner: { width: 10, height: 10, borderRadius: 5 },
-  reasonText: { fontSize: 14, fontFamily: Fonts.lexend.medium },
-  notesInput: { borderRadius: 12, padding: 12, fontSize: 14, fontFamily: Fonts.lexend.regular, borderWidth: 1, minHeight: 60, textAlignVertical: 'top' },
-  modalFooter: { flexDirection: 'row', gap: 12, marginTop: 32 },
-  cancelBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  cancelBtnText: { fontSize: 14, fontFamily: Fonts.lexend.bold },
-  confirmBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#f9c406', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
-  confirmBtnText: { fontSize: 14, fontFamily: Fonts.lexend.bold, color: '#0A0A0A' },
-  modalHandleWrap: { width: '100%', alignItems: 'center', marginTop: 16 },
-  modalHandle: { width: 40, height: 4, borderRadius: 2 }
+  pad: { paddingHorizontal: 24, gap: 12 },
+  sub: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  search: { height: 48, borderRadius: radius.field, borderWidth: 1, paddingHorizontal: 16, fontSize: 16, fontFamily: Fonts.lexend.regular },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initials: { fontSize: 13, fontFamily: Fonts.lexend.bold },
+  name: { fontSize: 15, fontFamily: Fonts.lexend.semiBold },
+  mark: { height: 44, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  markText: { fontSize: 14, fontFamily: Fonts.lexend.semiBold },
+  empty: { textAlign: 'center', paddingVertical: 32, fontSize: 15, fontFamily: Fonts.lexend.regular },
+  note: { marginTop: 16, fontSize: 13, lineHeight: 20, fontFamily: Fonts.lexend.regular },
 });
