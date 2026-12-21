@@ -138,6 +138,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         try {
           const userData = await api.auth.me();
           const freshUser = mapApiUser(userData, savedUser?.email || userData?.email || '');
+          if (!freshUser.onboardingCompleted && savedUser?.email === freshUser.email && savedUser?.role) {
+            freshUser.role = savedUser.role;
+          }
           await persistUser(freshUser);
           setIsAuthenticated(!!freshUser.emailVerified);
           return;
@@ -266,6 +269,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         const userData = response?.user;
         if (userData) {
           const newUser = mapApiUser(userData, data?.email || userData?.email || '');
+          if (data?.role) {
+            newUser.role = data.role;
+          }
           if (requiresVerification) {
             newUser.onboardingCompleted = false;
           }
@@ -285,7 +291,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
             id: 'pending-verification',
             fullName: data?.full_name || '',
             email: data?.email || '',
-            role: 'student',
+            role: data?.role ?? 'student',
             emailVerified: false,
             onboardingCompleted: false,
             matricNumber: '',

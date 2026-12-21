@@ -15,7 +15,7 @@ type Role = 'student' | 'lecturer';
 export default function SignUpScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { signUp, updateProfileDetails } = useAuth();
+  const { signUp } = useAuth();
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
@@ -41,6 +41,7 @@ export default function SignUpScreen() {
       email: email.trim().toLowerCase(),
       password,
       password2: password,
+      role,
     });
 
     if (!result.success) {
@@ -49,7 +50,6 @@ export default function SignUpScreen() {
       return;
     }
 
-    await updateProfileDetails({ role });
     setLoading(false);
     router.replace({ pathname: '/auth/verify-email', params: { mode: 'signup' } });
   };
