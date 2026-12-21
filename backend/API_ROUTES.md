@@ -17,7 +17,7 @@ http://localhost:8000/api
 Register a new user account
 
 ### POST /api/auth/login/
-Login and obtain JWT tokens
+Login and obtain JWT tokens. The `email` field also accepts a student matric number.
 
 ### POST /api/auth/logout/
 Logout and blacklist refresh token
