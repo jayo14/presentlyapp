@@ -145,6 +145,20 @@ export default function SessionScreen() {
         </View>
         <CheckInList rows={data.is_active ? (checkIns.data ?? []).slice(0, 5) : checkIns.data ?? []} />
 
+        {!data.is_active && absent.length > 0 ? (
+          <>
+            <Text style={[styles.section, { color: colors.text }]}>Absent</Text>
+            <View>
+              {absent.map((s: any) => (
+                <View key={s.id} style={[styles.absent, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.absentName, { color: colors.text }]}>{s.name}</Text>
+                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>{s.matric_number}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {data.is_active ? (
           <TouchableOpacity style={styles.end} onPress={() => setEndOpen(true)} accessibilityRole="button">
             <Text style={[styles.endText, { color: colors.error }]}>End session</Text>
@@ -199,6 +213,8 @@ const styles = StyleSheet.create({
   section: { fontSize: 18, fontFamily: Fonts.lexend.bold },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 14, fontFamily: Fonts.lexend.semiBold },
+  absent: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  absentName: { fontSize: 15, fontFamily: Fonts.lexend.semiBold },
   end: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   endText: { fontSize: 15, fontFamily: Fonts.lexend.semiBold },
   qr: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
