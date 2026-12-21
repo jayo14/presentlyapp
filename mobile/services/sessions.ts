@@ -26,6 +26,9 @@ export const sessionsService = {
   end: async (sessionId: string): Promise<any> => {
     return apiClient.post(API_ENDPOINTS.SESSIONS.END(sessionId));
   },
+  manualMark: async (sessionId: string, data: { matric_number: string; full_name: string; status: string; reason?: string }): Promise<any> => {
+    return apiClient.post(`${API_ENDPOINTS.SESSIONS.GET(sessionId)}manual_mark/`, data);
+  },
   // Legacy support
   getActive: async (): Promise<any> => {
     return apiClient.get(API_ENDPOINTS.ANALYTICS.LIVE_SESSIONS);
