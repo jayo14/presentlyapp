@@ -22,7 +22,7 @@ export default function LecturerCoursesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [limitOpen, setLimitOpen] = useState(false);
   const { data: currentPlan } = useCurrentPlan();
-  const canCreate = currentPlan?.course_limit === null || !currentPlan?.is_active;
+  const canCreate = !currentPlan || currentPlan.course_limit === null || list.length < currentPlan.course_limit;
 
   const create = () => (canCreate ? router.push('/(lecturer)/create-course') : setLimitOpen(true));
 
