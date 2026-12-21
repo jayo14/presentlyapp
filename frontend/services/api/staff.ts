@@ -17,28 +17,25 @@ export interface StaffRole {
   is_system: boolean;
 }
 
-export interface StaffUser {
-  id: string;
-  email: string;
-  full_name: string;
-  role: string;
-  is_active: boolean;
-}
-
 export interface StaffProfile {
-  user: StaffUser;
-  role: StaffRole | null;
+  id: number;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: number | null;
+  role_name?: string;
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
   invited_at?: string;
   invitation_accepted_at?: string;
-  last_active_at?: string;
+  last_active?: string;
 }
 
 export interface StaffInvitation {
   id: number;
   email: string;
   full_name: string;
-  role: StaffRole | null;
+  role: number | null;
+  role_name?: string;
   custom_permissions?: string[];
   status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
   expires_at: string;
