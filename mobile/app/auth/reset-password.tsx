@@ -24,6 +24,7 @@ export default function ResetPasswordScreen() {
 
   const [link, setLink] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -48,6 +49,10 @@ export default function ResetPasswordScreen() {
     const check = validation.password(password);
     if (!check.valid) {
       setError(check.error ?? 'Choose a stronger password');
+      return;
+    }
+    if (password !== confirm) {
+      setError('The two passwords do not match.');
       return;
     }
     setLoading(true);
@@ -78,7 +83,7 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <AuthScreen title="Set a new password" subtitle="Choose a password you have not used here before.">
+    <AuthScreen title="Choose a new password" subtitle="Choose a password you have not used here before.">
       {needsLink ? (
         <Input
           label="Reset link from your email"
@@ -99,6 +104,18 @@ export default function ResetPasswordScreen() {
           setError(null);
         }}
         placeholder="Create a password"
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
+      <Input
+        label="Confirm new password"
+        value={confirm}
+        onChangeText={(t) => {
+          setConfirm(t);
+          setError(null);
+        }}
+        placeholder="Enter it again"
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
