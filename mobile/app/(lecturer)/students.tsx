@@ -8,7 +8,7 @@ import Fonts from '@/constants/fonts';
 import { useState } from 'react';
 import { api } from '@/services/api';
 import { useCourse, useCourseEnrolledStudents, useCourseAttendance } from '@/hooks/useCourses';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 
 const { width } = Dimensions.get('window');
 
@@ -16,9 +16,8 @@ export default function LecturerStudentsScreen() {
   const router = useRouter();
   const { courseId, courseName, courseCode } = useLocalSearchParams();
   const { colors, isDark } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 

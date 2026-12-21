@@ -10,13 +10,12 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { mockVenues } from '@/mocks/venues';
 import { CustomModal } from '@/components/CustomModal';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 
 export default function VenuesScreen() {
   const { colors } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
   const [venues, setVenues] = useState<Venue[]>([]);
   const [isCreating, setIsCreating] = useState(false);
   const [loading, setLoading] = useState(false);

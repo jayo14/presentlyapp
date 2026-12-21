@@ -5,15 +5,14 @@ import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/AuthContext';
 import { ChevronLeft, ChevronRight, User, Smartphone, Moon, Shield, FileText } from 'lucide-react-native';
 import Fonts from '@/constants/fonts';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark, toggleTheme } = useTheme();
   const { user } = useAuth();
-  const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>

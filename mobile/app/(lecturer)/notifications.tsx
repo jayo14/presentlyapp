@@ -8,14 +8,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { api } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { format, parseISO } from 'date-fns';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 
 export default function LecturerNotificationsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
   const { user, isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<'All' | 'Unread' | 'Important'>('All');
   const [notifications, setNotifications] = useState<any[]>([]);
