@@ -1,649 +1,352 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  CreditCard, TrendingUp, Users, Receipt, ListOrdered,
-  RefreshCw, Plus, X, Check, Search, Loader, AlertCircle,
-  DollarSign, Package, UserCheck, Activity,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { billingApi } from '../../services/api/billing';
 import { SEO } from '../SEO';
-
-type Tab = 'overview' | 'plans' | 'subscriptions' | 'payments' | 'seats' | 'credits';
+import { AdminPage, ConfirmDialog, Confirmation, LoadError, StatCards, TableState } from './AdminPage';
+import { apiErrorMessage } from './EntityForm';
+import { PlanDialog } from './PlanDialog';
 
 interface BillingStats {
   active_subscriptions: number;
-  total_revenue_kobo: number;
   total_revenue_formatted: string;
   subscriptions_by_plan: { plan__code: string; plan__name: string; count: number }[];
   subscriptions_by_status: { status: string; count: number }[];
   revenue_by_month: { month: string | null; total_kobo: number }[];
   total_plans: number;
   active_plans: number;
-  total_payments: number;
   successful_payments: number;
   total_department_seats: number;
   active_department_seats: number;
-  total_users: number;
   users_with_seats: number;
 }
 
-export const BillingAdmin: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<Tab>('overview');
-  const [stats, setStats] = useState<BillingStats | null>(null);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [subscriptions, setSubscriptions] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
-  const [seats, setSeats] = useState<any[]>([]);
-  const [credits, setCredits] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showPlanModal, setShowPlanModal] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<any>(null);
-  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
-  const [refreshing, setRefreshing] = useState<Tab | null>(null);
-  const [subFilter, setSubFilter] = useState('');
-  const [planFormError, setPlanFormError] = useState('');
-  const [planForm, setPlanForm] = useState({
-    code: '', name: '', billing_owner_type: 'SELF',
-    price_kobo: 0, interval: 'MONTHLY',
-    seat_limit: '', course_limit: '', features: '{}', is_active: true,
-  });
+export interface Plan {
+  id: number;
+  code: string;
+  name: string;
+  billing_owner_type: string;
+  price_kobo: number;
+  interval: string;
+  seat_limit: number | null;
+  course_limit: number | null;
+  features: Record<string, unknown>;
+  is_active: boolean;
+}
 
-  const loadStats = useCallback(async () => {
-    try {
-      const data = await billingApi.adminGetStats();
-      setStats(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
+const statuses = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED', 'EXPIRED'];
+const tabs = ['overview', 'plans', 'subscriptions', 'payments', 'seats', 'credits'];
 
-  const loadPlans = useCallback(async () => {
-    try {
-      const data = await billingApi.adminListPlans();
-      setPlans(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
+export const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
+const day = (value?: string | null) => value?.slice(0, 10) ?? '—';
 
-  const loadSubscriptions = useCallback(async () => {
-    try {
-      const data = await billingApi.adminListSubscriptions();
-      setSubscriptions(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
+const statusVariant = (status: string) =>
+  status === 'ACTIVE' || status === 'SUCCESS'
+    ? 'default'
+    : status === 'CANCELED' || status === 'FAILED'
+      ? 'destructive'
+      : 'secondary';
 
-  const loadPayments = useCallback(async () => {
-    try {
-      const data = await billingApi.adminListPayments();
-      setPayments(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
+const ownerName = (owner: any) =>
+  owner?.owner_user?.email || owner?.owner_department_name || owner?.owner_institution_name || '—';
 
-  const loadSeats = useCallback(async () => {
-    try {
-      const data = await billingApi.adminListSeats();
-      setSeats(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
-
-  const loadCredits = useCallback(async () => {
-    try {
-      const data = await billingApi.adminListCredits();
-      setCredits(data);
-    } catch { /* handled by interceptor */ }
-  }, []);
-
-  useEffect(() => {
-    setLoading(true);
-    Promise.all([loadStats(), loadPlans(), loadSubscriptions(), loadPayments(), loadSeats(), loadCredits()])
-      .finally(() => setLoading(false));
-  }, [loadStats, loadPlans, loadSubscriptions, loadPayments, loadSeats, loadCredits]);
-
-  const handleSavePlan = async () => {
-    try {
-      setPlanFormError('');
-      let parsedFeatures = {};
-      try {
-        parsedFeatures = JSON.parse(planForm.features || '{}');
-      } catch {
-        setPlanFormError('Invalid JSON in features field');
-        return;
-      }
-
-      const payload = {
-        ...planForm,
-        price_kobo: Number(planForm.price_kobo),
-        seat_limit: planForm.seat_limit ? Number(planForm.seat_limit) : null,
-        course_limit: planForm.course_limit ? Number(planForm.course_limit) : null,
-        features: parsedFeatures,
-      };
-
-      if (editingPlan) {
-        await billingApi.adminUpdatePlan(editingPlan.id, payload);
-        toast.success('Plan updated');
-      } else {
-        await billingApi.adminCreatePlan(payload);
-        toast.success('Plan created');
-      }
-      setShowPlanModal(false);
-      setEditingPlan(null);
-      await loadPlans();
-    } catch (e: any) {
-      toast.error(e.response?.data?.error || 'Failed to save plan');
-    }
-  };
-
-  const handleDeactivatePlan = async (planId: number) => {
-    try {
-      await billingApi.adminDeactivatePlan(planId);
-      toast.success('Plan deactivated');
-      setConfirmDelete(null);
-      await loadPlans();
-    } catch { /* handled by interceptor */ }
-  };
-
-  const handleOverrideStatus = async (subId: number, status: string) => {
-    try {
-      await billingApi.adminOverrideSubscription(subId, status);
-      toast.success(`Subscription status changed to ${status}`);
-      await loadSubscriptions();
-    } catch { /* handled by interceptor */ }
-  };
-
-  const refreshTab = async (tab: Tab) => {
-    setRefreshing(tab);
-    try {
-      if (tab === 'overview') await loadStats();
-      if (tab === 'plans') await loadPlans();
-      if (tab === 'subscriptions') await loadSubscriptions();
-      if (tab === 'payments') await loadPayments();
-      if (tab === 'seats') await loadSeats();
-      if (tab === 'credits') await loadCredits();
-    } finally {
-      setRefreshing(null);
-    }
-  };
-
-  const openEditPlan = (plan: any) => {
-    setEditingPlan(plan);
-    setPlanForm({
-      code: plan.code,
-      name: plan.name,
-      billing_owner_type: plan.billing_owner_type,
-      price_kobo: plan.price_kobo,
-      interval: plan.interval,
-      seat_limit: plan.seat_limit?.toString() || '',
-      course_limit: plan.course_limit?.toString() || '',
-      features: JSON.stringify(plan.features || {}, null, 2),
-      is_active: plan.is_active,
-    });
-    setShowPlanModal(true);
-  };
-
-  const openNewPlan = () => {
-    setEditingPlan(null);
-    setPlanForm({
-      code: '', name: '', billing_owner_type: 'SELF',
-      price_kobo: 0, interval: 'MONTHLY',
-      seat_limit: '', course_limit: '', features: '{}', is_active: true,
-    });
-    setShowPlanModal(true);
-  };
-
-  const tabs: { id: Tab; label: string; icon: any }[] = [
-    { id: 'overview', label: 'Overview', icon: Activity },
-    { id: 'plans', label: 'Plans', icon: Package },
-    { id: 'subscriptions', label: 'Subscriptions', icon: ListOrdered },
-    { id: 'payments', label: 'Payments', icon: DollarSign },
-    { id: 'seats', label: 'Seats', icon: UserCheck },
-    { id: 'credits', label: 'Credits', icon: CreditCard },
-  ];
-
-  const StatCard = ({ label, value, icon: Icon, sub }: { label: string; value: string | number; icon: any; sub?: string }) => (
-    <div className="bg-white rounded-2xl border border-black/5 p-6 flex items-start gap-4">
-      <div className="w-12 h-12 rounded-xl bg-sungold/10 flex items-center justify-center shrink-0">
-        <Icon size={24} className="text-sungold" />
-      </div>
-      <div>
-        <p className="text-sm text-neutral-500 font-medium">{label}</p>
-        <p className="text-3xl font-bold text-neutral-900 mt-1">{value}</p>
-        {sub && <p className="text-xs text-neutral-400 mt-1">{sub}</p>}
-      </div>
+function DataTable<T extends { id: number }>({
+  head,
+  rows,
+  loading,
+  message,
+  render,
+}: {
+  head: string[];
+  rows: T[];
+  loading: boolean;
+  message: string;
+  render: (row: T) => React.ReactNode[];
+}) {
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {head.map((title) => (
+              <TableHead key={title}>{title}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableState columns={head.length} loading={loading} empty={rows.length === 0} message={message} />
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              {render(row).map((cell, index) => (
+                <TableCell key={head[index]}>{cell}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
+}
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <Loader size={32} className="animate-spin text-sungold" />
-      </div>
-    );
-  }
+const Breakdown: React.FC<{ title: string; rows: [string, number][] }> = ({ title, rows }) => (
+  <Card>
+    <CardHeader className="p-4">
+      <CardTitle className="text-base">{title}</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-2 p-4 pt-0 text-sm">
+      {rows.length === 0 && <p className="text-muted-foreground">No subscriptions</p>}
+      {rows.map(([name, count]) => (
+        <div key={name} className="flex justify-between">
+          <span>{name}</span>
+          <span className="font-medium tabular-nums">{count}</span>
+        </div>
+      ))}
+    </CardContent>
+  </Card>
+);
+
+export const BillingAdmin: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState('overview');
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null);
+  const [planFilter, setPlanFilter] = useState('');
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+
+  const stats = useQuery<BillingStats>({ queryKey: ['billing', 'stats'], queryFn: billingApi.adminGetStats });
+  const plans = useQuery<Plan[]>({ queryKey: ['billing', 'plans'], queryFn: billingApi.adminListPlans });
+  const subscriptions = useQuery<any[]>({ queryKey: ['billing', 'subscriptions'], queryFn: () => billingApi.adminListSubscriptions() });
+  const payments = useQuery<any[]>({ queryKey: ['billing', 'payments'], queryFn: () => billingApi.adminListPayments() });
+  const seats = useQuery<any[]>({ queryKey: ['billing', 'seats'], queryFn: () => billingApi.adminListSeats() });
+  const credits = useQuery<any[]>({ queryKey: ['billing', 'credits'], queryFn: billingApi.adminListCredits });
+  const queries = [stats, plans, subscriptions, payments, seats, credits];
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['billing'] });
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    try {
+      await action();
+      toast.success(done);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, 'Action failed'));
+    }
+    await refresh();
+  };
+
+  const data = stats.data;
+  const filtered = (subscriptions.data ?? []).filter((item) =>
+    item.plan?.code?.toLowerCase().includes(planFilter.trim().toLowerCase())
+  );
 
   return (
-    <div>
-      <SEO title="Billing Management" />
+    <AdminPage
+      title="Billing"
+      description="Plans, subscriptions, payments, seats and credits"
+      actions={
+        <>
+          <Button variant="outline" onClick={refresh}>
+            <RefreshCw className={queries.some((query) => query.isFetching) ? 'size-4 animate-spin' : 'size-4'} />
+            Refresh
+          </Button>
+          <Button onClick={() => setEditing('new')}>
+            <Plus className="size-4" />
+            New plan
+          </Button>
+        </>
+      }
+    >
+      <SEO title="Billing | Admin | Presently" description="Manage plans, subscriptions and payments." />
+      {queries.some((query) => query.isError) && <LoadError message="Failed to load billing data." onRetry={refresh} />}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          {tabs.map((item) => (
+            <TabsTrigger key={item} value={item} className="capitalize">
+              {item}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 mb-8 border-b border-black/5 pb-4">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? 'bg-neutral-900 text-white'
-                : 'text-neutral-500 hover:bg-neutral-100'
-            }`}
-          >
-            <tab.icon size={16} />
-            {tab.label}
-          </button>
-        ))}
-        <button
-          onClick={() => refreshTab(activeTab)}
-          className="ml-auto flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-all"
-        >
-          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-          Refresh
-        </button>
-      </div>
-
-      {/* ─── Overview ─────────────────────────────────── */}
-      {activeTab === 'overview' && stats && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="Active Subscriptions" value={stats.active_subscriptions} icon={TrendingUp} />
-            <StatCard label="Total Revenue" value={`₦${stats.total_revenue_formatted}`} icon={DollarSign} sub={`${stats.successful_payments} successful payments`} />
-            <StatCard label="Active Plans" value={`${stats.active_plans}/${stats.total_plans}`} icon={Package} />
-            <StatCard label="Active Seats" value={`${stats.active_department_seats}/${stats.total_department_seats}`} icon={UserCheck} sub={`${stats.users_with_seats} users seated`} />
+        <TabsContent value="overview" className="space-y-4">
+          <StatCards
+            stats={[
+              { label: 'Active subscriptions', value: data?.active_subscriptions ?? '—' },
+              { label: 'Total revenue', value: data ? `₦${data.total_revenue_formatted}` : '—' },
+              { label: 'Successful payments', value: data?.successful_payments ?? '—' },
+              { label: 'Active plans', value: data ? `${data.active_plans}/${data.total_plans}` : '—' },
+              { label: 'Active seats', value: data ? `${data.active_department_seats}/${data.total_department_seats}` : '—' },
+              { label: 'Users seated', value: data?.users_with_seats ?? '—' },
+            ]}
+          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Breakdown title="Subscriptions by plan" rows={(data?.subscriptions_by_plan ?? []).map((item) => [item.plan__name, item.count])} />
+            <Breakdown title="Subscriptions by status" rows={(data?.subscriptions_by_status ?? []).map((item) => [label(item.status), item.count])} />
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-black/5 p-6">
-              <h3 className="font-medium text-neutral-900 mb-4">Subscriptions by Plan</h3>
-              {stats.subscriptions_by_plan.length === 0 ? (
-                <p className="text-sm text-neutral-400">No active subscriptions</p>
-              ) : (
-                <div className="space-y-3">
-                  {stats.subscriptions_by_plan.map(p => (
-                    <div key={p.plan__code} className="flex items-center justify-between">
-                      <span className="text-sm text-neutral-700">{p.plan__name}</span>
-                      <span className="text-sm font-medium text-neutral-900">{p.count}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="bg-white rounded-2xl border border-black/5 p-6">
-              <h3 className="font-medium text-neutral-900 mb-4">Subscriptions by Status</h3>
-              {stats.subscriptions_by_status.length === 0 ? (
-                <p className="text-sm text-neutral-400">No subscriptions</p>
-              ) : (
-                <div className="space-y-3">
-                  {stats.subscriptions_by_status.map(s => (
-                    <div key={s.status} className="flex items-center justify-between">
-                      <span className="text-sm text-neutral-700">{s.status}</span>
-                      <span className="text-sm font-medium text-neutral-900">{s.count}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {stats.revenue_by_month.length > 0 && (
-            <div className="bg-white rounded-2xl border border-black/5 p-6">
-              <h3 className="font-medium text-neutral-900 mb-4">Revenue by Month</h3>
-              <div className="space-y-2">
-                {stats.revenue_by_month.map(r => (
-                  <div key={r.month} className="flex items-center justify-between">
-                    <span className="text-sm text-neutral-700">{r.month || 'Unknown'}</span>
-                    <span className="text-sm font-medium text-neutral-900">₦{(r.total_kobo / 100).toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {!!data?.revenue_by_month.length && (
+            <Card>
+              <CardHeader className="p-4">
+                <CardTitle className="text-base">Revenue by month (₦)</CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <ChartContainer config={{ revenue: { label: 'Revenue (₦)', color: 'rgb(var(--chart-1))' } }} className="aspect-auto h-64 w-full">
+                  <BarChart data={data.revenue_by_month.map((item) => ({ month: item.month ?? 'Unknown', revenue: item.total_kobo / 100 }))}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
+                    <YAxis tickLine={false} axisLine={false} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar dataKey="revenue" fill="var(--color-revenue)" radius={4} maxBarSize={64} />
+                  </BarChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
           )}
-        </div>
-      )}
+        </TabsContent>
 
-      {/* ─── Plans ────────────────────────────────────── */}
-      {activeTab === 'plans' && (
-        <div>
-          <div className="flex justify-between items-center mb-6">
-            <p className="text-sm text-neutral-500">{plans.length} plan(s)</p>
-            <button onClick={openNewPlan} className="flex items-center gap-2 px-4 py-2 bg-neutral-900 text-white rounded-xl text-sm font-medium hover:bg-neutral-800 transition-colors">
-              <Plus size={16} /> New Plan
-            </button>
-          </div>
+        <TabsContent value="plans">
+          <DataTable<Plan>
+            head={['Code', 'Name', 'Type', 'Price', 'Interval', 'Limits', 'Status', 'Actions']}
+            rows={plans.data ?? []}
+            loading={plans.isLoading}
+            message="No plans yet"
+            render={(plan) => [
+              <span className="font-mono text-xs">{plan.code}</span>,
+              <span className="font-medium">{plan.name}</span>,
+              label(plan.billing_owner_type),
+              naira(plan.price_kobo),
+              label(plan.interval),
+              `${plan.course_limit ?? '∞'} courses${plan.seat_limit != null ? `, ${plan.seat_limit} seats` : ''}`,
+              <Badge variant={plan.is_active ? 'default' : 'secondary'}>{plan.is_active ? 'Active' : 'Inactive'}</Badge>,
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" aria-label={`Edit ${plan.name}`} onClick={() => setEditing(plan)}>
+                  <Pencil className="size-4" />
+                </Button>
+                {plan.is_active && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Deactivate ${plan.name}`}
+                    onClick={() =>
+                      setConfirmation({
+                        title: `Deactivate ${plan.name}?`,
+                        description: "Existing subscriptions won't be affected, but no new subscriptions can use this plan.",
+                        action: 'Deactivate',
+                        destructive: true,
+                        onConfirm: () => run(() => billingApi.adminDeactivatePlan(plan.id), 'Plan deactivated'),
+                      })
+                    }
+                  >
+                    <Ban className="size-4" />
+                  </Button>
+                )}
+              </div>,
+            ]}
+          />
+        </TabsContent>
 
-          <div className="bg-white rounded-2xl border border-black/5 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-black/5">
-                <tr>
-                  <th className="text-left p-4 font-medium text-neutral-500">Code</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Name</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Type</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Price</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Interval</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Limits</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Active</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {plans.map(plan => (
-                  <tr key={plan.id} className="hover:bg-neutral-50/50">
-                    <td className="p-4 font-mono text-xs">{plan.code}</td>
-                    <td className="p-4 font-medium">{plan.name}</td>
-                    <td className="p-4 text-neutral-500">{plan.billing_owner_type}</td>
-                    <td className="p-4">₦{(plan.price_kobo / 100).toLocaleString()}</td>
-                    <td className="p-4">{plan.interval}</td>
-                    <td className="p-4 text-neutral-500">
-                      {plan.course_limit ? `${plan.course_limit} courses` : '∞ courses'}
-                      {plan.seat_limit ? `, ${plan.seat_limit} seats` : ''}
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${plan.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {plan.is_active ? 'Yes' : 'No'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => openEditPlan(plan)} className="p-1.5 text-neutral-400 hover:text-neutral-900 rounded-lg hover:bg-neutral-100 transition-colors">
-                          <Check size={14} />
-                        </button>
-                        {plan.is_active && (
-                          <button onClick={() => setConfirmDelete(plan.id)} className="p-1.5 text-red-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors">
-                            <X size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        <TabsContent value="subscriptions" className="space-y-4">
+          <Input
+            className="max-w-xs"
+            placeholder="Filter by plan code..."
+            value={planFilter}
+            onChange={(event) => setPlanFilter(event.target.value)}
+          />
+          <DataTable<any>
+            head={['Owner', 'Plan', 'Status', 'Period', 'Created', 'Override']}
+            rows={filtered}
+            loading={subscriptions.isLoading}
+            message="No subscriptions found"
+            render={(item) => [
+              ownerName(item.billing_owner),
+              item.plan?.name,
+              <Badge variant={statusVariant(item.status)}>{label(item.status)}</Badge>,
+              `${day(item.current_period_start)} – ${day(item.current_period_end)}`,
+              day(item.created_at),
+              <Select
+                value={item.status}
+                onValueChange={(next) =>
+                  setTimeout(() =>
+                    setConfirmation({
+                      title: `Change status to ${label(next)}?`,
+                      description: `${ownerName(item.billing_owner)} on ${item.plan?.name}`,
+                      action: 'Change status',
+                      onConfirm: () => run(() => billingApi.adminOverrideSubscription(item.id, next), 'Subscription updated'),
+                    })
+                  )
+                }
+              >
+                <SelectTrigger className="w-36" aria-label={`Status for ${ownerName(item.billing_owner)}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statuses.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {label(status)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>,
+            ]}
+          />
+        </TabsContent>
 
-      {/* ─── Subscriptions ────────────────────────────── */}
-      {activeTab === 'subscriptions' && (
-        <div>
-          <div className="flex items-center justify-between mb-6">
-            <p className="text-sm text-neutral-500">{subscriptions.length} subscription(s)</p>
-            <div className="flex items-center gap-2">
-              <Search size={14} className="text-neutral-400" />
-              <input
-                type="text"
-                placeholder="Filter by plan code..."
-                value={subFilter}
-                onChange={e => setSubFilter(e.target.value)}
-                className="text-sm border border-black/10 rounded-lg px-3 py-1.5 w-48 focus:outline-none focus:ring-2 focus:ring-sungold/40"
-              />
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border border-black/5 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-black/5">
-                <tr>
-                  <th className="text-left p-4 font-medium text-neutral-500">Owner</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Plan</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Status</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Period</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Created</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Override</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {subscriptions
-                  .filter(sub => !subFilter || sub.plan?.code?.toLowerCase().includes(subFilter.toLowerCase()))
-                  .map(sub => (
-                  <tr key={sub.id} className="hover:bg-neutral-50/50">
-                    <td className="p-4">
-                      <span className="text-xs font-mono">{sub.billing_owner?.owner_type}:{sub.billing_owner?.owner_user?.email || sub.billing_owner?.owner_department?.name || sub.id}</span>
-                    </td>
-                    <td className="p-4 font-medium">{sub.plan?.name}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        sub.status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
-                        sub.status === 'TRIALING' ? 'bg-blue-100 text-blue-700' :
-                        sub.status === 'PAST_DUE' ? 'bg-yellow-100 text-yellow-700' :
-                        sub.status === 'CANCELED' ? 'bg-red-100 text-red-700' :
-                        'bg-neutral-100 text-neutral-500'
-                      }`}>{sub.status}</span>
-                    </td>
-                    <td className="p-4 text-xs text-neutral-500">
-                      {sub.current_period_start?.slice(0, 10)} → {sub.current_period_end?.slice(0, 10)}
-                    </td>
-                    <td className="p-4 text-xs text-neutral-500">{sub.created_at?.slice(0, 10)}</td>
-                    <td className="p-4">
-                      <select
-                        value={sub.status}
-                        onChange={e => handleOverrideStatus(sub.id, e.target.value)}
-                        className="text-xs border border-black/10 rounded-lg px-2 py-1 bg-white"
-                      >
-                        <option value="TRIALING">Trialing</option>
-                        <option value="ACTIVE">Active</option>
-                        <option value="PAST_DUE">Past Due</option>
-                        <option value="CANCELED">Canceled</option>
-                        <option value="EXPIRED">Expired</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        <TabsContent value="payments">
+          <DataTable<any>
+            head={['Reference', 'Payer', 'Amount', 'Status', 'Paid', 'Created']}
+            rows={payments.data ?? []}
+            loading={payments.isLoading}
+            message="No payments yet"
+            render={(item) => [
+              <span className="font-mono text-xs">{item.paystack_reference}</span>,
+              ownerName(item.billing_owner),
+              `${naira(item.amount_kobo)} ${item.currency}`,
+              <Badge variant={statusVariant(item.status)}>{label(item.status)}</Badge>,
+              day(item.paid_at),
+              day(item.created_at),
+            ]}
+          />
+        </TabsContent>
 
-      {/* ─── Payments ─────────────────────────────────── */}
-      {activeTab === 'payments' && (
-        <div>
-          <p className="text-sm text-neutral-500 mb-6">{payments.length} payment(s)</p>
-          <div className="bg-white rounded-2xl border border-black/5 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-black/5">
-                <tr>
-                  <th className="text-left p-4 font-medium text-neutral-500">Reference</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Amount</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Currency</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Status</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Paid At</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Created</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {payments.map(pmt => (
-                  <tr key={pmt.id} className="hover:bg-neutral-50/50">
-                    <td className="p-4 font-mono text-xs">{pmt.paystack_reference}</td>
-                    <td className="p-4">₦{(pmt.amount_kobo / 100).toLocaleString()}</td>
-                    <td className="p-4">{pmt.currency}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        pmt.status === 'SUCCESS' ? 'bg-green-100 text-green-700' :
-                        pmt.status === 'PENDING' ? 'bg-yellow-100 text-yellow-700' :
-                        pmt.status === 'FAILED' ? 'bg-red-100 text-red-700' :
-                        'bg-neutral-100 text-neutral-500'
-                      }`}>{pmt.status}</span>
-                    </td>
-                    <td className="p-4 text-xs text-neutral-500">{pmt.paid_at?.slice(0, 10) || '-'}</td>
-                    <td className="p-4 text-xs text-neutral-500">{pmt.created_at?.slice(0, 10)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        <TabsContent value="seats">
+          <DataTable<any>
+            head={['User', 'Plan', 'Status', 'Assigned']}
+            rows={seats.data ?? []}
+            loading={seats.isLoading}
+            message="No seats assigned"
+            render={(item) => [
+              item.user?.email,
+              item.plan_name ?? '—',
+              <Badge variant={item.is_active ? 'default' : 'secondary'}>{item.is_active ? 'Active' : 'Revoked'}</Badge>,
+              day(item.assigned_at),
+            ]}
+          />
+        </TabsContent>
 
-      {/* ─── Seats ────────────────────────────────────── */}
-      {activeTab === 'seats' && (
-        <div>
-          <p className="text-sm text-neutral-500 mb-6">{seats.length} seat(s)</p>
-          <div className="bg-white rounded-2xl border border-black/5 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-black/5">
-                <tr>
-                  <th className="text-left p-4 font-medium text-neutral-500">User</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Plan</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Active</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Assigned</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {seats.map(seat => (
-                  <tr key={seat.id} className="hover:bg-neutral-50/50">
-                    <td className="p-4 text-xs font-mono">{seat.user?.email || seat.user}</td>
-                    <td className="p-4">{seat.subscription?.plan?.name || '-'}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${seat.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {seat.is_active ? 'Active' : 'Revoked'}
-                      </span>
-                    </td>
-                    <td className="p-4 text-xs text-neutral-500">{seat.assigned_at?.slice(0, 10)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Credits ──────────────────────────────────── */}
-      {activeTab === 'credits' && (
-        <div>
-          <p className="text-sm text-neutral-500 mb-6">{credits.length} credit(s)</p>
-          <div className="bg-white rounded-2xl border border-black/5 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-black/5">
-                <tr>
-                  <th className="text-left p-4 font-medium text-neutral-500">User</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Amount</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Reason</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Consumed</th>
-                  <th className="text-left p-4 font-medium text-neutral-500">Created</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {credits.map(cr => (
-                  <tr key={cr.id} className="hover:bg-neutral-50/50">
-                    <td className="p-4 text-xs font-mono">{cr.user?.email || cr.user}</td>
-                    <td className="p-4">₦{(cr.amount_kobo / 100).toLocaleString()}</td>
-                    <td className="p-4 text-xs text-neutral-500">{cr.reason}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cr.consumed ? 'bg-neutral-100 text-neutral-500' : 'bg-blue-100 text-blue-700'}`}>
-                        {cr.consumed ? 'Used' : 'Available'}
-                      </span>
-                    </td>
-                    <td className="p-4 text-xs text-neutral-500">{cr.created_at?.slice(0, 10)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Confirm Deactivate ──────────────────────── */}
-      {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl p-8 w-full max-w-sm mx-4 shadow-2xl text-center">
-            <AlertCircle size={40} className="text-red-500 mx-auto mb-4" />
-            <h2 className="text-lg font-medium mb-2">Deactivate plan?</h2>
-            <p className="text-sm text-neutral-500 mb-8">Existing subscriptions won't be affected, but no new subscriptions can use this plan.</p>
-            <div className="flex gap-3 justify-center">
-              <button onClick={() => setConfirmDelete(null)} className="px-6 py-2.5 rounded-xl text-sm font-medium text-neutral-500 hover:bg-neutral-100 transition-colors">Cancel</button>
-              <button onClick={() => handleDeactivatePlan(confirmDelete)} className="px-6 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">Deactivate</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Plan Modal ───────────────────────────────── */}
-      {showPlanModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl p-8 w-full max-w-lg mx-4 shadow-2xl">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-medium">{editingPlan ? 'Edit Plan' : 'New Plan'}</h2>
-              <button onClick={() => { setShowPlanModal(false); setEditingPlan(null); }} className="p-2 text-neutral-400 hover:text-neutral-900 rounded-xl hover:bg-neutral-100">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Code</label>
-                <input type="text" value={planForm.code} onChange={e => setPlanForm({ ...planForm, code: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Name</label>
-                <input type="text" value={planForm.name} onChange={e => setPlanForm({ ...planForm, name: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Type</label>
-                  <select value={planForm.billing_owner_type} onChange={e => setPlanForm({ ...planForm, billing_owner_type: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40">
-                    <option value="SELF">Self</option>
-                    <option value="DEPARTMENT">Department</option>
-                    <option value="INSTITUTION">Institution</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Interval</label>
-                  <select value={planForm.interval} onChange={e => setPlanForm({ ...planForm, interval: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40">
-                    <option value="MONTHLY">Monthly</option>
-                    <option value="YEARLY">Yearly</option>
-                    <option value="ONE_TIME">One Time</option>
-                    <option value="CUSTOM">Custom</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Price (kobo)</label>
-                <input type="number" value={planForm.price_kobo} onChange={e => setPlanForm({ ...planForm, price_kobo: Number(e.target.value) })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-                <p className="text-xs text-neutral-400 mt-1">₦{(planForm.price_kobo / 100).toLocaleString()}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Course Limit</label>
-                  <input type="number" value={planForm.course_limit} onChange={e => setPlanForm({ ...planForm, course_limit: e.target.value })}
-                    placeholder="Unlimited" className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Seat Limit</label>
-                  <input type="number" value={planForm.seat_limit} onChange={e => setPlanForm({ ...planForm, seat_limit: e.target.value })}
-                    placeholder="Unlimited" className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Features (JSON)</label>
-                <textarea value={planForm.features} onChange={e => setPlanForm({ ...planForm, features: e.target.value })} rows={4}
-                  className="w-full px-4 py-2.5 rounded-xl border border-black/10 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sungold/40" />
-              </div>
-            </div>
-
-            {planFormError && (
-              <div className="flex items-center gap-2 text-red-600 text-sm mt-4">
-                <AlertCircle size={16} />
-                {planFormError}
-              </div>
-            )}
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => { setShowPlanModal(false); setPlanFormError(''); }} className="px-6 py-2.5 rounded-xl text-sm font-medium text-neutral-500 hover:bg-neutral-100 transition-colors">Cancel</button>
-              <button onClick={handleSavePlan} className="px-6 py-2.5 rounded-xl text-sm font-medium bg-neutral-900 text-white hover:bg-neutral-800 transition-colors">
-                {editingPlan ? 'Update' : 'Create'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        <TabsContent value="credits">
+          <DataTable<any>
+            head={['User', 'Amount', 'Reason', 'State', 'Created']}
+            rows={credits.data ?? []}
+            loading={credits.isLoading}
+            message="No credits issued"
+            render={(item) => [
+              item.user?.email,
+              naira(item.amount_kobo),
+              item.reason,
+              <Badge variant={item.consumed ? 'secondary' : 'default'}>{item.consumed ? 'Used' : 'Available'}</Badge>,
+              day(item.created_at),
+            ]}
+          />
+        </TabsContent>
+      </Tabs>
+      {editing && <PlanDialog plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={refresh} />}
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />
+    </AdminPage>
   );
 };
