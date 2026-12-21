@@ -110,4 +110,6 @@ export interface Course {
   totalSessions: number;
   attendedSessions: number;
   percentage: number;
+  units?: number;
+  lecturerName?: string;
 }
