@@ -1,357 +1,178 @@
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ScrollView } from 'react-native';
-import { useState, useCallback } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { useState } from 'react';
+import * as Location from 'expo-location';
+import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LocateFixed, MapPin, Plus } from 'lucide-react-native';
 import { useTheme } from '@/hooks/useTheme';
-import { storage } from '@/utils/storage';
-import { Venue } from '@/types';
-import { Plus, MapPin, Trash2, X } from 'lucide-react-native';
+import { useVenues } from '@/hooks/useLecturer';
+import { api } from '@/services/api';
 import { Button } from '@/components/Button';
+import { FilterChip } from '@/components/Chip';
+import { EmptyState } from '@/components/EmptyState';
 import { Input } from '@/components/Input';
-import { mockVenues } from '@/mocks/venues';
-import { CustomModal } from '@/components/CustomModal';
-import { TAB_BAR_HEIGHT } from '@/constants/layout';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Sheet } from '@/components/Sheet';
+import Fonts from '@/constants/fonts';
+import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
+
+const RADII = [30, 50, 80, 100];
 
 export default function VenuesScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [isCreating, setIsCreating] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  // Alert State
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'info' | 'confirmation' | 'error' | 'success';
-    onConfirm: () => void;
-    onCancel?: () => void;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-    onConfirm: () => {},
-  });
-
-  const showAlert = (
-    title: string, 
-    message: string, 
-    type: 'info' | 'confirmation' | 'error' | 'success' = 'info', 
-    onConfirm?: () => void,
-    onCancel?: () => void
-  ) => {
-    setAlertConfig({
-      visible: true,
-      title,
-      message,
-      type,
-      onConfirm: () => {
-        setAlertConfig(prev => ({ ...prev, visible: false }));
-        if (onConfirm) onConfirm();
-      },
-      onCancel: onCancel ? () => {
-        setAlertConfig(prev => ({ ...prev, visible: false }));
-        onCancel();
-      } : () => setAlertConfig(prev => ({ ...prev, visible: false })),
-    });
-  };
-
-  // Form State
+  const queryClient = useQueryClient();
+  const venues = useVenues();
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const [latitude, setLatitude] = useState('');
-  const [longitude, setLongitude] = useState('');
-  const [radius, setRadius] = useState('50');
-  const [capacity, setCapacity] = useState('');
+  const [building, setBuilding] = useState('');
+  const [size, setSize] = useState(50);
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadVenues = async () => {
-    let storedVenues = await storage.getVenues();
-    if (storedVenues.length === 0) {
-      // Initialize with mocks if empty
-      storedVenues = mockVenues;
-      for (const v of mockVenues) {
-        await storage.saveVenue(v);
-      }
-    }
-    setVenues(storedVenues);
+  const close = () => {
+    if (saving) return;
+    setOpen(false);
+    setName('');
+    setBuilding('');
+    setSize(50);
+    setCoords(null);
+    setError(null);
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      loadVenues();
-    }, [])
-  );
+  const locate = async () => {
+    setError(null);
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setError('Allow location access to set where this venue is.');
+        return;
+      }
+      const { coords: c } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setCoords({ latitude: Number(c.latitude.toFixed(6)), longitude: Number(c.longitude.toFixed(6)) });
+    } catch {
+      setError('Could not read your location. Try again.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
-  const handleCreate = async () => {
-    if (!name || !latitude || !longitude) {
-      showAlert('Error', 'Name and coordinates are required', 'error');
+  const save = async () => {
+    if (!name.trim()) {
+      setError('Enter the venue name');
       return;
     }
-
-    setLoading(true);
-    const newVenue: Venue = {
-      id: Date.now().toString(),
-      name,
-      address,
-      latitude: parseFloat(latitude),
-      longitude: parseFloat(longitude),
-      radius: parseFloat(radius) || 50,
-      capacity: capacity ? parseInt(capacity) : undefined,
-    };
-
-    await storage.saveVenue(newVenue);
-    await loadVenues();
-    setLoading(false);
-    setIsCreating(false);
-    resetForm();
-    showAlert('Success', 'Venue created successfully', 'success');
-  };
-
-  const handleDelete = (id: string) => {
-    showAlert(
-      'Delete Venue',
-      'Are you sure you want to delete this venue? This action cannot be undone.',
-      'confirmation',
-      async () => {
-        await storage.deleteVenue(id);
-        loadVenues();
-      }
-    );
-  };
-
-  const resetForm = () => {
-    setName('');
-    setAddress('');
-    setLatitude('');
-    setLongitude('');
-    setRadius('50');
-    setCapacity('');
+    if (!coords) {
+      setError('Use your current location while standing inside the room');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await api.venues.create({
+        name: name.trim(),
+        building_name: building.trim(),
+        ...coords,
+        verification_radius: size,
+        gps_radius: size,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['venues'] });
+      setSaving(false);
+      setOpen(false);
+      setName('');
+      setBuilding('');
+      setCoords(null);
+    } catch (e: any) {
+      setSaving(false);
+      setError(
+        e?.response?.status === 403
+          ? 'Your account cannot add venues. Ask your school admin to add it.'
+          : 'Could not save the venue. Try again.'
+      );
+    }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <CustomModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        type={alertConfig.type}
-        onConfirm={alertConfig.onConfirm}
-        onCancel={alertConfig.onCancel}
-      />
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Venues</Text>
-        <TouchableOpacity 
-          style={[styles.addButton, { backgroundColor: colors.primary }]}
-          onPress={() => setIsCreating(true)}
-        >
-          <Plus size={24} color={colors.background} />
-        </TouchableOpacity>
+        <ScreenHeader title="Venues" fallback="/(lecturer)/profile" />
       </View>
-
-      {isCreating ? (
-        <ScrollView style={styles.formContainer}>
-          <View style={styles.formHeader}>
-            <Text style={[styles.formTitle, { color: colors.text }]}>New Venue</Text>
-            <TouchableOpacity onPress={() => setIsCreating(false)}>
-              <X size={24} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-          
-          <View style={styles.form}>
-            <Input 
-              label="Venue Name" 
-              placeholder="e.g. Lecture Hall 1" 
-              value={name} 
-              onChangeText={setName} 
-            />
-            <Input 
-              label="Address/Description" 
-              placeholder="e.g. Science Block" 
-              value={address} 
-              onChangeText={setAddress} 
-            />
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Input 
-                  label="Latitude" 
-                  placeholder="6.5244" 
-                  value={latitude} 
-                  onChangeText={setLatitude} 
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ width: 16 }} />
-              <View style={{ flex: 1 }}>
-                <Input 
-                  label="Longitude" 
-                  placeholder="3.3792" 
-                  value={longitude} 
-                  onChangeText={setLongitude} 
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Input 
-                  label="Radius (meters)" 
-                  placeholder="50" 
-                  value={radius} 
-                  onChangeText={setRadius} 
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ width: 16 }} />
-              <View style={{ flex: 1 }}>
-                <Input 
-                  label="Capacity" 
-                  placeholder="100" 
-                  value={capacity} 
-                  onChangeText={setCapacity} 
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-
-            <Button 
-              title="Create Venue" 
-              onPress={handleCreate} 
-              loading={loading}
-              style={{ marginTop: 16 }}
-            />
-          </View>
-        </ScrollView>
+      {venues.isLoading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
       ) : (
         <FlatList
-          data={venues}
-          keyExtractor={item => item.id}
-          contentContainerStyle={[styles.listContent, { paddingBottom: bottomDockOffset + 24 }]}
-          renderItem={({ item }) => (
-            <View style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIcon}>
-                  <MapPin size={24} color={colors.primary} />
-                </View>
-                <View style={styles.cardInfo}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>{item.name}</Text>
-                  <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>{item.address}</Text>
-                </View>
-                <TouchableOpacity onPress={() => handleDelete(item.id)}>
-                  <Trash2 size={20} color={colors.error} />
-                </TouchableOpacity>
+          data={venues.data ?? []}
+          keyExtractor={(v: any) => String(v.id)}
+          contentContainerStyle={[styles.list, { paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }]}
+          refreshControl={<RefreshControl refreshing={venues.isRefetching} onRefresh={() => venues.refetch()} tintColor={colors.primary} />}
+          ListHeaderComponent={
+            <Text style={[styles.lead, { color: colors.textSecondary }]}>Students must be inside the radius to check in.</Text>
+          }
+          ListEmptyComponent={
+            <EmptyState
+              title={venues.isError ? 'Could not load venues' : 'No venues yet'}
+              message={venues.isError ? 'Pull down to try again.' : undefined}
+            />
+          }
+          ListFooterComponent={
+            <Button title="Add venue" variant="outline" icon={<Plus size={18} color={colors.text} />} onPress={() => setOpen(true)} style={{ marginTop: 6 }} />
+          }
+          renderItem={({ item }: { item: any }) => (
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.icon, { backgroundColor: colors.goldSoft }]}>
+                <MapPin size={20} color={colors.goldInk} />
               </View>
-              <View style={styles.cardDetails}>
-                <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-                  Cap: {item.capacity || 'N/A'} • Rad: {item.radius}m
-                </Text>
-                <Text style={[styles.detailText, { color: colors.textSecondary, fontFamily: 'monospace' }]}>
-                  {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
-                </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
+                {item.building_name || item.building ? (
+                  <Text style={[styles.sub, { color: colors.textMuted }]}>{item.building_name || item.building}</Text>
+                ) : null}
               </View>
+              <Text style={[styles.radius, { color: colors.textSecondary }]}>{item.verification_radius} m</Text>
             </View>
           )}
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Text style={{ color: colors.textSecondary }}>No venues found</Text>
-            </View>
-          }
         />
       )}
+
+      <Sheet visible={open} title="New venue" onClose={close}>
+        <View style={styles.form}>
+          <Input label="Venue" value={name} onChangeText={(t) => { setName(t); setError(null); }} placeholder="LT-04" />
+          <Input label="Building" value={building} onChangeText={setBuilding} placeholder="Engineering Block" />
+          <Button
+            title={coords ? 'Location captured' : 'Use my current location'}
+            variant="outline"
+            icon={<LocateFixed size={18} color={colors.text} />}
+            onPress={locate}
+            loading={locating}
+          />
+          <Text style={[styles.sub, { color: colors.textMuted }]}>Stand inside the room first.</Text>
+          <Text style={[styles.name, { color: colors.text }]}>Radius</Text>
+          <View style={styles.chips}>
+            {RADII.map((r) => (
+              <FilterChip key={r} label={`${r} m`} selected={size === r} onPress={() => setSize(r)} />
+            ))}
+          </View>
+          {error ? <Text style={[styles.sub, { color: colors.error }]} accessibilityLiveRegion="polite">{error}</Text> : null}
+          <Button title="Save venue" onPress={save} loading={saving} />
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listContent: {
-    padding: 20,
-    gap: 16,
-  },
-  card: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardInfo: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  cardSubtitle: {
-    fontSize: 14,
-  },
-  cardDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.05)',
-  },
-  detailText: {
-    fontSize: 12,
-  },
-  formContainer: {
-    flex: 1,
-    padding: 20,
-  },
-  formHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  formTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  form: {
-    gap: 16,
-    paddingBottom: 40,
-  },
-  row: {
-    flexDirection: 'row',
-  },
-  emptyState: {
-    alignItems: 'center',
-    padding: 40,
-  },
+  container: { flex: 1 },
+  header: { paddingHorizontal: 24 },
+  list: { paddingHorizontal: 24, gap: 10 },
+  lead: { fontSize: 14, fontFamily: Fonts.lexend.regular, marginBottom: 6 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderRadius: radius.card },
+  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 15, fontFamily: Fonts.lexend.semiBold },
+  sub: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  radius: { fontSize: 14, fontFamily: Fonts.lexend.bold },
+  form: { gap: 12, marginTop: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
