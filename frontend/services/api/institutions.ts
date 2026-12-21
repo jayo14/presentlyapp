@@ -1,13 +1,19 @@
 import apiClient from './client';
 import { Institution, College, Department } from '../../types';
 
+const getAllPages = async <T>(url: string, params: Record<string, number> = {}): Promise<T[]> => {
+  const items: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await apiClient.get(url, { params: { ...params, page } });
+    if (Array.isArray(data)) return data;
+    items.push(...data.results);
+    if (!data.next) return items;
+  }
+};
+
 export const institutionsApi = {
   // Institution methods
-  getAllInstitutions: async (): Promise<Institution[]> => {
-    const response = await apiClient.get('/institutions/');
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getAllInstitutions: (): Promise<Institution[]> => getAllPages<Institution>('/institutions/'),
   createInstitution: async (data: Omit<Institution, 'id'>): Promise<Institution> => {
     const response = await apiClient.post('/institutions/', data);
     return response.data;
@@ -25,11 +31,8 @@ export const institutionsApi = {
   },
 
   // College methods
-  getCollegesByInstitution: async (institutionId: number): Promise<College[]> => {
-    const response = await apiClient.get(`/colleges/?institution=${institutionId}`);
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getCollegesByInstitution: (institutionId: number): Promise<College[]> =>
+    getAllPages<College>('/colleges/', { institution: institutionId }),
   createCollege: async (data: Omit<College, 'id'>): Promise<College> => {
     const response = await apiClient.post('/colleges/', data);
     return response.data;
@@ -47,28 +50,13 @@ export const institutionsApi = {
   },
 
   // Department methods
-  getDepartmentsByCollege: async (collegeId: number): Promise<Department[]> => {
-    const response = await apiClient.get(`/departments/?college=${collegeId}`);
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
-  getDepartmentsByInstitution: async (institutionId: number): Promise<Department[]> => {
-    const response = await apiClient.get(`/departments/?institution=${institutionId}`);
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
-  getDepartmentsByFilter: async (filters: { institution?: number; college?: number }): Promise<Department[]> => {
-    const params = new URLSearchParams();
-    if (filters.institution) params.append('institution', filters.institution.toString());
-    if (filters.college) params.append('college', filters.college.toString());
-    const response = await apiClient.get(`/departments/?${params.toString()}`);
-    return response.data.results || response.data;
-  },
-  getAllDepartments: async (): Promise<Department[]> => {
-    const response = await apiClient.get('/departments/');
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getDepartmentsByCollege: (collegeId: number): Promise<Department[]> =>
+    getAllPages<Department>('/departments/', { college: collegeId }),
+  getDepartmentsByInstitution: (institutionId: number): Promise<Department[]> =>
+    getAllPages<Department>('/departments/', { institution: institutionId }),
+  getDepartmentsByFilter: (filters: { institution?: number; college?: number }): Promise<Department[]> =>
+    getAllPages<Department>('/departments/', filters as Record<string, number>),
+  getAllDepartments: (): Promise<Department[]> => getAllPages<Department>('/departments/'),
   getDepartmentById: async (id: number): Promise<Department> => {
     const response = await apiClient.get(`/departments/${id}/`);
     return response.data;
