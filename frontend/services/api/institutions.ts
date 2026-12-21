@@ -1,7 +1,7 @@
 import apiClient from './client';
 import { Institution, College, Department } from '../../types';
 
-const getAllPages = async <T>(url: string, params: Record<string, number> = {}): Promise<T[]> => {
+export const getAllPages = async <T>(url: string, params: Record<string, number> = {}): Promise<T[]> => {
   const items: T[] = [];
   for (let page = 1; ; page += 1) {
     const { data } = await apiClient.get(url, { params: { ...params, page } });

@@ -1,398 +1,240 @@
-import React, { useState, useEffect } from 'react';
-import { BookOpen, Plus, Edit2, Trash2, Search, Building2, GraduationCap, AlertCircle, Loader, ArrowLeft, Users } from 'lucide-react';
-import { Button } from '../Button';
-import { Input } from '../Input';
-import { Course, Department, College, Institution } from '../../types';
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Course } from '../../types';
 import { coursesApi } from '../../services/api/courses';
 import { institutionsApi } from '../../services/api/institutions';
-import CourseModal from './CourseModal';
 import { SEO } from '../SEO';
+import { AdminPage, ConfirmDialog, Confirmation, LoadError, Pager, TableState } from './AdminPage';
+import { apiErrorMessage } from './EntityForm';
+import { RowActions } from './RowActions';
+import CourseModal from './CourseModal';
+
+const PAGE_SIZE = 15;
+
+const Filter: React.FC<{
+  label: string;
+  all: string;
+  value?: number;
+  disabled?: boolean;
+  options: { id: number; name: string }[];
+  onChange: (value?: number) => void;
+}> = ({ label, all, value, disabled, options, onChange }) => (
+  <Select
+    value={value ? String(value) : 'all'}
+    disabled={disabled}
+    onValueChange={(next) => onChange(next === 'all' ? undefined : Number(next))}
+  >
+    <SelectTrigger aria-label={label}>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="all">{all}</SelectItem>
+      {options.map((option) => (
+        <SelectItem key={option.id} value={String(option.id)}>
+          {option.name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
 
 export const CourseManagement: React.FC = () => {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [colleges, setColleges] = useState<College[]>([]);
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedInstitution, setSelectedInstitution] = useState<number | null>(null);
-  const [selectedCollege, setSelectedCollege] = useState<number | null>(null);
-  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
-  const [showModal, setShowModal] = useState(false);
-  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [institutionId, setInstitutionId] = useState<number>();
+  const [collegeId, setCollegeId] = useState<number>();
+  const [departmentId, setDepartmentId] = useState<number>();
+  const [editing, setEditing] = useState<Course | 'new' | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const courses = useQuery({ queryKey: ['org', 'courses'], queryFn: coursesApi.getAllCourses });
+  const institutions = useQuery({ queryKey: ['org', 'institutions'], queryFn: institutionsApi.getAllInstitutions });
+  const departments = useQuery({ queryKey: ['org', 'departments', {}], queryFn: institutionsApi.getAllDepartments });
+  const colleges = useQuery({
+    queryKey: ['org', 'colleges', institutionId],
+    queryFn: () => institutionsApi.getCollegesByInstitution(institutionId!),
+    enabled: !!institutionId,
+  });
 
-  useEffect(() => {
-    if (selectedInstitution) {
-      loadColleges(selectedInstitution);
-      setSelectedCollege(null);
-      setSelectedDepartment(null);
-    }
-  }, [selectedInstitution]);
-
-  useEffect(() => {
-    if (selectedCollege) {
-      loadDepartments(selectedCollege);
-      setSelectedDepartment(null);
-    }
-  }, [selectedCollege]);
-
-  useEffect(() => {
-    if (selectedDepartment) {
-      loadCoursesByDepartment(selectedDepartment);
-    } else {
-      loadCourses();
-    }
-  }, [selectedDepartment]);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [institutionsData, coursesData, departmentsData] = await Promise.all([
-        institutionsApi.getAllInstitutions(),
-        coursesApi.getAllCourses(),
-        institutionsApi.getAllDepartments()
-      ]);
-      setInstitutions(Array.isArray(institutionsData) ? institutionsData : []);
-      setCourses(Array.isArray(coursesData) ? coursesData : []);
-      setDepartments(Array.isArray(departmentsData) ? departmentsData : []);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load data');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const highlighted = courses.data?.find((item) => item.id === Number(params.get('highlight')));
+  const current = editing ?? highlighted ?? null;
+  const close = () => {
+    setEditing(null);
+    if (params.has('highlight')) setParams({}, { replace: true });
   };
 
-  const loadCourses = async () => {
-    try {
-      setLoading(true);
-      const data = await coursesApi.getAllCourses();
-      setCourses(Array.isArray(data) ? data : []);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load courses');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const scope = (departments.data ?? []).filter(
+    (item) =>
+      (!institutionId || item.institution === institutionId) &&
+      (!collegeId || item.college === collegeId) &&
+      (!departmentId || item.id === departmentId)
+  );
+  const scopeIds = new Set(scope.map((item) => item.id));
+  const term = search.trim().toLowerCase();
+  const filtered = (courses.data ?? []).filter(
+    (item) =>
+      (!(institutionId || collegeId || departmentId) || item.department.some((id) => scopeIds.has(id))) &&
+      `${item.title} ${item.code} ${item.department_name ?? ''}`.toLowerCase().includes(term)
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const rows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const save = async (data: Partial<Course>) => {
+    const payload = { ...data, level: data.level || null, semester: data.semester || null } as Partial<Course>;
+    if (current && current !== 'new') await coursesApi.updateCourse(current.id, payload);
+    else await coursesApi.createCourse(payload as Parameters<typeof coursesApi.createCourse>[0]);
+    await queryClient.invalidateQueries({ queryKey: ['org', 'courses'] });
+    toast.success(current === 'new' ? 'Course created' : 'Course updated');
+    close();
   };
 
-  const loadCoursesByDepartment = async (departmentId: number) => {
-    try {
-      setLoading(true);
-      const data = await coursesApi.getCoursesByDepartment(departmentId);
-      setCourses(Array.isArray(data) ? data : []);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load courses');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadColleges = async (institutionId: number) => {
-    try {
-      const data = await institutionsApi.getCollegesByInstitution(institutionId);
-      setColleges(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load colleges', err);
-    }
-  };
-
-  const loadDepartments = async (collegeId: number) => {
-    try {
-      const data = await institutionsApi.getDepartmentsByCollege(collegeId);
-      setDepartments(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load departments', err);
-    }
-  };
-
-  const filteredCourses = Array.isArray(courses) ? courses.filter(course =>
-    course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    course.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    course.department_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) : [];
-
-  const handleCreateCourse = () => {
-    setEditingCourse(null);
-    setShowModal(true);
-  };
-
-  const handleEditCourse = (course: Course) => {
-    setEditingCourse(course);
-    setShowModal(true);
-  };
-
-  const handleSaveCourse = async (formData: Partial<Course>) => {
-    try {
-      if (editingCourse) {
-        await coursesApi.updateCourse(editingCourse.id, formData);
-      } else {
-        await coursesApi.createCourse(formData as Omit<Course, 'id' | 'created_at' | 'updated_at' | 'department_name' | 'lecturer_name'>);
-      }
-      if (selectedDepartment) {
-        await loadCoursesByDepartment(selectedDepartment);
-      } else {
-        await loadCourses();
-      }
-      setShowModal(false);
-    } catch (err: any) {
-      throw new Error(err.response?.data?.message || 'Failed to save course');
-    }
-  };
-
-  const handleDeleteCourse = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this course?')) {
-      return;
-    }
-
-    try {
-      await coursesApi.deleteCourse(id);
-      if (selectedDepartment) {
-        await loadCoursesByDepartment(selectedDepartment);
-      } else {
-        await loadCourses();
-      }
-    } catch (err) {
-      setError('Failed to delete course');
-      console.error(err);
-    }
-  };
-
-  const resetFilters = () => {
-    setSelectedInstitution(null);
-    setSelectedCollege(null);
-    setSelectedDepartment(null);
-    loadCourses();
-  };
-
-  if (loading && courses.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const remove = (course: Course) =>
+    setConfirmation({
+      title: `Delete ${course.code}?`,
+      description: `${course.title} will be permanently deleted.`,
+      action: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await coursesApi.deleteCourse(course.id);
+          await queryClient.invalidateQueries({ queryKey: ['org', 'courses'] });
+          toast.success('Course deleted');
+        } catch (error) {
+          toast.error(apiErrorMessage(error, 'Failed to delete course'));
+        }
+      },
+    });
 
   return (
-    <div className="space-y-6">
-      <SEO title="Courses | Admin | Presently" description="Manage courses offered across departments and institutions." />
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h2 className="font-headline text-2xl font-bold text-text">Course Management</h2>
-            <p className="text-sm text-textMuted">Manage courses across institutions</p>
-          </div>
-        </div>
-        <Button onClick={handleCreateCourse} className="gap-2">
-          <Plus className="w-4 h-4" />
-          Add Course
+    <AdminPage
+      title="Courses"
+      description="Manage courses across institutions"
+      actions={
+        <Button onClick={() => setEditing('new')}>
+          <Plus className="size-4" />
+          Add course
         </Button>
-      </div>
-
-      {/* Error Message */}
-      {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-          <div>
-            <p className="text-red-500 font-semibold">Error</p>
-            <p className="text-red-400 text-sm">{error}</p>
+      }
+    >
+      <SEO title="Courses | Admin | Presently" description="Manage courses offered across departments and institutions." />
+      {courses.isError && <LoadError message="Failed to load courses." onRetry={() => courses.refetch()} />}
+      <Card>
+        <CardContent className="flex flex-col gap-4 p-4">
+          <div className="grid gap-2 md:grid-cols-3">
+            <Filter
+              label="Institution"
+              all="All institutions"
+              value={institutionId}
+              options={(institutions.data ?? []).map((item) => ({ id: item.id, name: item.short_name }))}
+              onChange={(value) => {
+                setInstitutionId(value);
+                setCollegeId(undefined);
+                setDepartmentId(undefined);
+                setPage(1);
+              }}
+            />
+            <Filter
+              label="College"
+              all="All colleges"
+              value={collegeId}
+              disabled={!institutionId}
+              options={colleges.data ?? []}
+              onChange={(value) => {
+                setCollegeId(value);
+                setDepartmentId(undefined);
+                setPage(1);
+              }}
+            />
+            <Filter
+              label="Department"
+              all="All departments"
+              value={departmentId}
+              disabled={!collegeId}
+              options={(departments.data ?? []).filter((item) => item.college === collegeId)}
+              onChange={(value) => {
+                setDepartmentId(value);
+                setPage(1);
+              }}
+            />
           </div>
-        </div>
-      )}
-
-      {/* Hierarchical Filters */}
-      <div className="bg-surface border border-outline rounded-lg p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-headline text-sm font-semibold text-text">Filter by Hierarchy</h3>
-          {(selectedInstitution || selectedCollege || selectedDepartment) && (
-            <button
-              onClick={resetFilters}
-              className="text-sm text-primary hover:underline"
-            >
-              Clear Filters
-            </button>
-          )}
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-textMuted mb-2">
-              Institution
-            </label>
-            <select
-              value={selectedInstitution || ''}
-              onChange={(e) => setSelectedInstitution(e.target.value ? Number(e.target.value) : null)}
-              className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary"
-            >
-              <option value="">All Institutions</option>
-              {institutions.map(inst => (
-                <option key={inst.id} value={inst.id}>{inst.short_name}</option>
-              ))}
-            </select>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="Search courses by title, code, or department..."
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
           </div>
-
-          <div>
-            <label className="block text-sm font-medium text-textMuted mb-2">
-              College/Faculty
-            </label>
-            <select
-              value={selectedCollege || ''}
-              onChange={(e) => setSelectedCollege(e.target.value ? Number(e.target.value) : null)}
-              disabled={!selectedInstitution}
-              className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <option value="">All Colleges</option>
-              {colleges.map(college => (
-                <option key={college.id} value={college.id}>{college.name}</option>
-              ))}
-            </select>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Course</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Lecturer</TableHead>
+                  <TableHead>Level</TableHead>
+                  <TableHead>Units</TableHead>
+                  <TableHead>Students</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableState columns={8} loading={courses.isLoading} empty={rows.length === 0} message="No courses found" />
+                {rows.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="min-w-48">
+                      <p className="font-medium">{item.title}</p>
+                      <p className="text-xs text-muted-foreground">{item.code}</p>
+                    </TableCell>
+                    <TableCell>{item.department_name || '—'}</TableCell>
+                    <TableCell>{item.lecturer_name || '—'}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {[item.level, item.semester?.toLowerCase()].filter(Boolean).join(' · ') || '—'}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{item.credit_units}</TableCell>
+                    <TableCell className="tabular-nums">{item.enrolled_students_count ?? 0}</TableCell>
+                    <TableCell>
+                      <Badge variant={item.is_active ? 'default' : 'secondary'}>{item.is_active ? 'Active' : 'Inactive'}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <RowActions label={item.code} onEdit={() => setEditing(item)} onDelete={() => remove(item)} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
-
-          <div>
-            <label className="block text-sm font-medium text-textMuted mb-2">
-              Department
-            </label>
-            <select
-              value={selectedDepartment || ''}
-              onChange={(e) => setSelectedDepartment(e.target.value ? Number(e.target.value) : null)}
-              disabled={!selectedCollege}
-              className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <option value="">All Departments</option>
-              {departments.map(dept => (
-                <option key={dept.id} value={dept.id}>{dept.name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-textMuted" />
-        <Input
-          type="text"
-          placeholder="Search courses by title, code, or department..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* Courses Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredCourses.map(course => (
-          <div
-            key={course.id}
-            className="bg-surface border border-outline rounded-lg p-4 hover:border-outline transition-colors"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary" />
-                <div>
-                  <h3 className="font-headline font-semibold text-text">{course.title}</h3>
-                  <p className="text-xs text-textMuted">{course.code}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handleEditCourse(course)}
-                  className="p-2 hover:bg-surfaceHigh rounded-lg transition-colors"
-                  title="Edit course"
-                >
-                  <Edit2 className="w-4 h-4 text-textMuted" />
-                </button>
-                <button
-                  onClick={() => handleDeleteCourse(course.id)}
-                  className="p-2 hover:bg-surfaceHigh rounded-lg transition-colors"
-                  title="Delete course"
-                >
-                  <Trash2 className="w-4 h-4 text-red-400" />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-sm">
-              {course.department_name && (
-                <div className="flex items-center gap-2 text-textMuted">
-                  <GraduationCap className="w-4 h-4" />
-                  <span>{course.department_name}</span>
-                </div>
-              )}
-
-              {course.lecturer_name && (
-                <div className="text-textMuted">
-                  Lecturer: {course.lecturer_name}
-                </div>
-              )}
-
-              {typeof course.enrolled_students_count === 'number' && (
-                <div className="flex items-center gap-2 text-textMuted">
-                  <Users className="w-4 h-4" />
-                  <span>{course.enrolled_students_count} Student{course.enrolled_students_count !== 1 ? 's' : ''} Enrolled</span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-2 border-t border-outline">
-                <div className="text-textMuted">
-                  {course.credit_units} Credit{course.credit_units !== 1 ? 's' : ''}
-                </div>
-                {course.level && (
-                  <div className="text-textMuted">
-                    Level {course.level}
-                  </div>
-                )}
-              </div>
-
-              {course.semester && (
-                <div className="text-textMuted text-xs">
-                  Semester: {course.semester}
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 mt-2">
-                <span className={`px-2 py-1 rounded text-xs ${
-                  course.is_active 
-                    ? 'bg-green-500/10 text-green-500' 
-                    : 'bg-surfaceHigh text-muted-foreground'
-                }`}>
-                  {course.is_active ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {filteredCourses.length === 0 && !loading && (
-        <div className="text-center py-12">
-          <BookOpen className="w-16 h-16 text-textMuted mx-auto mb-4" />
-          <p className="text-textMuted">No courses found</p>
-          <p className="text-textMuted text-sm mt-1">Create your first course to get started</p>
-        </div>
-      )}
-
-      {/* Course Modal */}
-      {showModal && (
+          <Pager summary={`${filtered.length} courses`} page={currentPage} pages={pages} onChange={setPage} />
+        </CardContent>
+      </Card>
+      {current && (
         <CourseModal
-          course={editingCourse || undefined}
-          departments={departments}
-          onSave={handleSaveCourse}
-          onClose={() => setShowModal(false)}
+          course={current === 'new' ? undefined : current}
+          departments={departments.data ?? []}
+          institutions={institutions.data ?? []}
+          onSave={save}
+          onClose={close}
         />
       )}
-    </div>
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />
+    </AdminPage>
   );
 };
 

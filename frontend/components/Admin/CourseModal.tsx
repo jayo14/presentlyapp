@@ -1,455 +1,237 @@
-import React, { useState, useEffect } from 'react';
-import { X, AlertCircle, BookOpen, Search } from 'lucide-react';
-import { Button } from '../Button';
-import { Input } from '../Input';
-import { Course, Department, College, Institution } from '../../types';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2, Search } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Course, Department, Institution } from '../../types';
 import { institutionsApi } from '../../services/api/institutions';
-import { useModalAccessibility } from '../../hooks/useModalAccessibility';
+import { apiErrorMessage } from './EntityForm';
 
 interface CourseModalProps {
   course?: Course;
   departments: Department[];
+  institutions: Institution[];
   onSave: (data: Partial<Course>) => Promise<void>;
   onClose: () => void;
 }
 
-export const CourseModal: React.FC<CourseModalProps> = ({
-  course,
-  departments,
-  onSave,
-  onClose,
-}) => {
+export const CourseModal: React.FC<CourseModalProps> = ({ course, departments, institutions, onSave, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  const { modalRef, modalProps } = useModalAccessibility(true, onClose);
-  
-  // Hierarchical state
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
-  const [colleges, setColleges] = useState<College[]>([]);
-  const [filteredDepartments, setFilteredDepartments] = useState<Department[]>(departments);
-  const [selectedInstitution, setSelectedInstitution] = useState<number | null>(null);
-  const [selectedCollege, setSelectedCollege] = useState<number | null>(null);
-  const [deptSearchTerm, setDeptSearchTerm] = useState('');
-  
-  const [formData, setFormData] = useState<Partial<Course>>({
-    department: course?.department || [],
-    code: course?.code || '',
-    title: course?.title || '',
-    description: course?.description || '',
-    lecturer: course?.lecturer || undefined,
-    credit_units: course?.credit_units || 3,
-    semester: course?.semester || '',
-    level: course?.level || '',
-    is_active: course?.is_active !== false,
+  const [institutionChoice, setInstitutionChoice] = useState<number>();
+  const [collegeId, setCollegeId] = useState<number>();
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState<Partial<Course>>({
+    department: course?.department ?? [],
+    code: course?.code ?? '',
+    title: course?.title ?? '',
+    description: course?.description ?? '',
+    credit_units: course?.credit_units ?? 3,
+    semester: course?.semester ?? '',
+    level: course?.level ?? '',
+    is_active: course?.is_active ?? true,
   });
 
-  // Handle click outside
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-      onClose();
-    }
-  };
+  const selected = form.department ?? [];
+  const institutionId = institutionChoice ?? departments.find((item) => selected.includes(item.id))?.institution;
+  const colleges = useQuery({
+    queryKey: ['org', 'colleges', institutionId],
+    queryFn: () => institutionsApi.getCollegesByInstitution(institutionId!),
+    enabled: !!institutionId,
+  });
+  const term = search.trim().toLowerCase();
+  const options = departments.filter(
+    (item) =>
+      item.institution === institutionId &&
+      (!collegeId || item.college === collegeId) &&
+      `${item.name} ${item.code}`.toLowerCase().includes(term)
+  );
 
-  // Load institutions on mount
-  useEffect(() => {
-    loadInstitutions();
-  }, []);
+  const set = <K extends keyof Course>(field: K, value: Course[K]) => setForm((current) => ({ ...current, [field]: value }));
+  const toggle = (id: number) =>
+    set('department', selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
 
-  // When editing a course, pre-select the hierarchy
-  useEffect(() => {
-    if (course && departments.length > 0) {
-      const dept = departments.find(d => d.id === course.department);
-      if (dept) {
-        setSelectedInstitution(dept.institution || dept.institution_id);
-        setSelectedCollege(dept.college || dept.college_id);
-      }
-    }
-  }, [course, departments]);
-
-  // Load colleges when institution changes
-  useEffect(() => {
-    if (selectedInstitution) {
-      loadColleges(selectedInstitution);
-      // Reset downstream selections
-      setSelectedCollege(null);
-      if (!course) { // Only clear department if not editing
-        setFormData(prev => ({ ...prev, department: undefined }));
-      }
-    } else {
-      setColleges([]);
-      setSelectedCollege(null);
-      setFilteredDepartments([]);
-      if (!course) {
-        setFormData(prev => ({ ...prev, department: undefined }));
-      }
-    }
-  }, [selectedInstitution]);
-
-  // Load departments when college changes
-  useEffect(() => {
-    if (selectedCollege) {
-      loadDepartmentsByCollege(selectedCollege);
-      if (!course) { // Only clear department if not editing
-        setFormData(prev => ({ ...prev, department: undefined }));
-      }
-    } else if (selectedInstitution) {
-      // If institution is selected but no college, show all departments for that institution
-      loadDepartmentsByInstitution(selectedInstitution);
-    } else {
-      setFilteredDepartments(departments);
-    }
-  }, [selectedCollege, selectedInstitution]);
-
-  const loadInstitutions = async () => {
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.code?.trim()) return setError('Course code is required');
+    if (!form.title?.trim()) return setError('Course title is required');
+    if (!selected.length) return setError('Select at least one department');
+    if (!form.credit_units || form.credit_units < 1) return setError('Credit units must be at least 1');
+    setLoading(true);
+    setError(null);
     try {
-      const data = await institutionsApi.getAllInstitutions();
-      setInstitutions(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load institutions', err);
-    }
-  };
-
-  const loadColleges = async (institutionId: number) => {
-    try {
-      const data = await institutionsApi.getCollegesByInstitution(institutionId);
-      setColleges(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load colleges', err);
-    }
-  };
-
-  const loadDepartmentsByCollege = async (collegeId: number) => {
-    try {
-      const data = await institutionsApi.getDepartmentsByCollege(collegeId);
-      setFilteredDepartments(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load departments', err);
-      setFilteredDepartments([]);
-    }
-  };
-
-  const loadDepartmentsByInstitution = async (institutionId: number) => {
-    try {
-      const data = await institutionsApi.getDepartmentsByInstitution(institutionId);
-      setFilteredDepartments(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load departments', err);
-      setFilteredDepartments([]);
-    }
-  };
-
-  const toggleDepartment = (deptId: number) => {
-    const currentDepts = Array.isArray(formData.department) ? formData.department : (formData.department ? [formData.department] : []);
-    const newDepts = currentDepts.includes(deptId)
-      ? currentDepts.filter(id => id !== deptId)
-      : [...currentDepts, deptId];
-    
-    setFormData(prev => ({
-      ...prev,
-      department: newDepts as any
-    }));
-  };
-
-  const handleChange = (field: keyof Course, value: any) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Validation
-    if (!formData.title?.trim()) {
-      setError('Course title is required');
-      return;
-    }
-    if (!formData.code?.trim()) {
-      setError('Course code is required');
-      return;
-    }
-    if (!formData.department || (Array.isArray(formData.department) && formData.department.length === 0)) {
-      setError('At least one department is required');
-      return;
-    }
-    if (!formData.credit_units || formData.credit_units < 1) {
-      setError('Credit units must be at least 1');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError(null);
-      await onSave(formData);
-    } catch (err: any) {
-      setError(err.message || 'Failed to save course');
-    } finally {
+      await onSave(form);
+    } catch (failure) {
+      setError(apiErrorMessage(failure, 'Failed to save course'));
       setLoading(false);
     }
   };
 
   return (
-    <div 
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto"
-      onClick={handleOverlayClick}
-    >
-      <div 
-        {...modalProps}
-        aria-labelledby="modal-title"
-        className="bg-surface border border-outline rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto outline-none"
-      >
-        {/* Header */}
-        <div className="sticky top-0 flex items-center justify-between p-6 border-b border-outline bg-surface">
-          <h2 id="modal-title" className="font-headline text-xl font-bold text-text">
-            {course ? 'Edit Course' : 'Create Course'}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-textMuted hover:text-text transition-colors"
-            aria-label="Close dialog"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{course ? 'Edit course' : 'New course'}</DialogTitle>
+          <DialogDescription>Assign the course to one or more departments.</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={handleSubmit} className="grid gap-4">
           {error && (
-            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-              <p className="text-red-500 text-sm">{error}</p>
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
-
-          {/* Hierarchical Selection */}
-          <div>
-            <h3 className="font-headline text-lg font-semibold text-text mb-4">Location in Hierarchy</h3>
-            <p className="text-sm text-textMuted mb-4">
-              Select the institutional hierarchy: Institution → College/Faculty → Department
-            </p>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Institution *
-                </label>
-                <select
-                  value={selectedInstitution || ''}
-                  onChange={(e) => setSelectedInstitution(e.target.value ? Number(e.target.value) : null)}
-                  className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary"
-                  required
-                >
-                  <option value="">Select Institution</option>
-                  {institutions.map(inst => (
-                    <option key={inst.id} value={inst.id}>{inst.full_name}</option>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="course-institution">Institution</Label>
+              <Select
+                value={institutionId ? String(institutionId) : ''}
+                onValueChange={(value) => {
+                  setInstitutionChoice(Number(value));
+                  setCollegeId(undefined);
+                }}
+              >
+                <SelectTrigger id="course-institution">
+                  <SelectValue placeholder="Select institution" />
+                </SelectTrigger>
+                <SelectContent>
+                  {institutions.map((item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.full_name}
+                    </SelectItem>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  College/Faculty
-                </label>
-                <select
-                  value={selectedCollege || ''}
-                  onChange={(e) => setSelectedCollege(e.target.value ? Number(e.target.value) : null)}
-                  disabled={!selectedInstitution}
-                  className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="">Select College/Faculty (Optional)</option>
-                  {colleges.map(college => (
-                    <option key={college.id} value={college.id}>{college.name}</option>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="course-college">College</Label>
+              <Select
+                value={collegeId ? String(collegeId) : 'all'}
+                onValueChange={(value) => setCollegeId(value === 'all' ? undefined : Number(value))}
+                disabled={!institutionId}
+              >
+                <SelectTrigger id="course-college">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All colleges</SelectItem>
+                  {colleges.data?.map((item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.name}
+                    </SelectItem>
                   ))}
-                </select>
-                <p className="text-xs text-textMuted mt-1">
-                  Optional: Select a college to filter departments
-                </p>
-              </div>
-
-              <div className="relative">
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Department *
-                </label>
-                
-                {selectedInstitution ? (
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-textMuted" />
-                      <Input
-                        type="text"
-                        placeholder="Search departments..."
-                        value={deptSearchTerm}
-                        onChange={(e) => setDeptSearchTerm(e.target.value)}
-                        className="pl-9 h-9 text-sm"
-                      />
-                    </div>
-                    
-                    <div className="max-h-40 overflow-y-auto bg-surface border border-outline rounded-lg p-2 grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {filteredDepartments
-                        .filter(d => d.name.toLowerCase().includes(deptSearchTerm.toLowerCase()) || d.code.toLowerCase().includes(deptSearchTerm.toLowerCase()))
-                        .map(dept => (
-                          <button
-                            key={dept.id}
-                            type="button"
-                            onClick={() => toggleDepartment(dept.id)}
-                            className={`flex flex-col text-left px-3 py-2 rounded-lg text-sm transition-all border-border ${
-                              Array.isArray(formData.department) && formData.department.includes(dept.id)
-                                ? 'bg-primary/10 border-primary text-primary shadow-sm'
-                                : 'bg-transparent border-zinc-800 text-muted-foreground hover:border-outline hover:text-zinc-300'
-                            }`}
-                          >
-                            <div className="font-bold truncate">{dept.name}</div>
-                            <div className={`text-[10px] uppercase font-mono tracking-wider ${Array.isArray(formData.department) && formData.department.includes(dept.id) ? 'text-primary/80' : 'text-muted-foreground'}`}>
-                              {dept.code}
-                            </div>
-                          </button>
-                        ))
-                      }
-                      {filteredDepartments.length === 0 && (
-                        <div className="col-span-full p-3 text-center text-xs text-textMuted italic">
-                          No departments found
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="w-full px-4 py-2 bg-surfaceHigh/50 border border-outline border-dashed rounded-lg text-textMuted text-sm italic">
-                    Please select an institution first
-                  </div>
-                )}
-              </div>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-
-          {/* Course Information */}
-          <div>
-            <h3 className="font-headline text-lg font-semibold text-text mb-4">Course Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Course Code *
-                </label>
-                <Input
-                  type="text"
-                  value={formData.code}
-                  onChange={(e) => handleChange('code', e.target.value)}
-                  placeholder="e.g., CSC 301"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Credit Units *
-                </label>
-                <Input
-                  type="number"
-                  value={formData.credit_units}
-                  onChange={(e) => handleChange('credit_units', Number(e.target.value))}
-                  placeholder="3"
-                  min="1"
-                  required
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Course Title *
-                </label>
-                <Input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => handleChange('title', e.target.value)}
-                  placeholder="e.g., Data Structures and Algorithms"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Level
-                </label>
-                <select
-                  value={formData.level || ''}
-                  onChange={(e) => handleChange('level', e.target.value)}
-                  className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary"
-                >
-                  <option value="">Select Level</option>
-                  <option value="100">100 Level</option>
-                  <option value="200">200 Level</option>
-                  <option value="300">300 Level</option>
-                  <option value="400">400 Level</option>
-                  <option value="500">500 Level</option>
-                  <option value="600">600 Level</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-textMuted mb-2">
-                  Semester
-                </label>
-                <select
-                  value={formData.semester || ''}
-                  onChange={(e) => handleChange('semester', e.target.value)}
-                  className="w-full h-12 px-4 bg-surfaceHigh border border-outline rounded-full text-text focus:outline-none focus:border-primary transition-colors"
-                >
-                  <option value="">Select Semester</option>
-                  <option value="FIRST">First Semester</option>
-                  <option value="SECOND">Second Semester</option>
-                </select>
-              </div>
+          <div className="space-y-2">
+            <Label htmlFor="course-department-search">Departments ({selected.length} selected)</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="course-department-search"
+                className="pl-9"
+                placeholder="Search departments..."
+                value={search}
+                disabled={!institutionId}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </div>
-
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-textMuted mb-2">
-                Description
-              </label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => handleChange('description', e.target.value)}
-                placeholder="Brief description of the course"
-                className="w-full px-4 py-2 bg-surfaceHigh border border-outline rounded-3xl text-text focus:outline-none focus:border-primary min-h-[100px]"
+            <ScrollArea className="h-36 rounded-md border">
+              <div className="grid gap-3 p-3 sm:grid-cols-2">
+                {options.map((item) => (
+                  <Label key={item.id} className="flex items-center gap-2 font-normal">
+                    <Checkbox checked={selected.includes(item.id)} onCheckedChange={() => toggle(item.id)} />
+                    {item.name} ({item.code})
+                  </Label>
+                ))}
+                {!options.length && (
+                  <p className="text-sm text-muted-foreground">
+                    {institutionId ? 'No departments found' : 'Select an institution first'}
+                  </p>
+                )}
+              </div>
+            </ScrollArea>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="course-code">Course code</Label>
+              <Input id="course-code" placeholder="e.g. CSC 301" value={form.code} onChange={(event) => set('code', event.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="course-units">Credit units</Label>
+              <Input
+                id="course-units"
+                type="number"
+                min={1}
+                value={form.credit_units || ''}
+                onChange={(event) => set('credit_units', Number(event.target.value))}
               />
             </div>
           </div>
-
-          {/* Status */}
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="is_active"
-              checked={formData.is_active}
-              onChange={(e) => handleChange('is_active', e.target.checked)}
-              className="w-4 h-4 rounded border-outline bg-surfaceHigh text-primary focus:ring-primary"
-            />
-            <label htmlFor="is_active" className="text-sm text-textMuted">
-              Course is active and available
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="course-title">Course title</Label>
+            <Input id="course-title" placeholder="e.g. Data Structures" value={form.title} onChange={(event) => set('title', event.target.value)} />
           </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-3 pt-4 border-t border-outline">
-            <Button
-              type="submit"
-              disabled={loading}
-              className="flex-1"
-            >
-              {loading ? 'Saving...' : course ? 'Update Course' : 'Create Course'}
-            </Button>
-            <Button
-              type="button"
-              onClick={onClose}
-              variant="secondary"
-              className="flex-1"
-            >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="course-level">Level</Label>
+              <Select value={form.level || undefined} onValueChange={(value) => set('level', value)}>
+                <SelectTrigger id="course-level">
+                  <SelectValue placeholder="Select level" />
+                </SelectTrigger>
+                <SelectContent>
+                  {['100', '200', '300', '400', '500'].map((level) => (
+                    <SelectItem key={level} value={level}>
+                      {level} Level
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="course-semester">Semester</Label>
+              <Select value={form.semester || undefined} onValueChange={(value) => set('semester', value)}>
+                <SelectTrigger id="course-semester">
+                  <SelectValue placeholder="Select semester" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="FIRST">First semester</SelectItem>
+                  <SelectItem value="SECOND">Second semester</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="course-description">Description</Label>
+            <Textarea id="course-description" rows={3} value={form.description} onChange={(event) => set('description', event.target.value)} />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="course-active">Active</Label>
+              <p className="text-sm text-muted-foreground">Inactive courses no longer appear in this list.</p>
+            </div>
+            <Switch id="course-active" checked={form.is_active} onCheckedChange={(value) => set('is_active', value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-          </div>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="size-4 animate-spin" />}
+              {course ? 'Save changes' : 'Create course'}
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

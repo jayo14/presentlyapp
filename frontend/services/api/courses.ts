@@ -1,20 +1,14 @@
 import apiClient from './client';
 import { Course } from '../../types';
+import { getAllPages } from './institutions';
 
 export const coursesApi = {
   // Get all courses
-  getAllCourses: async (): Promise<Course[]> => {
-    const response = await apiClient.get('/courses/');
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getAllCourses: (): Promise<Course[]> => getAllPages<Course>('/courses/'),
 
   // Get courses by department
-  getCoursesByDepartment: async (departmentId: number): Promise<Course[]> => {
-    const response = await apiClient.get(`/courses/?department=${departmentId}`);
-    // Handle paginated response
-    return response.data.results || response.data;
-  },
+  getCoursesByDepartment: (departmentId: number): Promise<Course[]> =>
+    getAllPages<Course>('/courses/', { department: departmentId }),
 
   // Get courses by level
   getCoursesByLevel: async (level: string): Promise<Course[]> => {
