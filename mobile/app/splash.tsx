@@ -15,7 +15,7 @@ export default function SplashScreen() {
   const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+    Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: false }).start();
     const timer = setTimeout(() => setMinElapsed(true), MIN_SPLASH_MS);
     return () => clearTimeout(timer);
   }, [fade]);
@@ -55,11 +55,16 @@ export default function SplashScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={[styles.ring, styles.ringOuter]} />
+      <View style={[styles.ring, styles.ringInner]} />
       <Animated.View style={[styles.center, { opacity: fade }]}>
         <Image source={require('../assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Presently logo" />
         <Text style={styles.title}>Presently</Text>
         <Text style={styles.tagline}>Verified attendance. Real presence.</Text>
       </Animated.View>
+      <View style={styles.track}>
+        <Animated.View style={[styles.fill, { width: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }]} />
+      </View>
     </View>
   );
 }
@@ -73,6 +78,35 @@ const styles = StyleSheet.create({
   },
   center: {
     alignItems: 'center',
+  },
+  ring: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 999,
+  },
+  ringOuter: {
+    width: 440,
+    height: 440,
+    borderColor: '#302C22',
+  },
+  ringInner: {
+    width: 300,
+    height: 300,
+    borderColor: '#363223',
+  },
+  track: {
+    position: 'absolute',
+    bottom: 64,
+    width: 120,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: '#363223',
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: '#F9C406',
   },
   logo: {
     width: 104,
