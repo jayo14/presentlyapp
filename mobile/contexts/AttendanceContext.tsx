@@ -57,6 +57,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [weekly, setWeekly] = useState<{ week: string; attendance: number }[]>([]);
   const [stats, setStats] = useState<AttendanceStats>({
     totalSessions: 0,
     attended: 0,
@@ -89,6 +90,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
               });
               setCourses((response.enrolled_courses || []).map(mapApiCourse));
               setHistory((response.recent_activity || []).map(mapApiAttendance));
+              setWeekly(response.weekly_attendance || []);
           }
           const liveResponse: any = await api.analytics.getLiveSessions();
           const liveSessions = liveResponse?.live_sessions || liveResponse?.results || [];
@@ -134,6 +136,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
     sessions,
     history,
     courses,
+    weekly,
     stats,
     isLoading,
     markAttendance,
