@@ -1040,17 +1040,26 @@ def upload_avatar_view(request):
         return Response({'success': False, 'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        result = cloudinary.uploader.upload(
-            upload_data,
-            folder='presently/avatars',
-            public_id=f'user_{request.user.id}',
-            overwrite=True,
-            resource_type='image',
-            transformation=[
-                {'width': 512, 'height': 512, 'crop': 'fill', 'gravity': 'face'},
-                {'quality': 'auto', 'fetch_format': 'auto'},
-            ],
-        )
+        if request.data.get('purpose') == 'blog':
+            options = {
+                'folder': 'presently/blog',
+                'public_id': uuid.uuid4().hex,
+                'transformation': [
+                    {'width': 1600, 'crop': 'limit'},
+                    {'quality': 'auto', 'fetch_format': 'auto'},
+                ],
+            }
+        else:
+            options = {
+                'folder': 'presently/avatars',
+                'public_id': f'user_{request.user.id}',
+                'overwrite': True,
+                'transformation': [
+                    {'width': 512, 'height': 512, 'crop': 'fill', 'gravity': 'face'},
+                    {'quality': 'auto', 'fetch_format': 'auto'},
+                ],
+            }
+        result = cloudinary.uploader.upload(upload_data, resource_type='image', **options)
         return Response({'success': True, 'avatar_url': result['secure_url']}, status=status.HTTP_200_OK)
     except Exception as exc:
         logger.error('Cloudinary upload failed for user %s: %s', request.user.id, exc)

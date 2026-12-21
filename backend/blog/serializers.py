@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Category, NewsletterSubscriber, Post, Tag
@@ -35,6 +36,11 @@ class PostListSerializer(serializers.ModelSerializer):
             'published_at',
             'is_featured',
         ]
+
+
+class AdminPostListSerializer(PostListSerializer):
+    class Meta(PostListSerializer.Meta):
+        fields = PostListSerializer.Meta.fields + ['status', 'views', 'seo_description', 'created_at']
 
 
 class PostDetailSerializer(serializers.ModelSerializer):
@@ -81,8 +87,15 @@ class PostDetailSerializer(serializers.ModelSerializer):
             'seo_description',
         ]
 
+    def _stamp_published(self, validated_data, instance):
+        published = validated_data.get('status') == Post.STATUS_PUBLISHED
+        current = validated_data.get('published_at') or getattr(instance, 'published_at', None)
+        if published and not current:
+            validated_data['published_at'] = timezone.now()
+
     def create(self, validated_data):
         tags = validated_data.pop('tags', None)
+        self._stamp_published(validated_data, None)
         post = super().create(validated_data)
         if tags is not None:
             post.tags.set(tags)
@@ -90,10 +103,18 @@ class PostDetailSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         tags = validated_data.pop('tags', None)
+        self._stamp_published(validated_data, instance)
         post = super().update(instance, validated_data)
         if tags is not None:
             post.tags.set(tags)
         return post
+
+
+class AdminSubscriberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewsletterSubscriber
+        fields = ['id', 'email', 'source', 'is_active', 'subscribed_at']
+        read_only_fields = ['subscribed_at']
 
 
 class NewsletterSerializer(serializers.ModelSerializer):

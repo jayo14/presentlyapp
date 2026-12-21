@@ -6,6 +6,8 @@ interface GetAllPostsOptions {
   tag?: string;
   search?: string;
   page?: number;
+  status?: string;
+  ordering?: string;
 }
 
 export async function getAllPosts(options: GetAllPostsOptions = {}): Promise<Post[]> {
@@ -72,11 +74,11 @@ export async function subscribeToNewsletter(
 // --- ADMIN API ---
 
 export async function adminGetAllPosts(options: GetAllPostsOptions = {}): Promise<PaginatedResponse<Post>> {
-  const { category, tag, search, page = 1 } = options;
+  const { search, status, ordering, page = 1 } = options;
   const params: Record<string, string | number> = { page };
-  if (category) params.category = category;
-  if (tag) params.tag = tag;
   if (search) params.search = search;
+  if (status) params.status = status;
+  if (ordering) params.ordering = ordering;
 
   const response = await apiClient.get('/blog/admin/posts/', { params });
   return response.data;
@@ -90,6 +92,7 @@ export async function adminGetPostBySlug(slug: string): Promise<Post> {
 export async function uploadBlogImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('avatar', file);
+  formData.append('purpose', 'blog');
 
   const response = await apiClient.post('/auth/upload-avatar/', formData, {
     headers: {
@@ -146,8 +149,8 @@ export async function deleteTag(slug: string): Promise<void> {
   await apiClient.delete(`/blog/admin/tags/${slug}/`);
 }
 
-export async function getAllSubscribers(page: number = 1): Promise<PaginatedResponse<NewsletterSubscriber>> {
-  const response = await apiClient.get('/blog/admin/subscribers/', { params: { page } });
+export async function getAllSubscribers(page: number = 1, search?: string): Promise<PaginatedResponse<NewsletterSubscriber>> {
+  const response = await apiClient.get('/blog/admin/subscribers/', { params: { page, search: search || undefined } });
   return response.data;
 }
 

@@ -16,6 +16,8 @@ from .serializers import (
     CategorySerializer,
     NewsletterSerializer,
     PostDetailSerializer,
+    AdminPostListSerializer,
+    AdminSubscriberSerializer,
     PostListSerializer,
     TagSerializer,
 )
@@ -155,10 +157,24 @@ class AdminPostViewSet(viewsets.ModelViewSet):
         if self.action == 'destroy':
             return [RequireBlogPermission('blog.delete')]
         return [IsAuthenticated()]
+
+    def get_queryset(self) -> QuerySet[Post]:
+        queryset = super().get_queryset().select_related('category').prefetch_related('tags')
+        if self.action != 'list':
+            return queryset
+        search = self.request.query_params.get('search')
+        status_filter = self.request.query_params.get('status')
+        if search:
+            queryset = queryset.filter(Q(title__icontains=search) | Q(excerpt__icontains=search))
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        if self.request.query_params.get('ordering') == '-views':
+            queryset = queryset.order_by('-views', '-created_at')
+        return queryset
     
     def get_serializer_class(self):
         if self.action in ['list']:
-            return PostListSerializer
+            return AdminPostListSerializer
         return PostDetailSerializer
 
 
@@ -198,7 +214,14 @@ class AdminTagViewSet(viewsets.ModelViewSet):
 
 class AdminSubscriberViewSet(viewsets.ModelViewSet):
     queryset = NewsletterSubscriber.objects.all().order_by('-subscribed_at')
-    serializer_class = NewsletterSerializer
+    serializer_class = AdminSubscriberSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        search = self.request.query_params.get('search')
+        if self.action == 'list' and search:
+            queryset = queryset.filter(email__icontains=search)
+        return queryset
 
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
