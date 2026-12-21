@@ -4,25 +4,36 @@ import { Logo } from './Logo';
 import {
   House,
   Users,
-  Buildings,
   BookOpen,
   MapPin,
   FileText,
   ShieldCheck,
   Bell,
-  Monitor,
   Timer,
   Calendar,
   ChartBar,
   ChartLineUp,
-  Envelope,
   Plus,
   QrCode,
   User,
   GraduationCap,
   X,
-  CreditCard,
 } from '@phosphor-icons/react';
+import {
+  Bell as BellIcon,
+  BookOpen as BookOpenIcon,
+  Building2,
+  CreditCard as CreditCardIcon,
+  LayoutDashboard,
+  Mail,
+  MapPin as MapPinIcon,
+  MonitorSmartphone,
+  Newspaper,
+  ScrollText,
+  UserCog,
+  Users as UsersIcon,
+} from 'lucide-react';
+import { AdminLayout } from './layout/AdminLayout';
 import { UserRole } from '../types';
 import { useCurrentUser } from '../hooks/useAuth';
 import { hasPermissionCode } from '../services/rbac';
@@ -152,28 +163,28 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
           {
             label: 'General',
             items: [
-              { id: 'dashboard', icon: House, label: 'Overview' },
-              { id: 'security', icon: ShieldCheck, label: 'Security & Devices' },
+              { id: 'dashboard', icon: LayoutDashboard, label: 'Overview' },
+              { id: 'security', icon: MonitorSmartphone, label: 'Security & Devices' },
             ],
           },
           {
             label: 'Management',
             items: [
-              { id: 'users', icon: Users, label: 'Users', permission: 'system.users.manage' },
-              { id: 'staff', icon: ShieldCheck, label: 'Staff', permission: 'system.staff.manage' },
-              { id: 'institutions', icon: Buildings, label: 'Institutions', permission: 'system.settings.manage' },
-              { id: 'courses', icon: BookOpen, label: 'Courses', permission: 'courses.view' },
-              { id: 'venues', icon: MapPin, label: 'Venues & Maps', permission: 'venues.view' },
-              { id: 'blog', icon: FileText, label: 'Blog management', permission: 'blog.view' },
+              { id: 'users', icon: UsersIcon, label: 'Users', permission: 'system.users.manage' },
+              { id: 'staff', icon: UserCog, label: 'Staff', permission: 'system.staff.manage' },
+              { id: 'institutions', icon: Building2, label: 'Institutions', permission: 'system.settings.manage' },
+              { id: 'courses', icon: BookOpenIcon, label: 'Courses', permission: 'courses.view' },
+              { id: 'venues', icon: MapPinIcon, label: 'Venues & Maps', permission: 'venues.view' },
+              { id: 'blog', icon: Newspaper, label: 'Blog management', permission: 'blog.view' },
             ].filter((item) => canAccess(item.permission)),
           },
           {
             label: 'System',
             items: [
-              { id: 'logs', icon: Monitor, label: 'Audit Logs', permission: 'system.analytics.view' },
-              { id: 'email-monitor', icon: Envelope, label: 'Email Monitor', permission: 'system.analytics.view' },
-              { id: 'billing', icon: CreditCard, label: 'Billing', permission: 'billing.admin' },
-              { id: 'notifications', icon: Bell, label: 'Notifications', permission: null },
+              { id: 'logs', icon: ScrollText, label: 'Audit Logs', permission: 'system.analytics.view' },
+              { id: 'email-monitor', icon: Mail, label: 'Email Monitor', permission: 'system.analytics.view' },
+              { id: 'billing', icon: CreditCardIcon, label: 'Billing', permission: 'billing.admin' },
+              { id: 'notifications', icon: BellIcon, label: 'Notifications', permission: null },
             ].filter((item) => canAccess(item.permission)),
           },
         ].filter((group) => group.items.length > 0);
@@ -277,6 +288,25 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
     ].includes(page);
   };
 
+  if (userRole === UserRole.ADMIN) {
+    return (
+      <AdminLayout
+        navGroups={navGroups}
+        currentPage={currentPage}
+        title={getCurrentPageTitle()}
+        onNavClick={handleNavClick}
+        onLogout={onLogout}
+        userName={userName}
+        userEmail={currentUser?.email}
+        userAvatar={displayAvatar}
+        userInitials={displayInitials}
+        onInstallClick={installPrompt && !isAppInstalled ? handleInstallClick : undefined}
+      >
+        {children}
+      </AdminLayout>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-text flex selection:bg-primary/30 selection:text-primary-foreground">
       {/* ═══════════════════════════════════════════════════════ */}
@@ -368,7 +398,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
             userAvatar={displayAvatar}
             userInitials={displayInitials}
             onProfileClick={() => handleNavClick('profile')}
-            isAdmin={userRole === UserRole.ADMIN}
           />
 
           <main className="flex-1 overflow-y-auto scroll-smooth custom-scrollbar pb-32 md:pb-8 flex flex-col min-h-0">
@@ -391,22 +420,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
                 { id: 'courses', label: 'Courses', active: currentPage === 'courses', onClick: () => handleNavClick('courses'), icon: <GraduationCap size={20} weight={currentPage === 'courses' ? 'bold' : 'regular'} /> },
               ];
               
-              const analyticsItem = userRole !== UserRole.ADMIN ? [
+              const analyticsItem = [
                 { id: 'analytics', label: 'Stats', active: (currentPage === 'analytics' || currentPage === 'reports'), onClick: () => handleNavClick('analytics'), icon: <ChartLineUp size={20} weight={(currentPage === 'analytics' || currentPage === 'reports') ? 'bold' : 'regular'} /> }
-              ] : [];
+              ];
 
               const endItems = [
                 ...analyticsItem,
                 { id: 'profile', label: 'Me', active: currentPage === 'profile', onClick: () => handleNavClick('profile'), icon: <User size={20} weight={currentPage === 'profile' ? 'bold' : 'regular'} /> },
               ];
-
-              if (userRole === UserRole.ADMIN) {
-                return [
-                  ...baseItems,
-                  { id: 'users', label: 'Users', active: (currentPage === 'users' || currentPage === 'staff'), onClick: () => handleNavClick('users'), icon: <Users size={20} weight={(currentPage === 'users' || currentPage === 'staff') ? 'bold' : 'regular'} /> },
-                  ...endItems
-                ];
-              }
 
               if (userRole === UserRole.LECTURER) {
                 return [
