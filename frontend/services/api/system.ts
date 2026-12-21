@@ -295,70 +295,16 @@ export const systemApi = {
     event_type?: string;
     start_date?: string;
     end_date?: string;
-    limit?: number;
     page?: number;
-    action?: string;
+    search?: string;
   }): Promise<PaginatedResponse<SystemLog>> => {
-    try {
-      const response = await apiClient.get('/system/logs/', { params: filters });
-      // Handle both paginated and non-paginated responses for backward compatibility
-      if (response.data.results) {
-        return response.data;
-      }
-      return {
-        count: response.data.length,
-        next: null,
-        previous: null,
-        results: response.data
-      };
-    } catch (error) {
-      // Return mock data if endpoint doesn't exist yet
-      console.warn('System logs endpoint not available, using mock data');
-      const mockData = [
-        {
-          id: 1,
-          event_type: 'AUTH',
-          level: 'info' as const,
-          action: 'User Login',
-          user_name: 'Dr. Sarah Johnson',
-          user_role: 'Lecturer',
-          timestamp: new Date(Date.now() - 2 * 60000).toISOString(),
-        },
-        {
-          id: 2,
-          event_type: 'AUTH',
-          level: 'warning' as const,
-          action: 'Failed Login Attempt',
-          ip_address: '192.168.1.100',
-          user_role: '-',
-          timestamp: new Date(Date.now() - 4 * 60000).toISOString(),
-        },
-        {
-          id: 3,
-          event_type: 'CONFIG',
-          level: 'success' as const,
-          action: 'System Config Update',
-          user_name: 'Admin User',
-          user_role: 'Admin',
-          timestamp: new Date(Date.now() - 90 * 60000).toISOString(),
-        },
-        {
-          id: 4,
-          event_type: 'SYSTEM',
-          level: 'info' as const,
-          action: 'Database Backup',
-          user_name: 'System',
-          user_role: 'System',
-          timestamp: new Date(Date.now() - 540 * 60000).toISOString(),
-        },
-      ];
-      return {
-        count: mockData.length,
-        next: null,
-        previous: null,
-        results: mockData
-      };
-    }
+    const response = await apiClient.get('/system/logs/', { params: filters });
+    return response.data;
+  },
+
+  exportLogs: async (filters?: { event_type?: string; search?: string }): Promise<Blob> => {
+    const response = await apiClient.get('/system/logs/export/csv/', { params: filters, responseType: 'blob' });
+    return response.data;
   },
 
   getEmailOverview: async (filters?: EmailDeliveryFilters): Promise<EmailDeliveryOverview> => {

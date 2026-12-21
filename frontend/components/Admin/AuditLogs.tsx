@@ -1,171 +1,167 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Info,
-  Warning,
-  XCircle,
-  CheckCircle,
-  MagnifyingGlass,
-  DownloadSimple,
-  ArrowsClockwise,
-} from '@phosphor-icons/react';
-import { systemApi, SystemLog } from '../../services/api/system';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Download, Info, Loader2, RefreshCw, Search, TriangleAlert, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { systemApi } from '../../services/api/system';
 import { SEO } from '../SEO';
-import { DashboardPage } from '../layout-primitives/DashboardPage';
+import { AdminPage, LoadError } from './AdminPage';
+
+const LEVELS = {
+  info: { icon: Info, color: 'text-blue-500', label: 'Info' },
+  success: { icon: CheckCircle2, color: 'text-emerald-500', label: 'Success' },
+  warning: { icon: TriangleAlert, color: 'text-amber-500', label: 'Warning' },
+  error: { icon: XCircle, color: 'text-red-500', label: 'Error' },
+};
+
+const EVENT_TYPES = [
+  { value: 'all', label: 'All events' },
+  { value: 'AUTH', label: 'Auth' },
+  { value: 'SYSTEM', label: 'System' },
+  { value: 'CONFIG', label: 'Config' },
+  { value: 'SECURITY', label: 'Security' },
+  { value: 'ERROR', label: 'Error' },
+];
 
 export const AuditLogs: React.FC = () => {
-  // ── Logs state ───────────────────────────────────────────────────────────
-  const [logs, setLogs] = useState<SystemLog[]>([]);
-  const [logCount, setLogCount] = useState(0);
-  const [logPage, setLogPage] = useState(1);
-  const [logType, setLogType] = useState('All Events');
-  const [logsLoading, setLogsLoading] = useState(false);
-  const [logSearch, setLogSearch] = useState('');
-  useEffect(() => {
-    loadLogs(1);
-  }, []);
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [type, setType] = useState('all');
+  const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
 
-  const loadLogs = async (page: number = 1, search?: string, type?: string) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(input.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  const filters = { search: search || undefined, event_type: type === 'all' ? undefined : type };
+  const logs = useQuery({
+    queryKey: ['system', 'logs', filters, page],
+    queryFn: () => systemApi.getLogs({ ...filters, page }),
+    placeholderData: keepPreviousData,
+  });
+  const rows = logs.data?.results ?? [];
+
+  const exportCsv = async () => {
+    setExporting(true);
     try {
-      setLogsLoading(true);
-      const currentSearch = search !== undefined ? search : logSearch;
-      const currentType = type !== undefined ? type : logType;
-      const response = await systemApi.getLogs({
-        page,
-        action: currentSearch,
-        event_type: currentType !== 'All Events' ? currentType.toUpperCase() : undefined,
-      });
-      setLogs(response.results);
-      setLogCount(response.count);
-      setLogPage(page);
-    } catch (error) {
-      console.error('Failed to load logs:', error);
+      const blob = await systemApi.exportLogs(filters);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'presently-audit-logs.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Export failed. Please try again.');
     } finally {
-      setLogsLoading(false);
+      setExporting(false);
     }
   };
 
-    return (
-      <DashboardPage
-        title="Audit Logs"
-        description="Track system activities and security events."
-        actions={
-          <div className="flex gap-2">
-            <button
-              onClick={() => loadLogs()}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-textMuted bg-surface border border-outline rounded-lg hover:bg-surfaceHigh transition-colors"
-            >
-              <ArrowsClockwise size={14} weight="bold" />
-              Refresh
-            </button>
-            <button className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-textMuted bg-surface border border-outline rounded-lg hover:bg-surfaceHigh transition-colors">
-              <DownloadSimple size={14} weight="bold" />
-              Export
-            </button>
-          </div>
-        }
-      >
-        <SEO title="System Logs | Admin | Presently" description="View and audit system activity logs on Presently." />
+  return (
+    <AdminPage
+      title="Audit logs"
+      description="Track system activities and security events."
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={() => logs.refetch()} disabled={logs.isFetching}>
+            <RefreshCw className={logs.isFetching ? 'animate-spin' : ''} /> Refresh
+          </Button>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting}>
+            {exporting ? <Loader2 className="animate-spin" /> : <Download />} Export CSV
+          </Button>
+        </>
+      }
+    >
+      <SEO title="System Logs | Admin | Presently" description="View and audit system activity logs on Presently." />
 
-        <div className="bg-surface text-text border border-outline rounded-xl overflow-hidden">
-          <div className="p-3 border-b border-outline flex flex-col sm:flex-row gap-3">
+      {logs.isError && <LoadError message="The log service did not respond." onRetry={() => logs.refetch()} />}
+
+      <Card>
+        <CardContent className="space-y-4 p-4">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
-              <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" size={15} />
-              <input
-                type="text"
-                placeholder="Search logs..."
-                className="w-full bg-surfaceLow border border-outline rounded-lg pl-9 pr-4 py-2 text-sm text-text placeholder:text-textMuted focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
-                value={logSearch}
-                onChange={(e) => { setLogSearch(e.target.value); loadLogs(1, e.target.value); }}
-              />
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input aria-label="Search logs" placeholder="Search action, user or IP..." className="pl-9" value={input} onChange={(e) => setInput(e.target.value)} />
             </div>
-            <select
-              className="bg-surfaceLow border border-outline text-textMuted text-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary/20 outline-none"
-              value={logType}
-              onChange={(e) => { setLogType(e.target.value); loadLogs(1, undefined, e.target.value); }}
-            >
-              <option>All Events</option>
-              <option>Auth</option>
-              <option>System</option>
-              <option>Config</option>
-              <option>Security</option>
-              <option>Error</option>
-            </select>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-outline">
-                  <th className="px-4 py-3 text-xs font-medium text-textMuted uppercase tracking-wider w-12">Type</th>
-                  <th className="px-4 py-3 text-xs font-medium text-textMuted uppercase tracking-wider">Action</th>
-                  <th className="px-4 py-3 text-xs font-medium text-textMuted uppercase tracking-wider">User</th>
-                  <th className="px-4 py-3 text-xs font-medium text-textMuted uppercase tracking-wider">Role</th>
-                  <th className="px-4 py-3 text-xs font-medium text-textMuted uppercase tracking-wider text-right">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                {logsLoading ? (
-                  Array(5).fill(0).map((_, i) => (
-                    <tr key={i}>
-                      <td colSpan={5} className="px-4 py-3">
-                        <div className="h-4 bg-surfaceHigh rounded animate-pulse" />
-                      </td>
-                    </tr>
-                  ))
-                ) : logs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-textMuted">No logs found.</td>
-                  </tr>
-                ) : logs.map(log => (
-                  <tr key={log.id} className="hover:bg-surfaceHigh transition-colors">
-                    <td className="px-4 py-3">
-                      {log.level === 'info' && <Info size={16} weight="bold" className="text-blue-500" />}
-                      {log.level === 'warning' && <Warning size={16} weight="bold" className="text-amber-500" />}
-                      {log.level === 'error' && <XCircle size={16} weight="bold" className="text-red-500" />}
-                      {log.level === 'success' && <CheckCircle size={16} weight="bold" className="text-emerald-500" />}
-                    </td>
-                    <td className="px-4 py-3 text-text font-medium">{log.action}</td>
-                    <td className="px-4 py-3 text-textMuted">{log.user_name || log.ip_address || 'System'}</td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center px-2 py-0.5 bg-surfaceHigh text-textMuted rounded text-xs font-medium">
-                        {log.user_role || '—'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right text-textMuted font-mono text-xs">
-                      {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      <br />
-                      <span className="text-[10px]">{new Date(log.timestamp).toLocaleDateString()}</span>
-                    </td>
-                  </tr>
+            <Select value={type} onValueChange={(value) => { setType(value); setPage(1); }}>
+              <SelectTrigger className="sm:w-44" aria-label="Event type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EVENT_TYPES.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                 ))}
-              </tbody>
-            </table>
+              </SelectContent>
+            </Select>
           </div>
 
-          {logCount > 0 && (
-            <div className="px-4 py-3 border-t border-outline flex items-center justify-between">
-              <p className="text-xs text-textMuted">
-                Showing <span className="font-medium">{logs.length}</span> of <span className="font-medium">{logCount}</span>
-              </p>
-              <div className="flex gap-2">
-                <button
-                  disabled={logPage === 1 || logsLoading}
-                  onClick={() => loadLogs(logPage - 1)}
-                  className="px-3 py-1.5 text-sm font-medium text-textMuted bg-surface border border-outline rounded-lg hover:bg-surfaceHigh transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  disabled={logs.length < 30 || (logPage * 30) >= logCount || logsLoading}
-                  onClick={() => loadLogs(logPage + 1)}
-                  className="px-3 py-1.5 text-sm font-medium text-textMuted bg-surface border border-outline rounded-lg hover:bg-surfaceHigh transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
+          <div className="rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead>Level</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>User</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead className="text-right">Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {logs.isLoading ? (
+                  Array.from({ length: 6 }, (_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={5}><Skeleton className="h-5 w-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">No logs found.</TableCell>
+                  </TableRow>
+                ) : (
+                  rows.map((log) => {
+                    const { icon: Icon, color, label } = LEVELS[log.level] ?? LEVELS.info;
+                    return (
+                      <TableRow key={log.id}>
+                        <TableCell>
+                          <Badge variant="outline" className="gap-1 font-normal">
+                            <Icon className={`size-3 ${color}`} /> {label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="min-w-52 font-medium">{log.action}</TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{log.user_name || log.ip_address || 'System'}</TableCell>
+                        <TableCell>{log.user_role ? <Badge variant="secondary">{log.user_role}</Badge> : '—'}</TableCell>
+                        <TableCell className="whitespace-nowrap text-right text-muted-foreground">
+                          {new Date(log.timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span>{logs.data?.count ?? 0} {logs.data?.count === 1 ? 'event' : 'events'} · page {page}</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={!logs.data?.previous || logs.isFetching} onClick={() => setPage(page - 1)}>Previous</Button>
+              <Button variant="outline" size="sm" disabled={!logs.data?.next || logs.isFetching} onClick={() => setPage(page + 1)}>Next</Button>
             </div>
-          )}
-        </div>
-      </DashboardPage>
-    );
+          </div>
+        </CardContent>
+      </Card>
+    </AdminPage>
+  );
 };
