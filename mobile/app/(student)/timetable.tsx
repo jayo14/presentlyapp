@@ -1,77 +1,87 @@
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin } from 'lucide-react-native';
-import { api } from '@/services/api';
+import { useAttendance } from '@/contexts/AttendanceContext';
+import { useTimetable } from '@/hooks/useTimetable';
 import { useTheme } from '@/hooks/useTheme';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { StatusPill } from '@/components/Chip';
+import { classStatuses, classesOn, dayKey } from '@/utils/schedule';
 import Fonts from '@/constants/fonts';
 import { radius } from '@/constants/layout';
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function weekDays(today: Date, includeSaturday: boolean) {
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  return Array.from({ length: includeSaturday ? 6 : 5 }, (_, i) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + i);
+    return date;
+  });
+}
 
 export default function TimetableScreen() {
   const { colors } = useTheme();
-  const todayIndex = (new Date().getDay() + 6) % 7;
-  const [day, setDay] = useState(DAYS[Math.min(todayIndex, DAYS.length - 1)]);
-  const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const data: any = await api.timetables.list();
-        setRows(Array.isArray(data) ? data : data.results || []);
-      } catch {
-        setFailed(true);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  const classes = rows.filter((t) => t.day === day).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
+  const { history, getActiveSession } = useAttendance();
+  const timetable = useTimetable();
+  const now = new Date();
+  const entries = timetable.data ?? [];
+  const days = weekDays(now, now.getDay() === 6 || entries.some((e) => e.day === 'SATURDAY'));
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = days.find((d) => dayKey(d) === picked) ?? days.find((d) => d.toDateString() === now.toDateString()) ?? days[0];
+  const classes = classesOn(entries, selected);
+  const live = getActiveSession();
+  const isToday = selected.toDateString() === now.toDateString();
+  const statuses = isToday ? classStatuses(classes, now, live ? [live.courseCode] : [], history) : [];
+  const fullDate = selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="" fallback="/(student)/analytics" />
-      <Text style={[styles.title, { color: colors.text }]}>Timetable</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} style={{ flexGrow: 0 }}>
-        {DAYS.map((d) => {
-          const on = d === day;
-          return (
-            <TouchableOpacity
-              key={d}
-              onPress={() => setDay(d)}
-              style={[styles.chip, { backgroundColor: on ? colors.primary : colors.surface, borderColor: on ? colors.primary : colors.border }]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.chipText, { color: on ? colors.onPrimary : colors.text }]}>{d.slice(0, 3)}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 12, flexGrow: 1 }}>
-        {loading ? (
+      <View style={styles.header}>
+        <ScreenHeader title="Timetable" fallback="/(student)" />
+        <View style={styles.strip}>
+          {days.map((date) => {
+            const on = date === selected;
+            const color = on ? colors.onPrimary : colors.text;
+            return (
+              <TouchableOpacity
+                key={date.toISOString()}
+                onPress={() => setPicked(dayKey(date))}
+                style={[styles.day, { backgroundColor: on ? colors.primary : colors.surface, borderColor: on ? colors.primary : colors.border }]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+              >
+                <Text style={[styles.dayName, { color }]}>{date.toLocaleDateString(undefined, { weekday: 'short' })}</Text>
+                <Text style={[styles.dayNumber, { color }]}>{date.getDate()}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
+        <Text style={[styles.date, { color: colors.textMuted }]}>{fullDate}</Text>
+        {timetable.isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
-        ) : failed ? (
+        ) : timetable.isError ? (
           <EmptyState title="Could not load your timetable" message="Check your connection and try again." />
         ) : classes.length === 0 ? (
-          <EmptyState title={`No classes on ${day}`} />
+          <EmptyState title="No classes on this day" />
         ) : (
           classes.map((c, i) => (
-            <View key={c.id ?? i} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.time, { color: colors.goldInk }]}>
-                {String(c.start_time).slice(0, 5)} to {String(c.end_time).slice(0, 5)}
-              </Text>
-              <Text style={[styles.code, { color: colors.text }]}>{c.course_code}</Text>
-              <Text style={[styles.name, { color: colors.textSecondary }]}>{c.course_name}</Text>
-              <View style={styles.venue}>
-                <MapPin size={14} color={colors.textMuted} />
-                <Text style={[styles.name, { color: colors.textMuted }]}>{c.venue_name || 'Venue to be announced'}</Text>
+            <View key={c.id} style={styles.row}>
+              <View style={styles.times}>
+                <Text style={[styles.start, { color: colors.textSecondary }]}>{c.start}</Text>
+                <Text style={[styles.end, { color: colors.textMuted }]}>{c.end}</Text>
+              </View>
+              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.code, { color: colors.goldInk }]}>{c.code}</Text>
+                  <Text style={[styles.title, { color: colors.text }]}>{c.title}</Text>
+                  <Text style={[styles.venue, { color: colors.textMuted }]}>{c.venue || 'Venue to be announced'}</Text>
+                </View>
+                {statuses[i] ? <StatusPill label={statuses[i]!} tone={statuses[i] === 'Next' ? 'neutral' : 'success'} /> : null}
               </View>
             </View>
           ))
@@ -83,13 +93,19 @@ export default function TimetableScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold, paddingHorizontal: 24 },
-  strip: { paddingHorizontal: 24, paddingVertical: 16, gap: 8 },
-  chip: { minWidth: 56, height: 44, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  chipText: { fontSize: 14, fontFamily: Fonts.lexend.bold },
-  card: { borderRadius: radius.card, borderWidth: 1, padding: 16, gap: 2 },
-  time: { fontSize: 13, fontFamily: Fonts.lexend.bold },
-  code: { fontSize: 18, fontFamily: Fonts.lexend.bold, marginTop: 4 },
-  name: { fontSize: 14, fontFamily: Fonts.lexend.regular },
-  venue: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  header: { paddingHorizontal: 24 },
+  strip: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  day: { flex: 1, height: 64, borderRadius: radius.card, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dayName: { fontSize: 12, fontFamily: Fonts.lexend.regular },
+  dayNumber: { fontSize: 18, fontFamily: Fonts.lexend.bold },
+  body: { paddingHorizontal: 24, paddingBottom: 32, gap: 12, flexGrow: 1 },
+  date: { marginTop: 20, fontSize: 14, fontFamily: Fonts.lexend.semiBold },
+  row: { flexDirection: 'row', gap: 14 },
+  times: { width: 48 },
+  start: { fontSize: 13, fontFamily: Fonts.lexend.medium },
+  end: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  card: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16 },
+  code: { fontSize: 13, fontFamily: Fonts.lexend.semiBold },
+  title: { marginTop: 2, fontSize: 16, fontFamily: Fonts.lexend.semiBold },
+  venue: { marginTop: 4, fontSize: 13, fontFamily: Fonts.lexend.regular },
 });
