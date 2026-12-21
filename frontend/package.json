@@ -117,6 +117,7 @@
       "react": "$react",
       "react-dom": "$react-dom"
     },
-    "@grpc/grpc-js": "^1.14.4"
+    "@grpc/grpc-js": "^1.14.4",
+    "@radix-ui/react-dismissable-layer": "1.2.5"
   }
 }
