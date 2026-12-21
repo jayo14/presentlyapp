@@ -180,45 +180,8 @@ export interface EmailDeliveryFilters {
 export const systemApi = {
   // Get admin control-center dashboard data
   getDashboard: async (): Promise<AdminDashboardData> => {
-    try {
-      const response = await apiClient.get('/system/dashboard/');
-      return response.data;
-    } catch (error: any) {
-      // Graceful fallback while new endpoint is being deployed.
-      // Returns zeroed-out data so the UI renders without crashing.
-      console.warn('system/dashboard/ not available yet, using fallback data');
-      return {
-        attendance_stats: {
-          registered_students: 0,
-          lecturers: 0,
-          institutions: 0,
-          active_campuses: 0,
-          today_attendance: 0,
-          today_attendance_delta: 0,
-          live_classes: 0,
-          attendance_success_rate: 100,
-          system_health: 'healthy',
-        },
-        live_sessions: [],
-        todays_numbers: {
-          total_checked_in: 0,
-          rejected_checkins: 0,
-          gps_failures: 0,
-          late_arrivals: 0,
-          classes_completed: 0,
-          average_attendance_pct: 0,
-        },
-        platform_health: {
-          server_uptime_pct: 0,
-          realtime_connections: 0,
-          notification_queue: 0,
-          emails_sent_today: 0,
-          db_latency_ms: 0,
-          storage_used_pct: 0,
-        },
-        recent_activity: [],
-      };
-    }
+    const response = await apiClient.get('/system/dashboard/');
+    return response.data;
   },
 
   // Get the latest system health snapshot
@@ -261,22 +224,8 @@ export const systemApi = {
 
   // Get system activity data
   getActivity: async (): Promise<SystemActivity[]> => {
-    try {
-      const response = await apiClient.get('/system/activity/');
-      return response.data;
-    } catch (error) {
-      // Return mock data if endpoint doesn't exist yet
-      console.warn('System activity endpoint not available, using mock data');
-      return [
-        { name: 'Mon', active: 1200, sessions: 450 },
-        { name: 'Tue', active: 1900, sessions: 680 },
-        { name: 'Wed', active: 1500, sessions: 520 },
-        { name: 'Thu', active: 2100, sessions: 790 },
-        { name: 'Fri', active: 1800, sessions: 650 },
-        { name: 'Sat', active: 400, sessions: 120 },
-        { name: 'Sun', active: 300, sessions: 80 },
-      ];
-    }
+    const response = await apiClient.get('/system/activity/');
+    return response.data;
   },
 
   // Get recent alerts
