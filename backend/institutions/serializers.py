@@ -515,9 +515,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'staff_id', 'courses', 'assigned_lecturer', 'signature_image',
             'notifications_enabled', 'location_enabled', 'dark_mode', 'timezone', 'permissions',
             'is_restricted', 'restriction_reason', 'restriction_note', 'restricted_at',
-            'created_at', 'updated_at'
+            'is_active', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'email', 'created_at', 'updated_at', 'is_restricted', 'restriction_reason', 'restriction_note', 'restricted_at']
+        read_only_fields = ['id', 'email', 'is_active', 'created_at', 'updated_at', 'is_restricted', 'restriction_reason', 'restriction_note', 'restricted_at']
 
 
     def get_permissions(self, obj):

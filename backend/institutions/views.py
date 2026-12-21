@@ -2658,8 +2658,22 @@ class UserViewSet(TenantWriteMixin, viewsets.ModelViewSet):
                     'success': False,
                     'error': 'You cannot change your own role. Please contact another administrator.'
                 }, status=status.HTTP_403_FORBIDDEN)
+
+        is_active = request.data.get('is_active')
+        if is_active is not None:
+            if not isinstance(is_active, bool):
+                return Response({'error': 'is_active must be true or false.'}, status=status.HTTP_400_BAD_REQUEST)
+            if instance.id == request.user.id:
+                return Response({'error': 'You cannot suspend your own account.'}, status=status.HTTP_403_FORBIDDEN)
+            if instance.is_superuser and not request.user.is_superuser:
+                return Response({'error': 'Only a superuser can suspend a superuser.'}, status=status.HTTP_403_FORBIDDEN)
         
-        return super().partial_update(request, *args, **kwargs)
+        response = super().partial_update(request, *args, **kwargs)
+        if is_active is not None and response.status_code == status.HTTP_200_OK:
+            User.objects.filter(pk=instance.pk).update(is_active=is_active)
+            response.data['is_active'] = is_active
+            auth_logger.info(f"User {instance.email} is_active={is_active} set by admin {request.user.email}")
+        return response
 
     @action(detail=True, methods=['post'], url_path='reset-password')
     def reset_password(self, request, pk=None):
