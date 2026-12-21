@@ -72,17 +72,19 @@ export function Notifications({ fallback }: { fallback: string }) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        title=""
-        fallback={fallback}
-        right={
-          unread > 0 ? (
-            <TouchableOpacity style={styles.markAll} onPress={readAll} accessibilityRole="button">
-              <Text style={[styles.markAllText, { color: colors.goldInk }]}>Mark all read</Text>
-            </TouchableOpacity>
-          ) : undefined
-        }
-      />
+      <View style={{ paddingHorizontal: 24 }}>
+        <ScreenHeader
+          title=""
+          fallback={fallback}
+          right={
+            unread > 0 ? (
+              <TouchableOpacity style={styles.markAll} onPress={readAll} accessibilityRole="button">
+                <Text style={[styles.markAllText, { color: colors.goldInk }]}>Mark all read</Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+        />
+      </View>
       <View style={styles.head}>
         <Text style={[styles.title, { color: colors.text }]}>Notifications</Text>
         <Segmented

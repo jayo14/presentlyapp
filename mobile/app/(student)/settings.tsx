@@ -64,7 +64,9 @@ export function Settings({ fallback }: { fallback: string }) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="" fallback={fallback} />
+      <View style={{ paddingHorizontal: 24 }}>
+        <ScreenHeader title="" fallback={fallback} />
+      </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24, gap: 12 }}>
         <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
 
