@@ -210,14 +210,11 @@ export default function SchoolInfoScreen() {
     setLoading(true);
     setError(null);
     const result = await onboarding({
-      institution: school.name,
-      college: college.name,
-      department: department.name,
-      matric_number: isLecturer ? '' : idNumber.trim(),
-      staff_id: isLecturer ? idNumber.trim() : '',
-      role: user.role,
-      phone_number: user.phoneNumber || '',
-      onboarding_complete: true,
+      institution: school.id,
+      college: college.id,
+      department: department.id,
+      ...(isLecturer ? { staff_id: idNumber.trim() } : { matric_number: idNumber.trim() }),
+      role: isLecturer ? 'LECTURER' : 'STUDENT',
     });
     if (!result.success) {
       setLoading(false);
@@ -237,8 +234,8 @@ export default function SchoolInfoScreen() {
   return (
     <AuthScreen
       showBack={false}
-      title="Your school details"
-      subtitle={isLecturer ? 'Tell us where you teach.' : 'We use this to match you to your courses.'}
+      title="Your academic profile"
+      subtitle="This puts the right courses and sessions on your dashboard."
       footer={
         <TouchableOpacity style={styles.link} onPress={leave} accessibilityRole="button">
           <Text style={[styles.linkText, { color: colors.textSecondary }]}>Sign out</Text>
@@ -247,7 +244,7 @@ export default function SchoolInfoScreen() {
     >
       <Select label="School" placeholder="Select your school" value={school?.name} onPress={() => setOpen('school')} />
       <Select
-        label="Faculty"
+        label="College or faculty"
         placeholder="Select your faculty"
         value={college?.name}
         disabled={!school}
@@ -274,7 +271,8 @@ export default function SchoolInfoScreen() {
           {error}
         </Text>
       ) : null}
-      <Button title="Continue" onPress={submit} loading={loading} disabled={!canSubmit} />
+      <Button title="Finish setup" onPress={submit} loading={loading} disabled={!canSubmit} />
+      <Text style={[styles.note, { color: colors.textMuted }]}>You can add a phone number and photo later in Profile.</Text>
 
       <PickerSheet
         visible={open === 'school'}
@@ -362,6 +360,11 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 14,
     fontFamily: Fonts.lexend.medium,
+  },
+  note: {
+    fontSize: 13,
+    textAlign: 'center',
+    fontFamily: Fonts.lexend.regular,
   },
   link: {
     minHeight: 44,
