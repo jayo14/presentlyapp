@@ -50,7 +50,7 @@ export default function OnboardingSuccessScreen() {
         {isStudent ? (
           <>
             <Button title="Register courses" onPress={() => router.replace('/(student)/courses/register')} />
-            <Button title="Go to home" variant="ghost" size="sm" onPress={goHome} />
+            <Button title="Go to dashboard" variant="ghost" size="sm" onPress={goHome} />
           </>
         ) : (
           <Button title="Go to dashboard" onPress={goHome} />
