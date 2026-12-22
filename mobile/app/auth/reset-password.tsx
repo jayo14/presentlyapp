@@ -83,7 +83,7 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <AuthScreen title="Choose a new password" subtitle="Choose a password you have not used here before.">
+    <AuthScreen title="Choose a new password" subtitle="Use something you have not used on Presently before.">
       {needsLink ? (
         <Input
           label="Reset link from your email"

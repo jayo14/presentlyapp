@@ -65,3 +65,8 @@ export function classStatuses(
     return null;
   });
 }
+
+export const maskEmail = (email: string) => {
+  const [name, domain] = email.split('@');
+  return domain ? `${name.slice(0, 2)}***@${domain}` : email;
+};

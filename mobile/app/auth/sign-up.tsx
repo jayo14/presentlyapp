@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Linking } from 'react-native';
 import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -130,11 +130,23 @@ export default function SignUpScreen() {
         </View>
       ) : null}
       <Button title="Create account" onPress={handleSignUp} loading={loading} />
+      <Text style={[styles.terms, { color: colors.textMuted }]}>
+        By continuing you agree to the{' '}
+        <Text style={{ color: colors.goldInk }} onPress={() => Linking.openURL('https://www.getpresently.com.ng/terms')} accessibilityRole="link">Terms</Text>
+        {' '}and{' '}
+        <Text style={{ color: colors.goldInk }} onPress={() => Linking.openURL('https://www.getpresently.com.ng/privacy')} accessibilityRole="link">Privacy Policy</Text>.
+      </Text>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  terms: {
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    fontFamily: Fonts.lexend.regular,
+  },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
