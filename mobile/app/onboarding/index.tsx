@@ -283,12 +283,11 @@ const styles = StyleSheet.create({
   },
   codeRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
+    gap: 4,
     justifyContent: 'center',
   },
   codeBox: {
-    width: 27,
+    width: 26,
     height: 44,
     borderRadius: 10,
     borderWidth: 1,
