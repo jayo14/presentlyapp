@@ -1,5 +1,5 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +9,7 @@ import { Input } from '@/components/Input';
 import { AuthScreen } from '@/components/AuthScreen';
 import Fonts from '@/constants/fonts';
 import { validation } from '@/utils/validation';
+import { maskEmail } from '@/utils/schedule';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -18,6 +19,13 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [timer, setTimer] = useState(0);
+
+  useEffect(() => {
+    if (timer <= 0) return;
+    const id = setTimeout(() => setTimer((t) => t - 1), 1000);
+    return () => clearTimeout(id);
+  }, [timer]);
 
   const send = async () => {
     if (!validation.email(email.trim())) {
@@ -32,13 +40,14 @@ export default function ForgotPasswordScreen() {
       return;
     }
     setSent(true);
+    setTimer(42);
   };
 
   if (sent) {
     return (
       <AuthScreen
         title="Check your email"
-        subtitle={`If an account exists for ${email.trim()}, we have sent a link to reset your password.`}
+        subtitle={`If an account exists for ${maskEmail(email.trim())}, we sent a reset link. Open it on this phone to choose a new password.`}
         fallback="/auth/sign-in"
         logo={
           <View style={[styles.icon, { backgroundColor: colors.goldSoft }]}>
@@ -46,16 +55,23 @@ export default function ForgotPasswordScreen() {
           </View>
         }
       >
-        <Button title="Back to sign in" onPress={() => router.replace('/auth/sign-in')} />
-        <TouchableOpacity style={styles.link} onPress={() => setSent(false)} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.goldInk }]}>Use a different email</Text>
+        <Button title="Open email app" onPress={() => Linking.openURL('mailto:').catch(() => {})} />
+        <Button
+          title={timer > 0 ? `Resend link in 0:${String(timer).padStart(2, '0')}` : 'Resend link'}
+          variant="secondary"
+          onPress={send}
+          loading={loading}
+          disabled={timer > 0}
+        />
+        <TouchableOpacity style={styles.link} onPress={() => router.replace('/auth/sign-in')} accessibilityRole="button">
+          <Text style={[styles.linkText, { color: colors.goldInk }]}>Back to sign in</Text>
         </TouchableOpacity>
       </AuthScreen>
     );
   }
 
   return (
-    <AuthScreen title="Forgot your password?" subtitle="Enter your email and we will send you a link to set a new one.">
+    <AuthScreen title="Reset your password" subtitle="Enter the email on your account and we will send you a reset link.">
       <Input
         label="Email"
         value={email}
@@ -72,6 +88,9 @@ export default function ForgotPasswordScreen() {
         error={error ?? undefined}
       />
       <Button title="Send reset link" onPress={send} loading={loading} />
+      <TouchableOpacity style={styles.link} onPress={() => router.replace('/auth/sign-in')} accessibilityRole="button">
+        <Text style={[styles.linkText, { color: colors.goldInk }]}>Back to sign in</Text>
+      </TouchableOpacity>
     </AuthScreen>
   );
 }

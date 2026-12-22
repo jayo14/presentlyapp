@@ -20,12 +20,14 @@ const mapApiAttendance = (item: any): AttendanceRecord => ({
 });
 
 const mapApiCourse = (item: any): Course => ({
-  id: String(item.id),
+  id: String(item.course ?? item.id),
   code: item.course_code,
   name: item.course_name,
   totalSessions: item.total_sessions || 0,
   attendedSessions: item.sessions_attended || 0,
   percentage: item.attendance_percentage || 0,
+  units: Number(item.credit_units) || 0,
+  lecturerName: item.lecturer_name || "",
 });
 
 const mapApiSession = (item: any): Session => ({
@@ -34,9 +36,9 @@ const mapApiSession = (item: any): Session => ({
   courseCode: item.course_code,
   courseName: item.course_name,
   lecturerId: String(item.lecturer || ""),
-  lecturerName: item.lecturer_name || "Prof. Instructor",
+  lecturerName: item.lecturer_name || "",
   venueId: String(item.venue || ""),
-  venueName: item.venue_name || "Main Hall",
+  venueName: item.venue_name || "",
   startTime: item.start_time,
   endTime: item.end_time,
   duration: 60,
@@ -55,6 +57,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [weekly, setWeekly] = useState<{ week: string; attendance: number }[]>([]);
   const [stats, setStats] = useState<AttendanceStats>({
     totalSessions: 0,
     attended: 0,
@@ -87,6 +90,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
               });
               setCourses((response.enrolled_courses || []).map(mapApiCourse));
               setHistory((response.recent_activity || []).map(mapApiAttendance));
+              setWeekly(response.weekly_attendance || []);
           }
           const liveResponse: any = await api.analytics.getLiveSessions();
           const liveSessions = liveResponse?.live_sessions || liveResponse?.results || [];
@@ -132,6 +136,7 @@ export const [AttendanceProvider, useAttendance] = createContextHook(() => {
     sessions,
     history,
     courses,
+    weekly,
     stats,
     isLoading,
     markAttendance,

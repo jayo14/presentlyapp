@@ -1,13 +1,13 @@
 import { View, Text, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator, StyleSheet } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/services/api';
 import { useTheme } from '@/hooks/useTheme';
 import { Segmented } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import Fonts from '@/constants/fonts';
-import { radius } from '@/constants/layout';
+import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -20,7 +20,12 @@ const when = (iso: string) => {
 };
 
 export default function NotificationsScreen() {
+  return <Notifications fallback="/(student)" />;
+}
+
+export function Notifications({ fallback }: { fallback: string }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<any[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(true);
@@ -67,17 +72,19 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader
-        title=""
-        fallback="/(student)"
-        right={
-          unread > 0 ? (
-            <TouchableOpacity style={styles.markAll} onPress={readAll} accessibilityRole="button">
-              <Text style={[styles.markAllText, { color: colors.goldInk }]}>Mark all read</Text>
-            </TouchableOpacity>
-          ) : undefined
-        }
-      />
+      <View style={{ paddingHorizontal: 24 }}>
+        <ScreenHeader
+          title=""
+          fallback={fallback}
+          right={
+            unread > 0 ? (
+              <TouchableOpacity style={styles.markAll} onPress={readAll} accessibilityRole="button">
+                <Text style={[styles.markAllText, { color: colors.goldInk }]}>Mark all read</Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+        />
+      </View>
       <View style={styles.head}>
         <Text style={[styles.title, { color: colors.text }]}>Notifications</Text>
         <Segmented
@@ -95,7 +102,7 @@ export default function NotificationsScreen() {
         <FlatList
           data={shown}
           keyExtractor={(n) => String(n.id)}
-          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 10, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24, gap: 10, flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.primary} />}
           ListEmptyComponent={
             <EmptyState

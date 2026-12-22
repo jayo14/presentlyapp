@@ -31,7 +31,7 @@ export default function RegisterCoursesScreen() {
   const [loadError, setLoadError] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ ok: number; failed: string[] } | null>(null);
+  const [result, setResult] = useState<{ ok: number; failed: string[]; added: any[] } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -86,19 +86,23 @@ export default function RegisterCoursesScreen() {
   const register = async () => {
     setSaving(true);
     const failed: string[] = [];
-    let ok = 0;
+    const added: any[] = [];
     for (const c of chosen) {
       try {
         await api.courses.register(String(c.id));
-        ok += 1;
+        added.push(c);
       } catch {
         failed.push(c.code);
       }
     }
     setSaving(false);
     setConfirm(false);
-    if (ok > 0) await refreshData();
-    setResult({ ok, failed });
+    if (added.length > 0) {
+      await refreshData();
+      setEnrolledIds((prev) => new Set([...prev, ...added.map((c) => String(c.id))]));
+    }
+    setSelected(new Set());
+    setResult({ ok: added.length, failed, added });
   };
 
   if (result) {
@@ -115,14 +119,23 @@ export default function RegisterCoursesScreen() {
           <Text style={[styles.resultText, { color: colors.textSecondary }]}>
             {result.failed.length > 0
               ? `Could not register ${result.failed.join(', ')}. Try again in a moment.`
-              : 'You can now check in to their classes.'}
+              : 'They are on your timetable now.'}
           </Text>
+          {result.added.map((c) => (
+            <View key={c.id} style={[styles.row, styles.added, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.name, { color: colors.text, flex: 1 }]} numberOfLines={1}>{c.title || c.name}</Text>
+              <Text style={[styles.code, { color: colors.goldInk }]}>{c.code}</Text>
+            </View>
+          ))}
         </View>
         <View style={styles.footer}>
           {allFailed ? (
             <Button title="Try again" onPress={() => setResult(null)} />
           ) : (
-            <Button title="Done" onPress={() => router.replace('/(student)/courses')} />
+            <>
+              <Button title="Go to home" onPress={() => router.replace('/(student)')} />
+              <Button title="Add more courses" variant="ghost" size="sm" onPress={() => setResult(null)} />
+            </>
           )}
         </View>
       </SafeAreaView>
@@ -212,7 +225,7 @@ export default function RegisterCoursesScreen() {
         </View>
       ) : null}
 
-      <Sheet visible={confirm} title="Register these courses?" onClose={() => !saving && setConfirm(false)}>
+      <Sheet visible={confirm} title={`Register ${chosen.length} course${chosen.length > 1 ? 's' : ''}?`} onClose={() => !saving && setConfirm(false)}>
         <View style={{ gap: 10, marginVertical: 8 }}>
           {chosen.map((c) => (
             <View key={c.id} style={styles.confirmRow}>
@@ -224,8 +237,8 @@ export default function RegisterCoursesScreen() {
           ))}
           {units > 0 ? <Text style={[styles.confirmName, { color: colors.textMuted }]}>{units} units in total</Text> : null}
         </View>
-        <Button title="Register" onPress={register} loading={saving} />
-        <Button title="Keep browsing" variant="ghost" size="sm" onPress={() => setConfirm(false)} disabled={saving} />
+        <Button title="Confirm registration" onPress={register} loading={saving} />
+        <Button title="Cancel" variant="ghost" size="sm" onPress={() => setConfirm(false)} disabled={saving} />
       </Sheet>
     </SafeAreaView>
   );
@@ -252,5 +265,6 @@ const styles = StyleSheet.create({
   badge: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   resultTitle: { fontSize: 26, letterSpacing: -0.4, fontFamily: Fonts.lexend.extraBold, textAlign: 'center' },
   resultText: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular, textAlign: 'center' },
+  added: { alignSelf: 'stretch', borderWidth: 1 },
   footer: { paddingHorizontal: 24, paddingBottom: 16 },
 });

@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/Button';
 import { AuthScreen } from '@/components/AuthScreen';
 import Fonts from '@/constants/fonts';
+import { maskEmail } from '@/utils/schedule';
 
 const LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -80,11 +81,11 @@ export default function VerifyEmailScreen() {
   return (
     <AuthScreen
       showBack={false}
-      title="Check your email"
-      subtitle={`We sent a 6-digit code to ${user?.email || 'your email'}.`}
+      title="Enter the 6-digit code"
+      subtitle={`We sent it to ${user?.email ? maskEmail(user.email) : 'your email'}. It arrives within a minute.`}
       footer={
         <TouchableOpacity style={styles.link} onPress={changeEmail} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.textSecondary }]}>Wrong email? Start again</Text>
+          <Text style={[styles.linkText, { color: colors.textSecondary }]}>Wrong email? Change it. Nothing in your inbox? Check spam.</Text>
         </TouchableOpacity>
       }
     >
@@ -181,5 +182,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 15,
     fontFamily: Fonts.lexend.bold,
+    textAlign: 'center',
   },
 });

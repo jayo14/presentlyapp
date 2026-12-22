@@ -7,7 +7,7 @@ import { storage } from '@/utils/storage';
 import { Session } from '@/types';
 import { ChevronLeft, MoreVertical, Search, Share2 } from 'lucide-react-native';
 import Fonts from '@/constants/fonts';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 
 const { width } = Dimensions.get('window');
 
@@ -15,9 +15,8 @@ export default function AttendanceRecordsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { colors, isDark } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const bottomDockOffset = tabBarHeight + insets.bottom;
+  const bottomDockOffset = TAB_BAR_HEIGHT + insets.bottom;
   
   const [session, setSession] = useState<Session | null>(null);
   const [searchQuery, setSearchQuery] = useState('');

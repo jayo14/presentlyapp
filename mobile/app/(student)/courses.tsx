@@ -2,11 +2,12 @@ import { View, Text, FlatList, TouchableOpacity, RefreshControl, StyleSheet, Act
 import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BookOpen, Plus, ChevronRight } from 'lucide-react-native';
+import { BookOpen, Plus } from 'lucide-react-native';
 import { api } from '@/services/api';
 import { useTheme } from '@/hooks/useTheme';
 import { ProgressBar, ATTENDANCE_LIMIT } from '@/components/Meter';
 import { EmptyState } from '@/components/EmptyState';
+import { StatusPill } from '@/components/Chip';
 import { Button } from '@/components/Button';
 import Fonts from '@/constants/fonts';
 import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
@@ -43,22 +44,19 @@ export default function MyCoursesScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>My courses</Text>
-          {courses.length > 0 ? (
-            <Text style={[styles.sub, { color: colors.textMuted }]}>
-              {courses.length} registered{totalUnits ? `, ${totalUnits} units` : ''}
-            </Text>
-          ) : null}
-        </View>
-        <TouchableOpacity
-          style={[styles.add, { backgroundColor: colors.primary }]}
+        <Text style={[styles.title, { color: colors.text }]}>My courses</Text>
+        {courses.length > 0 ? (
+          <Text style={[styles.sub, { color: colors.textMuted }]}>
+            {totalUnits ? `This semester · ${totalUnits} units` : `${courses.length} registered`}
+          </Text>
+        ) : null}
+        <Button
+          title="Register courses"
+          size="sm"
+          icon={<Plus size={20} color={colors.onPrimary} />}
           onPress={() => router.push('/(student)/courses/register')}
-          accessibilityRole="button"
-          accessibilityLabel="Register courses"
-        >
-          <Plus size={22} color={colors.onPrimary} strokeWidth={2.5} />
-        </TouchableOpacity>
+          style={styles.register}
+        />
       </View>
 
       {loading ? (
@@ -85,9 +83,18 @@ export default function MyCoursesScreen() {
               />
             )
           }
+          ListFooterComponent={
+            courses.length > 0 ? (
+              <Text style={[styles.note, { color: colors.textMuted }]}>
+                The black mark is the {ATTENDANCE_LIMIT}% limit for exam clearance.
+              </Text>
+            ) : null
+          }
           renderItem={({ item }) => {
             const pct = Number(item.attendance_percentage ?? item.percentage ?? 0);
-            const low = pct < ATTENDANCE_LIMIT;
+            const held = Number(item.total_sessions ?? 0);
+            const low = held > 0 && pct < ATTENDANCE_LIMIT;
+            const units = Number(item.credit_units) || 0;
             return (
               <TouchableOpacity
                 style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -97,18 +104,25 @@ export default function MyCoursesScreen() {
               >
                 <View style={styles.cardTop}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.code, { color: colors.goldInk }]}>{item.code}</Text>
+                    <Text style={[styles.code, { color: colors.goldInk }]}>
+                      {units ? `${item.code} · ${units} units` : item.code}
+                    </Text>
                     <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
                       {item.title || item.name}
                     </Text>
                   </View>
-                  <Text style={[styles.pct, { color: low ? colors.warning : colors.success }]}>{Math.round(pct)}%</Text>
-                  <ChevronRight size={18} color={colors.textMuted} />
+                  {held > 0 ? <StatusPill label={low ? 'At risk' : 'Cleared'} tone={low ? 'warning' : 'success'} /> : null}
                 </View>
-                <ProgressBar percent={pct} warn={low} />
-                <Text style={[styles.meta, { color: colors.textMuted }]}>
-                  {item.sessions_attended ?? 0} of {item.total_sessions ?? 0} classes
-                </Text>
+                {held > 0 ? (
+                  <View style={styles.meter}>
+                    <View style={{ flex: 1 }}>
+                      <ProgressBar percent={pct} warn={low} />
+                    </View>
+                    <Text style={[styles.pct, { color: low ? colors.warning : colors.text }]}>{Math.round(pct)}%</Text>
+                  </View>
+                ) : (
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>No classes held yet</Text>
+                )}
               </TouchableOpacity>
             );
           }}
@@ -120,14 +134,16 @@ export default function MyCoursesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16, gap: 12 },
-  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold },
+  header: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20 },
+  title: { fontSize: 24, fontFamily: Fonts.lexend.bold },
   sub: { fontSize: 14, fontFamily: Fonts.lexend.regular, marginTop: 2 },
-  add: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  register: { marginTop: 16, height: 52 },
   card: { borderRadius: radius.card, borderWidth: 1, padding: 16, gap: 12 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  code: { fontSize: 13, fontFamily: Fonts.lexend.bold },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  code: { fontSize: 13, fontFamily: Fonts.lexend.semiBold },
   name: { fontSize: 16, fontFamily: Fonts.lexend.semiBold, marginTop: 2 },
-  pct: { fontSize: 18, fontFamily: Fonts.lexend.bold },
+  meter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pct: { width: 40, textAlign: 'right', fontSize: 14, fontFamily: Fonts.lexend.semiBold },
   meta: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  note: { marginTop: 2, fontSize: 13, fontFamily: Fonts.lexend.regular },
 });

@@ -1977,6 +1977,46 @@ class CourseViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         serializer = CourseMembershipSerializer(memberships, many=True)
         return Response({'success': True, 'memberships': serializer.data})
 
+    @action(detail=True, methods=['post', 'delete'])
+    def reps(self, request, pk=None):
+        """Appoint or remove a class representative for a course."""
+        from .models import CourseMembership
+        course = self.get_object()
+        user = request.user
+        if not (user.is_superuser or user.role == UserRole.ADMIN or course.is_user_lecturer(user)):
+            return Response({'success': False, 'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+        student_id = str(request.data.get('student_id') or request.query_params.get('student_id') or '')
+        try:
+            uuid.UUID(student_id)
+        except ValueError:
+            return Response({'success': False, 'error': 'student_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if request.method == 'DELETE':
+            removed = course.memberships.filter(
+                user_id=student_id, role=CourseMembership.Role.CLASS_REP, is_active=True
+            ).update(is_active=False, updated_at=timezone.now())
+            if not removed:
+                return Response({'success': False, 'error': 'Not a class rep'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'success': True})
+
+        enrollment = CourseEnrollment.objects.filter(course=course, student_id=student_id, is_active=True).first()
+        if not enrollment:
+            return Response(
+                {'success': False, 'error': 'Student is not registered for this course'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        membership, _ = CourseMembership.objects.update_or_create(
+            course=course,
+            user=enrollment.student,
+            role=CourseMembership.Role.CLASS_REP,
+            defaults={'is_active': True, 'assigned_by': user},
+        )
+        return Response(
+            {'success': True, 'membership': CourseMembershipSerializer(membership).data},
+            status=status.HTTP_201_CREATED,
+        )
+
 
 class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Course Enrollment CRUD"""

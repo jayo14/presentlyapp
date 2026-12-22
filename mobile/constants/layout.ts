@@ -15,4 +15,4 @@ export const space = {
   xxl: 32,
 };
 
-export const TAB_BAR_HEIGHT = 24;
+export const TAB_BAR_HEIGHT = 92;

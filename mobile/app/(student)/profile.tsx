@@ -2,12 +2,13 @@ import { View, Text, Image, ScrollView, TouchableOpacity, StyleSheet } from 'rea
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Settings, ChevronRight, ShieldCheck, CalendarDays, Camera } from 'lucide-react-native';
+import { Settings, ChevronRight, ShieldCheck, CalendarDays, UserRound, Phone, LogOut } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAttendance } from '@/contexts/AttendanceContext';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
+import { PhoneSheet } from '@/components/PhoneSheet';
 import Fonts from '@/constants/fonts';
 import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
 
@@ -17,6 +18,7 @@ export default function ProfileScreen() {
   const { user, profile, signOut } = useAuth();
   const { courses, stats } = useAttendance();
   const [confirmOut, setConfirmOut] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
 
   const leave = async () => {
     setConfirmOut(false);
@@ -24,11 +26,11 @@ export default function ProfileScreen() {
     router.replace('/auth/sign-in');
   };
 
-  const details: [string, string | undefined][] = [
-    ['Matric number', user?.matricNumber],
-    ['Department', user?.department],
-    ['Level', user?.level],
-    ['Email', user?.email],
+  const rows = [
+    { label: 'Edit photo', Icon: UserRound, onPress: () => router.push('/(student)/edit-photo') },
+    { label: 'Phone number', detail: user?.phoneNumber || 'Not added yet', Icon: Phone, onPress: () => setPhoneOpen(true) },
+    { label: 'Exam clearance', Icon: ShieldCheck, onPress: () => router.push('/(student)/exam-clearance') },
+    { label: 'Timetable', Icon: CalendarDays, onPress: () => router.push('/(student)/timetable') },
   ];
 
   return (
@@ -41,72 +43,68 @@ export default function ProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel="Settings"
         >
-          <Settings size={20} color={colors.text} />
+          <Settings size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: TAB_BAR_HEIGHT + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.identity}>
-          <TouchableOpacity
-            onPress={() => router.push('/(student)/edit-photo')}
-            accessibilityRole="button"
-            accessibilityLabel="Change profile photo"
-            style={[styles.avatar, { backgroundColor: colors.goldSoft, borderColor: colors.border }]}
-          >
-            {profile.avatarUrl ? (
-              <Image source={{ uri: profile.avatarUrl }} style={styles.avatarImg} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: TAB_BAR_HEIGHT + 32, gap: 12 }} showsVerticalScrollIndicator={false}>
+        <View style={[styles.identity, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            {user?.profilePicture ? (
+              <Image source={{ uri: user.profilePicture }} style={styles.avatarImg} />
             ) : (
-              <Text style={[styles.initials, { color: colors.goldInk }]}>{profile.initials}</Text>
+              <Text style={[styles.initials, { color: colors.onPrimary }]}>{profile.initials}</Text>
             )}
-            <View style={[styles.camera, { backgroundColor: colors.primary, borderColor: colors.background }]}>
-              <Camera size={14} color={colors.onPrimary} />
-            </View>
-          </TouchableOpacity>
-          <Text style={[styles.name, { color: colors.text }]}>{profile.displayName || user?.fullName}</Text>
-          <Text style={[styles.email, { color: colors.textMuted }]}>{user?.email}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.name, { color: colors.text }]}>{user?.fullName}</Text>
+            <Text style={[styles.matric, { color: colors.textSecondary }]}>{user?.matricNumber || user?.email}</Text>
+            {user?.department || user?.school ? (
+              <Text style={[styles.dept, { color: colors.textMuted }]}>
+                {[user?.department, user?.school].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.stats}>
-          <View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{courses.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Courses</Text>
-          </View>
-          <View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{Math.round(stats.percentage)}%</Text>
-            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Attendance</Text>
-          </View>
+          {[
+            [String(courses.length), 'Courses'],
+            [`${Math.round(stats.percentage)}%`, 'Attendance'],
+          ].map(([value, label]) => (
+            <View key={label} style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+              <Text style={[styles.statLabel, { color: colors.textMuted }]}>{label}</Text>
+            </View>
+          ))}
         </View>
 
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 14 }]}>
-          {details
-            .filter(([, v]) => !!v)
-            .map(([k, v]) => (
-              <View key={k} style={styles.fact}>
-                <Text style={[styles.factKey, { color: colors.textMuted }]}>{k}</Text>
-                <Text style={[styles.factValue, { color: colors.text }]} numberOfLines={1}>
-                  {v}
-                </Text>
+        <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {rows.map(({ label, detail, Icon, onPress }, i) => (
+            <TouchableOpacity
+              key={label}
+              style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
+              onPress={onPress}
+              accessibilityRole="button"
+            >
+              <Icon size={22} color={colors.text} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowText, { color: colors.text }]}>{label}</Text>
+                {detail ? <Text style={[styles.dept, { color: colors.textMuted }]}>{detail}</Text> : null}
               </View>
-            ))}
+              <ChevronRight size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
+          ))}
         </View>
 
-        {[
-          { label: 'Exam clearance', icon: ShieldCheck, to: '/(student)/exam-clearance' },
-          { label: 'Timetable', icon: CalendarDays, to: '/(student)/timetable' },
-        ].map(({ label, icon: Icon, to }) => (
-          <TouchableOpacity
-            key={label}
-            style={[styles.link, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={() => router.push(to as any)}
-            accessibilityRole="button"
-          >
-            <Icon size={20} color={colors.goldInk} />
-            <Text style={[styles.linkText, { color: colors.text }]}>{label}</Text>
-            <ChevronRight size={18} color={colors.textMuted} />
+        <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <TouchableOpacity style={styles.row} onPress={() => setConfirmOut(true)} accessibilityRole="button">
+            <LogOut size={22} color={colors.error} />
+            <Text style={[styles.rowText, { color: colors.error }]}>Sign out</Text>
           </TouchableOpacity>
-        ))}
-
-        <Button title="Sign out" variant="outline" onPress={() => setConfirmOut(true)} />
+        </View>
       </ScrollView>
+
+      <PhoneSheet visible={phoneOpen} onClose={() => setPhoneOpen(false)} />
 
       <Sheet visible={confirmOut} title="Sign out?" onClose={() => setConfirmOut(false)}>
         <Text style={[styles.sheetText, { color: colors.textSecondary }]}>You will need your email and password to sign back in.</Text>
@@ -120,24 +118,21 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12 },
-  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold },
+  title: { fontSize: 24, fontFamily: Fonts.lexend.bold },
   iconBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  identity: { alignItems: 'center', gap: 6, paddingVertical: 8 },
-  avatar: { width: 96, height: 96, borderRadius: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  avatarImg: { width: 96, height: 96, borderRadius: 48 },
-  initials: { fontSize: 32, fontFamily: Fonts.lexend.bold },
-  camera: { position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 22, fontFamily: Fonts.lexend.bold, marginTop: 8, textAlign: 'center' },
-  email: { fontSize: 14, fontFamily: Fonts.lexend.regular },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16, borderWidth: 1, borderRadius: radius.card, padding: 20 },
+  avatar: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  avatarImg: { width: 72, height: 72, borderRadius: 36 },
+  initials: { fontSize: 26, fontFamily: Fonts.lexend.bold },
+  name: { fontSize: 20, fontFamily: Fonts.lexend.bold },
+  matric: { marginTop: 3, fontSize: 14, fontFamily: Fonts.lexend.regular },
+  dept: { marginTop: 2, fontSize: 13, fontFamily: Fonts.lexend.regular },
   stats: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1, borderRadius: radius.card, borderWidth: 1, padding: 16, alignItems: 'center' },
-  statValue: { fontSize: 24, fontFamily: Fonts.lexend.extraBold },
-  statLabel: { fontSize: 13, fontFamily: Fonts.lexend.regular, marginTop: 2 },
-  card: { borderRadius: radius.card, borderWidth: 1, padding: 16 },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
-  factKey: { fontSize: 14, fontFamily: Fonts.lexend.regular },
-  factValue: { fontSize: 14, fontFamily: Fonts.lexend.semiBold, flex: 1, textAlign: 'right' },
-  link: { borderRadius: radius.card, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 },
-  linkText: { flex: 1, fontSize: 16, fontFamily: Fonts.lexend.semiBold },
+  stat: { flex: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, alignItems: 'center' },
+  statValue: { fontSize: 22, fontFamily: Fonts.lexend.bold },
+  statLabel: { fontSize: 13, fontFamily: Fonts.lexend.regular },
+  group: { borderRadius: radius.card, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 8, paddingHorizontal: 16 },
+  rowText: { fontSize: 15, fontFamily: Fonts.lexend.medium },
   sheetText: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular, marginBottom: 16 },
 });

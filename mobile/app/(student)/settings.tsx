@@ -1,7 +1,8 @@
-import { View, Text, Switch, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Switch, ScrollView, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Moon, KeyRound, ChevronRight } from 'lucide-react-native';
+import Constants from 'expo-constants';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Moon, KeyRound, ChevronRight, Shield, CircleHelp } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/Button';
@@ -9,10 +10,20 @@ import { Input } from '@/components/Input';
 import { Sheet } from '@/components/Sheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import Fonts from '@/constants/fonts';
-import { radius } from '@/constants/layout';
+import { radius, TAB_BAR_HEIGHT } from '@/constants/layout';
 import { validation } from '@/utils/validation';
 
+const LINKS = [
+  { label: 'Privacy policy', Icon: Shield, url: 'https://www.getpresently.com.ng/privacy' },
+  { label: 'Help and support', Icon: CircleHelp, url: 'mailto:support@getpresently.com.ng' },
+];
+
 export default function SettingsScreen() {
+  return <Settings fallback="/(student)/profile" />;
+}
+
+export function Settings({ fallback }: { fallback: string }) {
+  const insets = useSafeAreaInsets();
   const { colors, isDark, toggleTheme } = useTheme();
   const { changePassword } = useAuth();
   const [open, setOpen] = useState(false);
@@ -53,8 +64,10 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="" fallback="/(student)/profile" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 12 }}>
+      <View style={{ paddingHorizontal: 24 }}>
+        <ScreenHeader title="" fallback={fallback} />
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24, gap: 12 }}>
         <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
 
         <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -81,6 +94,19 @@ export default function SettingsScreen() {
           <Text style={[styles.label, { color: colors.text }]}>Change password</Text>
           <ChevronRight size={18} color={colors.textMuted} />
         </TouchableOpacity>
+        {LINKS.map(({ label, Icon, url }) => (
+          <TouchableOpacity
+            key={label}
+            style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => Linking.openURL(url)}
+            accessibilityRole="link"
+          >
+            <Icon size={20} color={colors.goldInk} />
+            <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        ))}
+        <Text style={[styles.version, { color: colors.textMuted }]}>Presently v{Constants.expoConfig?.version}</Text>
         {done ? <Text style={[styles.done, { color: colors.success }]}>Password changed.</Text> : null}
       </ScrollView>
 
@@ -108,5 +134,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold, marginBottom: 8 },
   row: { borderRadius: radius.card, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 },
   label: { flex: 1, fontSize: 16, fontFamily: Fonts.lexend.semiBold },
+  version: { fontSize: 13, textAlign: 'center', marginTop: 8, fontFamily: Fonts.lexend.regular },
   done: { fontSize: 14, fontFamily: Fonts.lexend.medium },
 });

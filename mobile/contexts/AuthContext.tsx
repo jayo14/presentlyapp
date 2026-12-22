@@ -44,9 +44,9 @@ const mapApiUser = (data: any, fallbackEmail: string): User => {
     email: userData?.email ?? fallbackEmail,
     role: normalizeRole(userData?.role ?? userData?.user_type),
     emailVerified: userData?.is_verified ?? userData?.emailVerified ?? userData?.email_verified ?? false,
-    onboardingCompleted: userData?.onboarding_completed ?? userData?.onboardingCompleted ?? false,
+    onboardingCompleted: userData?.onboarding_complete ?? userData?.onboarding_completed ?? userData?.onboardingCompleted ?? false,
     matricNumber: userData?.matric_number ?? userData?.matricNumber ?? '',
-    department: userData?.department ?? '',
+    department: userData?.department_name ?? userData?.department ?? '',
     level: userData?.level ?? '',
     deviceId: userData?.device_id ?? userData?.deviceId ?? '',
     createdAt: userData?.created_at ?? userData?.createdAt ?? new Date().toISOString(),
@@ -54,6 +54,7 @@ const mapApiUser = (data: any, fallbackEmail: string): User => {
     school: userData?.institution_name ?? userData?.institution ?? userData?.school,
     college: userData?.college_name ?? userData?.college,
     profilePicture,
+    staffId: userData?.staff_id ?? '',
     institutionId: userData?.institution_id ?? userData?.institution?.id ?? userData?.institution,
   };
 };
@@ -137,6 +138,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         try {
           const userData = await api.auth.me();
           const freshUser = mapApiUser(userData, savedUser?.email || userData?.email || '');
+          if (!freshUser.onboardingCompleted && savedUser?.email === freshUser.email && savedUser?.role) {
+            freshUser.role = savedUser.role;
+          }
           await persistUser(freshUser);
           setIsAuthenticated(!!freshUser.emailVerified);
           return;
@@ -209,14 +213,13 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         }
 
         let userData = response?.user;
-        if (!userData && accessToken) {
+        if (accessToken) {
           try {
-            userData = await api.auth.me();
+            const profile: any = await api.auth.me();
+            userData = { ...userData, ...(profile?.user ?? profile) };
           } catch (meError) {
-            if (savedUser?.email?.toLowerCase() === email.toLowerCase()) {
+            if (!userData && savedUser?.email?.toLowerCase() === email.toLowerCase()) {
               userData = savedUser;
-            } else {
-              userData = undefined;
             }
           }
         }
@@ -266,6 +269,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         const userData = response?.user;
         if (userData) {
           const newUser = mapApiUser(userData, data?.email || userData?.email || '');
+          if (data?.role) {
+            newUser.role = data.role;
+          }
           if (requiresVerification) {
             newUser.onboardingCompleted = false;
           }
@@ -285,7 +291,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
             id: 'pending-verification',
             fullName: data?.full_name || '',
             email: data?.email || '',
-            role: 'student',
+            role: data?.role ?? 'student',
             emailVerified: false,
             onboardingCompleted: false,
             matricNumber: '',

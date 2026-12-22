@@ -22,17 +22,20 @@ export default function SignInScreen() {
 
   const handleSignIn = async () => {
     const next: typeof errors = {};
-    if (!validation.email(email.trim())) next.email = 'Enter the email you signed up with';
+    const identifier = email.trim();
+    if (identifier.includes('@') ? !validation.email(identifier) : identifier.length < 4) {
+      next.email = 'Enter your matric number or email';
+    }
     if (!password) next.password = 'Enter your password';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
     setLoading(true);
-    const result = await signIn(email.trim().toLowerCase(), password);
+    const result = await signIn(identifier.includes('@') ? identifier.toLowerCase() : identifier.toUpperCase(), password);
     setLoading(false);
 
     if (!result.success) {
-      setErrors({ form: result.error || 'Email or password is incorrect' });
+      setErrors({ form: result.error || 'Your matric number, email or password is incorrect' });
       return;
     }
 
@@ -52,7 +55,7 @@ export default function SignInScreen() {
     <AuthScreen
       showBack={false}
       title="Welcome back"
-      subtitle="Sign in to check in and track your courses."
+      subtitle="Sign in to mark attendance and track your courses."
       logo={<Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />}
       footer={
         <View style={styles.footerRow}>
@@ -64,16 +67,16 @@ export default function SignInScreen() {
       }
     >
       <Input
-        label="Email"
+        label="Matric number or email"
         value={email}
         onChangeText={(t) => {
           setEmail(t);
           if (errors.email || errors.form) setErrors({});
         }}
-        placeholder="you@school.edu.ng"
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
+        placeholder="e.g. 240303010090"
+        autoCapitalize="none"
+        autoComplete="username"
+        textContentType="username"
         returnKeyType="next"
         onSubmitEditing={() => passwordRef.current?.focus()}
         error={errors.email}

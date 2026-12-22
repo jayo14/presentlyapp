@@ -14,6 +14,7 @@ export interface User {
   school?: string;
   college?: string;
   institutionId?: string;
+  staffId?: string;
   onboardingCompleted?: boolean;
 }
 
@@ -110,4 +111,6 @@ export interface Course {
   totalSessions: number;
   attendedSessions: number;
   percentage: number;
+  units?: number;
+  lecturerName?: string;
 }

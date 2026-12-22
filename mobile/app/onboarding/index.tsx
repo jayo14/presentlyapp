@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { CircleCheck } from 'lucide-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { storage } from '@/utils/storage';
 import { Button } from '@/components/Button';
@@ -28,31 +29,25 @@ const SLIDES = [
 
 function CodeIllustration() {
   const { colors } = useTheme();
-  const letters = ['K', '7', 'M', '2', 'P', '9', 'X', '4'];
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.cardHead}>
         <View>
-          <Text style={[styles.cardCode, { color: colors.goldInk }]}>CSC 301</Text>
+          <Text style={[styles.cardCode, { color: colors.textSecondary }]}>CSC 301</Text>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Operating Systems</Text>
         </View>
-        <StatusPill label="Open" tone="success" />
+        <StatusPill label="Live · LT-02" tone="success" />
       </View>
       <View style={styles.codeRow}>
-        {letters.map((l, i) => (
-          <View
-            key={i}
-            style={[
-              styles.codeBox,
-              { backgroundColor: i === 7 ? colors.surface : colors.surfaceMuted, borderColor: i === 7 ? colors.primary : colors.border, borderWidth: i === 7 ? 2 : 1 },
-            ]}
-          >
+        {['K', '7', 'M', '2', 'Q', 'X', '9', 'P'].map((l, i) => (
+          <View key={i} style={[styles.codeBox, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
             <Text style={[styles.codeText, { color: colors.text }]}>{l}</Text>
           </View>
         ))}
       </View>
-      <View style={[styles.fakeButton, { backgroundColor: colors.primary }]}>
-        <Text style={[styles.fakeButtonText, { color: colors.onPrimary }]}>Check in</Text>
+      <View style={[styles.checked, { borderTopColor: colors.border }]}>
+        <CircleCheck size={20} color={colors.success} />
+        <Text style={[styles.floatingText, { color: colors.success }]}>Checked in · 10:14 AM</Text>
       </View>
     </View>
   );
@@ -71,7 +66,7 @@ function LocationIllustration() {
       </Svg>
       <View style={[styles.floatingPill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={[styles.dot, { backgroundColor: colors.success }]} />
-        <Text style={[styles.floatingText, { color: colors.success }]}>Inside the hall</Text>
+        <Text style={[styles.floatingText, { color: colors.success }]}>LT-02 · Inside the hall</Text>
       </View>
     </View>
   );
@@ -99,7 +94,7 @@ function ClearanceIllustration() {
           <ProgressBar percent={r.pct} warn={r.warn} />
         </View>
       ))}
-      <Text style={[styles.limitNote, { color: colors.textMuted }]}>Clearance needs 75% attendance</Text>
+      <Text style={[styles.limitNote, { color: colors.textMuted }]}>75% attendance needed to sit exams</Text>
     </View>
   );
 }
@@ -288,14 +283,14 @@ const styles = StyleSheet.create({
   },
   codeRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 4,
     justifyContent: 'center',
   },
   codeBox: {
-    width: 28,
-    height: 40,
-    borderRadius: 8,
+    width: 26,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -303,15 +298,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: Fonts.lexend.bold,
   },
-  fakeButton: {
-    height: 48,
-    borderRadius: radius.pill,
+  checked: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  fakeButtonText: {
-    fontSize: 15,
-    fontFamily: Fonts.lexend.bold,
+    gap: 8,
+    borderTopWidth: 1,
+    paddingTop: 12,
   },
   floatingPill: {
     position: 'absolute',

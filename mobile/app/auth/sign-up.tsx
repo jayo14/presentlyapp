@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Linking } from 'react-native';
 import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,7 +15,7 @@ type Role = 'student' | 'lecturer';
 export default function SignUpScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { signUp, updateProfileDetails } = useAuth();
+  const { signUp } = useAuth();
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
@@ -41,6 +41,7 @@ export default function SignUpScreen() {
       email: email.trim().toLowerCase(),
       password,
       password2: password,
+      role,
     });
 
     if (!result.success) {
@@ -49,7 +50,6 @@ export default function SignUpScreen() {
       return;
     }
 
-    await updateProfileDetails({ role });
     setLoading(false);
     router.replace({ pathname: '/auth/verify-email', params: { mode: 'signup' } });
   };
@@ -130,11 +130,23 @@ export default function SignUpScreen() {
         </View>
       ) : null}
       <Button title="Create account" onPress={handleSignUp} loading={loading} />
+      <Text style={[styles.terms, { color: colors.textMuted }]}>
+        By continuing you agree to the{' '}
+        <Text style={{ color: colors.goldInk }} onPress={() => Linking.openURL('https://www.getpresently.com.ng/terms')} accessibilityRole="link">Terms</Text>
+        {' '}and{' '}
+        <Text style={{ color: colors.goldInk }} onPress={() => Linking.openURL('https://www.getpresently.com.ng/privacy')} accessibilityRole="link">Privacy Policy</Text>.
+      </Text>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  terms: {
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    fontFamily: Fonts.lexend.regular,
+  },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',

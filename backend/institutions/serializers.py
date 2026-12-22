@@ -48,7 +48,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
 class UserLoginSerializer(serializers.Serializer):
     """Serializer for user login"""
-    email = serializers.EmailField()
+    email = serializers.CharField(max_length=254)
     password = serializers.CharField(write_only=True)
     
     def validate(self, attrs):
@@ -56,6 +56,10 @@ class UserLoginSerializer(serializers.Serializer):
         password = attrs.get('password')
         
         if email and password:
+            if '@' not in email:
+                account = User.objects.filter(matric_number__iexact=email).values_list('email', flat=True)[:2]
+                if len(account) == 1:
+                    email = account[0]
             user = authenticate(request=self.context.get('request'),
                               username=email, password=password)
             

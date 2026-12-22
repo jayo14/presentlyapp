@@ -1,96 +1,90 @@
-import { View, Text, ScrollView, ActivityIndicator, Linking, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/services/api';
+import { useAttendance } from '@/contexts/AttendanceContext';
 import { useTheme } from '@/hooks/useTheme';
-import { Ring, ProgressBar, ATTENDANCE_LIMIT } from '@/components/Meter';
-import { StatusPill } from '@/components/Chip';
-import { Button } from '@/components/Button';
+import { CircleCheck, CircleAlert } from 'lucide-react-native';
+import { ATTENDANCE_LIMIT } from '@/components/Meter';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { toRows } from '@/utils/schedule';
 import Fonts from '@/constants/fonts';
 import { radius } from '@/constants/layout';
 
 export default function ExamClearanceScreen() {
   const { colors } = useTheme();
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [rows, setRows] = useState<any[]>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { courses, isLoading } = useAttendance();
+  const [records, setRecords] = useState<any[]>([]);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const data: any = await api.examClearance.list();
-        setRows(Array.isArray(data) ? data : data.results || []);
-      } catch {
-        setFailed(true);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    api.examClearance
+      .list()
+      .then((data: any) => setRecords(data?.clearances ?? toRows(data)))
+      .catch(() => setRecords([]));
   }, []);
 
-  const certificate = async (id: string) => {
-    setBusyId(id);
-    setMessage(null);
-    try {
-      const resp: any = await api.examClearance.getCertificate(id);
-      if (resp?.url) Linking.openURL(resp.url);
-      else setMessage('Your certificate is still being prepared. Check back shortly.');
-    } catch {
-      setMessage('Could not get the certificate. Try again.');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const average = rows.length ? rows.reduce((n, c) => n + (c.attendance_percentage || 0), 0) / rows.length : 0;
+  const rows = courses
+    .map((course) => {
+      const record = records.find((r) => r.course_code === course.code);
+      const held = record?.total_sessions ?? course.totalSessions;
+      const pct = Math.round(record?.attendance_percentage ?? course.percentage);
+      const limit = Math.round(record?.minimum_attendance_required || ATTENDANCE_LIMIT);
+      return { course, held, pct, limit, cleared: record?.is_cleared || (held > 0 && pct >= limit) };
+    })
+    .filter((r) => r.held > 0);
+  const cleared = rows.filter((r) => r.cleared).length;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="" fallback="/(student)/analytics" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, { color: colors.text }]}>Exam clearance</Text>
-        <Text style={[styles.sub, { color: colors.textSecondary }]}>
-          You need at least {ATTENDANCE_LIMIT}% attendance in a course to sit its exam.
-        </Text>
-        {loading ? (
+      <View style={styles.header}>
+        <ScreenHeader title="Exam clearance" fallback="/(student)" />
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        {isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
-        ) : failed ? (
-          <EmptyState title="Could not load clearance" message="Check your connection and try again." />
         ) : rows.length === 0 ? (
-          <EmptyState title="Nothing to show yet" message="Clearance appears once you have registered courses and attended classes." />
+          <EmptyState title="Nothing to show yet" message="Clearance appears once your registered courses have held classes." />
         ) : (
           <>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
-              <Ring percent={average} size={88} />
-              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Average across {rows.length} courses</Text>
+            <View style={[styles.summary, { backgroundColor: colors.hero }]}>
+              <Text style={[styles.summaryLabel, { color: colors.heroMuted }]}>This semester</Text>
+              <Text style={[styles.summaryTitle, { color: colors.heroText }]}>
+                {cleared} of {rows.length} course{rows.length > 1 ? 's' : ''} cleared
+              </Text>
+              <View style={styles.bars}>
+                {rows.map((r, i) => (
+                  <View key={r.course.id} style={[styles.bar, { backgroundColor: i < cleared ? colors.primary : '#363223' }]} />
+                ))}
+              </View>
+              <Text style={[styles.summaryNote, { color: colors.heroMuted }]}>
+                The limit is {ATTENDANCE_LIMIT}% attendance in each course.
+              </Text>
             </View>
-            {message ? <Text style={[styles.message, { color: colors.warning }]}>{message}</Text> : null}
-            {rows.map((c, i) => {
-              const pct = Math.round(c.attendance_percentage || 0);
-              const cleared = c.status === 'CLEARED' || pct >= ATTENDANCE_LIMIT;
-              return (
-                <View key={c.id ?? i} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 12 }]}>
-                  <View style={styles.rowBetween}>
+            <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {rows.map((r, i) => {
+                const gap = r.pct - r.limit;
+                const Icon = r.cleared ? CircleCheck : CircleAlert;
+                return (
+                  <View key={r.course.id} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                    <Icon size={26} color={r.cleared ? colors.success : colors.warning} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.code, { color: colors.text }]}>{c.course_code}</Text>
-                      <Text style={[styles.name, { color: colors.textSecondary }]} numberOfLines={1}>
-                        {c.course_name}
+                      <Text style={[styles.code, { color: colors.text }]}>
+                        {r.course.code} · {r.course.name}
+                      </Text>
+                      <Text style={[styles.gap, { color: r.cleared ? colors.success : colors.warning }]}>
+                        {gap === 0 ? 'Exactly at the limit' : `${Math.abs(gap)} points ${gap > 0 ? 'above' : 'below'} the limit`}
                       </Text>
                     </View>
-                    <StatusPill label={cleared ? 'Cleared' : 'Not cleared'} tone={cleared ? 'success' : 'warning'} />
+                    <Text style={[styles.pct, { color: colors.text }]}>{r.pct}%</Text>
                   </View>
-                  <ProgressBar percent={pct} warn={!cleared} />
-                  <Text style={[styles.name, { color: colors.textMuted }]}>{pct}% attendance</Text>
-                  {cleared && c.id ? (
-                    <Button title="Get certificate" variant="outline" size="sm" onPress={() => certificate(String(c.id))} loading={busyId === String(c.id)} />
-                  ) : null}
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
+            <Text style={[styles.note, { color: colors.textMuted }]}>
+              Clearance is worked out from your verified check-ins. If a check-in is missing, ask your lecturer for a manual
+              check-in.
+            </Text>
           </>
         )}
       </ScrollView>
@@ -100,12 +94,17 @@ export default function ExamClearanceScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  title: { fontSize: 28, letterSpacing: -0.5, fontFamily: Fonts.lexend.extraBold },
-  sub: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.lexend.regular },
-  card: { borderRadius: radius.card, borderWidth: 1, padding: 16 },
-  cardTitle: { fontSize: 16, fontFamily: Fonts.lexend.bold },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  code: { fontSize: 16, fontFamily: Fonts.lexend.bold },
-  name: { fontSize: 13, fontFamily: Fonts.lexend.regular },
-  message: { fontSize: 14, fontFamily: Fonts.lexend.medium },
+  header: { paddingHorizontal: 24 },
+  summary: { marginTop: 12, borderRadius: radius.hero, padding: 20 },
+  summaryLabel: { fontSize: 14, fontFamily: Fonts.lexend.regular },
+  summaryTitle: { marginTop: 4, fontSize: 26, fontFamily: Fonts.lexend.bold },
+  bars: { flexDirection: 'row', gap: 6, marginTop: 14 },
+  bar: { flex: 1, height: 8, borderRadius: radius.pill },
+  summaryNote: { marginTop: 12, fontSize: 13, fontFamily: Fonts.lexend.regular },
+  list: { marginTop: 16, borderWidth: 1, borderRadius: radius.card },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  code: { fontSize: 15, fontFamily: Fonts.lexend.semiBold },
+  gap: { marginTop: 3, fontSize: 13, fontFamily: Fonts.lexend.regular },
+  pct: { fontSize: 16, fontFamily: Fonts.lexend.bold },
+  note: { marginTop: 14, fontSize: 13, lineHeight: 20, fontFamily: Fonts.lexend.regular },
 });

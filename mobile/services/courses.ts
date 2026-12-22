@@ -32,6 +32,15 @@ export const coursesService = {
   search: async (code: string): Promise<any> => {
     return apiClient.get(API_ENDPOINTS.COURSES.SEARCH, { code });
   },
+  addRep: async (courseId: string, studentId: string): Promise<any> => {
+    return apiClient.post(`${API_ENDPOINTS.COURSES.GET(courseId)}reps/`, { student_id: studentId });
+  },
+  removeRep: async (courseId: string, studentId: string): Promise<any> => {
+    return apiClient.delete(`${API_ENDPOINTS.COURSES.GET(courseId)}reps/?student_id=${studentId}`);
+  },
+  getMemberships: async (courseId: string): Promise<any> => {
+    return apiClient.get(`${API_ENDPOINTS.COURSES.GET(courseId)}memberships/`);
+  },
   register: async (courseId: string): Promise<any> => {
     return apiClient.post(API_ENDPOINTS.COURSES.REGISTER(courseId));
   },
