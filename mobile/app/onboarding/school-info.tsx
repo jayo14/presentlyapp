@@ -11,7 +11,7 @@ import { Sheet } from '@/components/Sheet';
 import { AuthScreen } from '@/components/AuthScreen';
 import Fonts from '@/constants/fonts';
 
-type Option = { id: string; name: string };
+type Option = { id: string; name: string; detail?: string; short?: string };
 
 const asArray = (payload: any): any[] => {
   if (Array.isArray(payload)) return payload;
@@ -25,6 +25,8 @@ const toOptions = (rows: any[], nameKeys: string[], fallback: string): Option[] 
   rows.map((item) => ({
     id: String(item.id),
     name: nameKeys.map((k) => item[k]).find(Boolean) || fallback,
+    short: item.short_name || item.abbreviation || undefined,
+    detail: [item.short_name || item.abbreviation, item.city].filter(Boolean).join(' · ') || undefined,
   }));
 
 function Select({
@@ -66,6 +68,7 @@ function PickerSheet({
   options,
   loading,
   selectedId,
+  searchHint = 'Search',
   onSelect,
   onClose,
 }: {
@@ -74,12 +77,13 @@ function PickerSheet({
   options: Option[];
   loading: boolean;
   selectedId?: string;
+  searchHint?: string;
   onSelect: (o: Option) => void;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
-  const shown = options.filter((o) => o.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = options.filter((o) => `${o.name} ${o.short ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   const close = () => {
     setQuery('');
@@ -92,7 +96,7 @@ function PickerSheet({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search"
+          placeholder={searchHint}
           placeholderTextColor={colors.textMuted}
           style={[styles.search, { backgroundColor: colors.input, borderColor: colors.border, color: colors.text }]}
         />
@@ -115,7 +119,10 @@ function PickerSheet({
               }}
               accessibilityRole="button"
             >
-              <Text style={[styles.optionText, { color: colors.text }]}>{item.name}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionText, { color: colors.text }]}>{item.name}</Text>
+                {item.detail ? <Text style={[styles.detail, { color: colors.textMuted }]}>{item.detail}</Text> : null}
+              </View>
               {item.id === selectedId ? <Check size={20} color={colors.goldInk} /> : null}
             </TouchableOpacity>
           )}
@@ -154,7 +161,7 @@ export default function SchoolInfoScreen() {
     setListLoading(true);
     api.institutions
       .list()
-      .then((res: any) => setSchools(toOptions(asArray(res), ['name', 'institution_name'], 'Unnamed institution')))
+      .then((res: any) => setSchools(toOptions(asArray(res), ['full_name', 'name', 'institution_name'], 'Unnamed institution')))
       .catch(() => setError('Could not load schools. Check your connection and try again.'))
       .finally(() => setListLoading(false));
   }, [user]);
@@ -276,7 +283,8 @@ export default function SchoolInfoScreen() {
 
       <PickerSheet
         visible={open === 'school'}
-        title="Select your school"
+        title="School"
+        searchHint="Search by full name or short name"
         options={schools}
         loading={listLoading && schools.length === 0}
         selectedId={school?.id}
@@ -346,8 +354,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 12,
   },
+  detail: {
+    fontSize: 13,
+    fontFamily: Fonts.lexend.regular,
+  },
   optionText: {
-    flex: 1,
     fontSize: 16,
     fontFamily: Fonts.lexend.medium,
   },
