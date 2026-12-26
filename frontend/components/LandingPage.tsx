@@ -385,19 +385,21 @@ const LandingPage: React.FC = () => {
 
         <section className="px-4 pb-4 pt-12">
           <div className={`relative mx-auto max-w-[1400px] overflow-hidden rounded-[2.5rem] ${dark} px-6 pt-16 md:px-16 md:pt-24`}>
-            <div className="relative z-10 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+            <img src="/images/landing/lecture-hall.jpg" alt="A student in a red beanie takes notes at a laptop in an empty tiered lecture hall" className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" loading="lazy" />
+            <div className="absolute inset-0 bg-[#1B1811]/70" />
+            <div className={`${glass} relative z-10 flex flex-col gap-8 rounded-[2rem] p-6 md:flex-row md:items-end md:justify-between md:p-10`}>
               <div>
                 <h2 className={`${display} max-w-[640px] text-4xl font-bold leading-[1.02] tracking-[-0.03em] md:text-6xl`}>
                   Run it in one class <span className={serif}>first</span>
                 </h2>
-                <p className="mt-5 max-w-[460px] text-lg text-[#D9D2BD]">Open a session, share the code, and see the register fill in.</p>
+                <p className="mt-5 max-w-[460px] text-lg text-[#D9D2BD]">Open a session, share the code, and watch the register fill.</p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link to="/register" className={yellow}>Start free <ArrowUpRight size={18} /></Link>
-                <a href={DEMO} className={`${pill} border border-[#FBF9F4]/30 text-[#FBF9F4]`}>Request a demo</a>
+                <a href={DEMO} className={`${pill} border border-white/40 bg-white/10 text-[#FBF9F4] backdrop-blur-md hover:bg-white/20`}>Request a demo</a>
               </div>
             </div>
-            <p aria-hidden="true" className={`${display} mt-12 select-none text-center text-[24vw] font-extrabold leading-[0.78] tracking-[-0.05em] text-[#F9C406] md:mt-20 md:text-[19vw]`} style={{ marginBottom: '-0.06em' }}>Presently</p>
+            <p aria-hidden="true" className={`${display} relative z-10 mt-12 select-none text-center text-[19.5vw] font-extrabold leading-[0.78] tracking-[-0.05em] text-[#F9C406] md:mt-20 md:text-[19vw]`} style={{ marginBottom: '-0.06em' }}>Presently</p>
           </div>
         </section>
       </main>
