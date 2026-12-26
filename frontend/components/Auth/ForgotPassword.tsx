@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Mail, ArrowLeft, Lock, X, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { Mail, X, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useRequestPasswordReset } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SEO } from '../SEO';
+import { AuthShell, AuthTitleAccent, authInputIcon, authLabel, authPrimary } from './AuthShell';
 import { toast } from 'sonner';
 
 type PageState = 'form' | 'sent' | 'error';
@@ -85,143 +86,109 @@ export const ForgotPassword: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text flex flex-col items-center justify-center p-4 relative">
+    <AuthShell
+      variant="hall"
+      title={<>Reset your <AuthTitleAccent>password</AuthTitleAccent></>}
+      subtitle="Enter your registered email address and we'll send you a secure link to reset your password."
+    >
       <SEO
         title="Forgot Password | Presently"
         description="Reset your Presently password to regain access to your account."
       />
 
-      <button
-        onClick={() => navigate(-1)}
-        className="absolute top-6 left-6 text-textMuted hover:text-text flex items-center gap-2 transition-colors"
-        aria-label="Go back"
-      >
-        <ArrowLeft size={20} />
-      </button>
-
-      <div className="w-full max-w-md">
-        {/* Icon + Title */}
-        <div className="mb-8 text-center flex flex-col items-center">
-          <div className="w-24 h-24 rounded-full bg-primaryContainer flex items-center justify-center mb-6">
-            <Lock size={48} className="text-on-primary-fixed" strokeWidth={2.5} />
-          </div>
-          <h2 className="font-headline text-4xl font-bold text-text mb-2">Reset Password</h2>
-          <p className="text-textMuted text-center leading-relaxed">
-            Enter your registered university email address and we'll send you a secure link to reset your password.
-          </p>
-        </div>
-
-        <div className="skeuo-card p-8 shadow-2xl">
-          {pageState === 'form' && (
-            <form onSubmit={handleSubmit}>
-              <div className="flex flex-col gap-6">
-                <div>
-                  <label className="block text-sm font-bold text-foreground/80 mb-2 tracking-wide px-1">University Email</label>
-                  <div className="relative group">
-                    <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-sungold transition-colors z-10" />
-                    <input
-                      type="email"
-                      placeholder="name@university.edu"
-                      required
-                      value={email}
-                      onChange={handleEmailChange}
-                      disabled={requestPasswordResetMutation.isPending}
-                      className={[
-                        'w-full h-14 pl-12 pr-12 bg-background/50 border rounded-2xl text-foreground placeholder-muted-foreground',
-                        'focus:outline-none focus:ring-1 transition-all',
-                        emailError
-                          ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
-                          : 'border-foreground/10 focus:border-sungold focus:ring-sungold',
-                        'disabled:opacity-50',
-                      ].join(' ')}
-                    />
-                    {email && !requestPasswordResetMutation.isPending && (
-                      <button
-                        type="button"
-                        onClick={clearEmail}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors z-10"
-                        aria-label="Clear email"
-                      >
-                        <X size={20} />
-                      </button>
-                    )}
-                  </div>
-                  {emailError && (
-                    <div className="flex items-center gap-1.5 mt-2 text-red-500 text-xs px-1">
-                      <AlertCircle size={14} />
-                      <span>{emailError}</span>
-                    </div>
-                  )}
-                </div>
-
+      {pageState === 'form' && (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <div>
+            <label htmlFor="forgot-email" className={authLabel}>Email address</label>
+            <div className="relative">
+              <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+              <input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@university.edu"
+                required
+                value={email}
+                onChange={handleEmailChange}
+                disabled={requestPasswordResetMutation.isPending}
+                aria-invalid={!!emailError}
+                className={`${authInputIcon} pr-12 disabled:opacity-50 ${emailError ? '!border-red-500 focus:!ring-red-500/30' : ''}`}
+              />
+              {email && !requestPasswordResetMutation.isPending && (
                 <button
-                  type="submit"
-                  disabled={requestPasswordResetMutation.isPending || !email || !!emailError || cooldownRemaining > 0}
-                  className="skeuo-button-gold w-full h-14 text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  type="button"
+                  onClick={clearEmail}
+                  className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-textMuted transition-colors hover:text-text"
+                  aria-label="Clear email"
                 >
-                  {requestPasswordResetMutation.isPending ? (
-                    <>
-                      <Loader2 size={20} className="animate-spin" />
-                      <span>Sending...</span>
-                    </>
-                  ) : cooldownRemaining > 0 ? (
-                    `Wait ${formatCooldown(cooldownRemaining)}`
-                  ) : (
-                    'Send Reset Link'
-                  )}
+                  <X size={20} />
                 </button>
-
-                <p className="text-center text-sm text-muted-foreground mt-2">
-                  Having trouble?{' '}
-                  <button
-                    type="button"
-                    onClick={() => window.open('mailto:support@getpresently.com.ng', '_blank')}
-                    className="text-sungold font-semibold hover:underline"
-                  >
-                    Contact Support
-                  </button>
-                </p>
-              </div>
-            </form>
-          )}
-
-          {pageState === 'sent' && (
-            <div className="flex flex-col items-center gap-6 text-center">
-              <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center">
-                <CheckCircle size={40} className="text-green-500" />
-              </div>
-              <div className="flex flex-col gap-2">
-                <h3 className="font-headline text-xl font-bold text-green-500">Link sent!</h3>
-                <p className="text-textMuted">Check your email for the password reset link.</p>
-              </div>
-              <button
-                onClick={handleReset}
-                className="text-primary font-bold hover:underline transition-colors"
-              >
-                Send to a different email
-              </button>
+              )}
             </div>
-          )}
+            {emailError && (
+              <div role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-red-500">
+                <AlertCircle size={14} />
+                <span>{emailError}</span>
+              </div>
+            )}
+          </div>
 
-          {pageState === 'error' && (
-            <div className="flex flex-col items-center gap-6 text-center">
-              <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center">
-                <AlertCircle size={40} className="text-red-500" />
-              </div>
-              <div className="flex flex-col gap-2">
-                <h3 className="font-headline text-xl font-bold text-error">Something went wrong</h3>
-                <p className="text-textMuted">We couldn't send the reset link. Please try again.</p>
-              </div>
-              <button
-                onClick={handleReset}
-                className="skeuo-button-gold w-full h-14 font-bold flex items-center justify-center"
-              >
-                Try Again
-              </button>
-            </div>
-          )}
+          <button
+            type="submit"
+            disabled={requestPasswordResetMutation.isPending || !email || !!emailError || cooldownRemaining > 0}
+            className={authPrimary}
+          >
+            {requestPasswordResetMutation.isPending ? (
+              <>
+                <Loader2 size={20} className="animate-spin" />
+                <span>Sending...</span>
+              </>
+            ) : cooldownRemaining > 0 ? (
+              `Wait ${formatCooldown(cooldownRemaining)}`
+            ) : (
+              'Send reset link'
+            )}
+          </button>
+
+          <p className="text-center text-sm text-textMuted">
+            Having trouble?{' '}
+            <a href="mailto:support@getpresently.com.ng" className="font-semibold text-text underline underline-offset-4">
+              Contact support
+            </a>
+          </p>
+        </form>
+      )}
+
+      {pageState === 'sent' && (
+        <div role="status" className="flex flex-col gap-5 rounded-[1.75rem] bg-surface-container p-6">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/15 text-green-600"><CheckCircle size={28} /></span>
+          <div>
+            <h2 className="font-['Bricolage_Grotesque'] text-2xl font-bold tracking-tight">Link sent</h2>
+            <p className="mt-1 text-textMuted">Check your email for the password reset link.</p>
+          </div>
+          <button type="button" onClick={handleReset} className="self-start font-semibold underline underline-offset-4">
+            Send to a different email
+          </button>
         </div>
-      </div>
-    </div>
+      )}
+
+      {pageState === 'error' && (
+        <div role="alert" className="flex flex-col gap-5 rounded-[1.75rem] bg-surface-container p-6">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/15 text-red-500"><AlertCircle size={28} /></span>
+          <div>
+            <h2 className="font-['Bricolage_Grotesque'] text-2xl font-bold tracking-tight">Something went wrong</h2>
+            <p className="mt-1 text-textMuted">We couldn't send the reset link. Please try again.</p>
+          </div>
+          <button type="button" onClick={handleReset} className={authPrimary}>Try again</button>
+        </div>
+      )}
+
+      <p className="mt-8 text-center text-sm text-textMuted">
+        Remembered it?{' '}
+        <button type="button" onClick={() => navigate('/login')} className="font-semibold text-text underline underline-offset-4">
+          Back to sign in
+        </button>
+      </p>
+    </AuthShell>
   );
 };
