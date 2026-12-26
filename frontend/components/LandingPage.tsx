@@ -405,7 +405,7 @@ const LandingPage: React.FC = () => {
       </main>
 
       <footer className="mx-auto flex max-w-[1400px] flex-col justify-between gap-4 px-6 py-8 text-sm text-[#4A4637] md:flex-row">
-        <p>© {new Date().getFullYear()} Presently · Lagos, Nigeria</p>
+        <p>© {new Date().getFullYear()} Presently · Lagos, Nigeria · Photos by <a href="https://www.pexels.com/@yankrukov/" className="underline">Yan Krukov</a> on Pexels</p>
         <div className="flex gap-6">
           <a href="mailto:support@getpresently.com.ng">Contact</a>
           <Link to="/privacy">Privacy</Link>
