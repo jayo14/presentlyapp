@@ -178,23 +178,44 @@ function Inked({ text }: { text: string }) {
   );
 }
 
+const glass = 'border border-white/30 bg-white/15 text-white shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl';
+
 function HeroStage() {
   const ref = useScrollProgress<HTMLDivElement>(1, 0.2);
   return (
-    <div ref={ref} className="mt-14 px-0 md:px-[calc(24px-var(--p,0)*24px)]" style={{ paddingInline: 'calc(24px - var(--p, 0) * 24px)' }}>
-      <div className="relative mx-auto flex h-[560px] max-w-[1400px] justify-center overflow-hidden bg-[#F9C406] md:h-[640px]" style={{ borderRadius: 'calc(48px - var(--p, 0) * 16px)' }}>
-        <div className="floating absolute left-1/2 top-12 -translate-x-1/2 sm:-translate-x-[115%]"><Phone className="scale-[0.8] sm:scale-100"><LiveMock /></Phone></div>
-        <div className="floating absolute left-1/2 top-24 hidden translate-x-[15%] [animation-delay:-3s] sm:block"><Phone className="scale-[0.8] sm:scale-100"><SuccessMock /></Phone></div>
-        <div className="absolute bottom-6 left-4 right-4 flex flex-col gap-3 md:bottom-10 md:left-12 md:right-auto md:w-[330px]">
-          <div className="flex items-start gap-3 rounded-3xl bg-[#FBF9F4] p-4 shadow-[0_18px_40px_rgba(27,24,17,0.18)]">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#B91C1C]"><TriangleAlert size={18} /></span>
+    <div ref={ref} className="mt-14" style={{ paddingInline: 'calc(24px - var(--p, 0) * 24px)' }}>
+      <div className="relative mx-auto h-[560px] max-w-[1400px] overflow-hidden bg-[#1B1811] md:h-[680px]" style={{ borderRadius: 'calc(48px - var(--p, 0) * 16px)' }}>
+        <img
+          src="/images/landing/hero-students.jpg"
+          alt="A smiling student in a red beanie checks his phone on a university staircase while classmates talk behind him"
+          className="absolute inset-0 h-full w-full object-cover object-[28%_30%]"
+          style={{ transform: 'scale(calc(1.12 - var(--p, 0) * 0.12))' }}
+        />
+        <div className="absolute inset-0 bg-[#1B1811]/20" />
+        <div className={`${glass} floating absolute right-4 top-6 w-[250px] rounded-3xl p-4 md:right-10 md:top-10 md:w-[300px]`}>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#15803D]"><Check size={22} /></span>
             <div>
-              <p className="text-sm font-bold">Flagged for review</p>
-              <p className="text-[13px] leading-snug text-[#4A4637]">Checked in from outside the venue boundary.</p>
+              <p className="text-sm font-bold">You are checked in</p>
+              <p className="text-[13px] text-white/80">CSC 301 · LT‑02 · Location verified</p>
             </div>
           </div>
         </div>
-        <p className="absolute right-5 top-4 text-xs font-medium text-[#1B1811]/60">Illustrative screens</p>
+        <div className={`${glass} absolute bottom-6 left-4 right-4 rounded-3xl p-4 md:bottom-10 md:left-10 md:right-auto md:w-[340px]`}>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#B91C1C]"><TriangleAlert size={18} /></span>
+            <div>
+              <p className="text-sm font-bold">Flagged for review</p>
+              <p className="text-[13px] leading-snug text-white/80">Checked in from outside the venue boundary.</p>
+            </div>
+          </div>
+        </div>
+        <div className={`${glass} floating absolute bottom-6 right-10 hidden w-[220px] rounded-3xl p-4 [animation-delay:-3s] md:block md:bottom-10`}>
+          <p className="text-xs text-white/80">Checked in</p>
+          <p className="text-3xl font-extrabold">86 <span className="text-sm font-medium text-white/80">of 142</span></p>
+          <div className="mt-2 h-1.5 rounded-full bg-white/25"><div className="h-full w-[61%] rounded-full bg-[#F9C406]" /></div>
+        </div>
+        <p className="absolute left-5 top-4 rounded-full bg-black/30 px-3 py-1 text-xs font-medium text-white backdrop-blur-md md:left-10 md:top-6">Illustrative screens</p>
       </div>
     </div>
   );
