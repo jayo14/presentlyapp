@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, ClipboardPaste, Loader2 } from 'lucide-react';
+import { ClipboardPaste, Loader2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SEO } from '../SEO';
+import { AuthShell, AuthTitleAccent, authPrimary } from './AuthShell';
 import { useVerifyEmailOTP, useResendEmailVerification } from '../../hooks/useAuth';
 import { Haptics } from '@capacitor/haptics';
 
@@ -125,107 +126,80 @@ export const OTPVerification: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text flex flex-col items-center justify-center p-4 relative">
+    <AuthShell
+      variant="students"
+      title={<>Verify your <AuthTitleAccent>{email ? 'email' : 'phone'}</AuthTitleAccent></>}
+      subtitle={
+        <>
+          Enter the 6-digit code we sent to{' '}
+          <span className="font-semibold text-text">{email || formatPhoneDisplay(phone)}</span>
+        </>
+      }
+    >
       <SEO title="OTP Verification | Presently" />
 
-      <button
-        onClick={() => navigate(-1)}
-        className="absolute top-6 left-6 text-textMuted hover:text-text transition-colors"
-        aria-label="Go back"
-      >
-        <ArrowLeft size={20} />
-      </button>
+      <div className="mb-4 flex justify-between gap-2" onPaste={handlePaste}>
+        {otp.map((digit, index) => (
+          <input
+            key={index}
+            ref={(el) => (inputRefs.current[index] = el)}
+            type="text"
+            inputMode="numeric"
+            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+            maxLength={1}
+            value={digit}
+            onChange={(e) => handleChange(index, e.target.value)}
+            onKeyDown={(e) => handleKeyDown(index, e)}
+            className={[
+              'h-14 w-full min-w-0 rounded-2xl border bg-surface text-center text-2xl font-bold text-text',
+              'transition focus:outline-none focus:ring-2 focus:ring-primary/30',
+              digit ? 'border-primary' : 'border-outline focus:border-primary',
+            ].join(' ')}
+            aria-label={`OTP digit ${index + 1}`}
+          />
+        ))}
+      </div>
 
-      <div className="w-full max-w-md skeuo-card p-6 md:p-8 shadow-xl">
-        {/* Header */}
-        <div className="mb-10 text-center">
-          <h1 className="font-headline text-4xl font-bold text-text mb-4">
-            Verify your {email ? 'email' : 'phone number'}
-          </h1>
-          <p className="text-textMuted mb-2">Enter the 6-digit code we sent to</p>
-          <p className="text-primary font-medium">{email || formatPhoneDisplay(phone)}</p>
-        </div>
-
-        {/* OTP Inputs */}
-        <div className="flex flex-wrap gap-2 justify-center mb-4" onPaste={handlePaste}>
-          {otp.map((digit, index) => (
-            <input
-              key={index}
-              ref={(el) => (inputRefs.current[index] = el)}
-              type="text"
-              inputMode="numeric"
-              maxLength={1}
-              value={digit}
-              onChange={(e) => handleChange(index, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(index, e)}
-              className={[
-                'w-11 h-12 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-bold',
-                'bg-surfaceLow border text-text rounded-xl',
-                'transition-all focus:outline-none focus:ring-2 focus:ring-primary',
-                digit ? 'border-primary' : 'border-outline focus:border-primary',
-              ].join(' ')}
-              aria-label={`OTP digit ${index + 1}`}
-            />
-          ))}
-        </div>
-
-        <div className="flex justify-center mb-8">
+      <div className="mb-6 flex items-center justify-between text-sm">
+        <button
+          type="button"
+          onClick={handlePasteFromClipboard}
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-outline px-4 font-semibold transition hover:bg-surface-container"
+        >
+          <ClipboardPaste size={16} />
+          Paste code
+        </button>
+        {!canResend ? (
+          <span className="text-textMuted">Resend in {formatCountdown()}s</span>
+        ) : (
           <button
             type="button"
-            onClick={handlePasteFromClipboard}
-            className="skeuo-button h-10 px-4 inline-flex items-center gap-2"
+            onClick={handleResend}
+            disabled={resendMutation.isPending}
+            className="inline-flex items-center gap-2 font-semibold underline underline-offset-4 disabled:opacity-50"
           >
-            <ClipboardPaste size={16} />
-            Paste code
+            {resendMutation.isPending && <Loader2 size={16} className="animate-spin" />}
+            Resend code
           </button>
-        </div>
-
-        {/* Timer */}
-        <div className="flex items-center justify-center gap-4 mb-8">
-          {!canResend ? (
-            <div className="flex items-center gap-2 text-textMuted text-sm">
-              <div className="w-8 h-8 rounded-full border-outline border shadow-sm flex items-center justify-center text-xs font-bold text-primary">
-                {formatCountdown()}
-              </div>
-              <span>Resend code in {formatCountdown()}s</span>
-            </div>
-          ) : (
-            <button
-              onClick={handleResend}
-              disabled={resendMutation.isPending}
-              className="text-primary font-medium hover:underline disabled:opacity-50 flex items-center gap-2"
-            >
-              {resendMutation.isPending && <Loader2 size={16} className="animate-spin" />}
-              Resend Code
-            </button>
-          )}
-        </div>
-
-        {/* Error Display */}
-        {verifyMutation.isError && (
-          <div className="p-3 bg-red-100 dark:bg-red-950/40 border border-red-500 rounded-lg mb-4">
-            <p className="text-sm text-red-700 dark:text-red-300 text-center">
-              Invalid code. Please try again.
-            </p>
-          </div>
         )}
-
-        {/* Verify Button */}
-        <button
-          onClick={handleVerify}
-          disabled={!isOtpComplete || verifyMutation.isPending}
-          className="skeuo-button-gold w-full h-14 text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          {verifyMutation.isPending ? (
-            <>
-              <Loader2 size={20} className="animate-spin" />
-              <span>Verifying...</span>
-            </>
-          ) : (
-            'Verify Code'
-          )}
-        </button>
       </div>
-    </div>
+
+      {verifyMutation.isError && (
+        <div role="alert" className="mb-4 rounded-2xl border border-red-500/40 bg-red-500/10 p-3">
+          <p className="text-center text-sm text-red-600">Invalid code. Please try again.</p>
+        </div>
+      )}
+
+      <button type="button" onClick={handleVerify} disabled={!isOtpComplete || verifyMutation.isPending} className={authPrimary}>
+        {verifyMutation.isPending ? (
+          <>
+            <Loader2 size={20} className="animate-spin" />
+            <span>Verifying...</span>
+          </>
+        ) : (
+          'Verify code'
+        )}
+      </button>
+    </AuthShell>
   );
 };
