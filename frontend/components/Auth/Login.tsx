@@ -171,12 +171,12 @@ export const Login: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between text-sm">
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 cursor-pointer accent-primary"
+              className="h-5 w-5 min-h-0 min-w-0 cursor-pointer accent-primary"
             />
             <span className="font-medium text-textMuted">Remember me</span>
           </label>

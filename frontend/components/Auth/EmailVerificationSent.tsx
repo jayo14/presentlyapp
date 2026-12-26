@@ -79,7 +79,7 @@ export const EmailVerificationSent: React.FC = () => {
       subtitle={
         <>
           We've sent a verification link to{' '}
-          <span className="font-semibold text-text">{user?.email}</span>. Click it to confirm your account and open Presently.
+          {user?.email ? <span className="font-semibold text-text">{user.email}</span> : 'your email address'}. Click it to confirm your account and open Presently.
         </>
       }
     >
@@ -131,7 +131,7 @@ export const EmailVerificationSent: React.FC = () => {
 
       <div className="mt-8 border-t border-outline pt-5 text-center text-sm text-textMuted">
         <p>Didn't receive it? Check your spam folder or try resending.</p>
-        <p className="mt-2 inline-flex items-center gap-2">
+        <p className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-2">
           <HelpCircle size={16} />
           Having trouble?{' '}
           <a href="mailto:support@getpresently.com.ng" className="font-semibold text-text underline underline-offset-4">
