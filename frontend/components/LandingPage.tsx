@@ -242,7 +242,7 @@ const LandingPage: React.FC = () => {
       />
 
       <header className="fixed inset-x-0 top-4 z-30 px-4">
-        <div className="mx-auto flex h-14 max-w-[960px] items-center justify-between rounded-full bg-[#FBF9F4]/90 pl-5 pr-2 shadow-[0_8px_30px_rgba(27,24,17,0.08)] backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[960px] items-center justify-between rounded-full border border-white/60 bg-[#FBF9F4]/70 pl-5 pr-2 shadow-[0_8px_30px_rgba(27,24,17,0.1)] backdrop-blur-xl backdrop-saturate-150">
           <Link to="/" className={`${display} flex items-center gap-2 text-lg font-extrabold tracking-tight`}>
             <img src="/logo.webp" alt="" className="h-7 w-auto" />
             Presently
