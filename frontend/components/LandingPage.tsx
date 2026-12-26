@@ -178,7 +178,7 @@ function Inked({ text }: { text: string }) {
   );
 }
 
-const glass = 'border border-white/30 bg-white/15 text-white shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl';
+const glass = 'border border-white/30 bg-black/25 text-white shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150';
 
 function HeroStage() {
   const ref = useScrollProgress<HTMLDivElement>(1, 0.2);
