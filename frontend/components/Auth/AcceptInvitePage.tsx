@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, Lock, Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { SEO } from '../SEO';
+import { AuthShell, AuthTitleAccent, authInputIcon, authLabel, authPrimary } from './AuthShell';
 import { staffApi } from '../../services/api/staff';
 
 type PageState = 'form' | 'loading' | 'success' | 'error';
@@ -61,111 +62,70 @@ export const AcceptInvitePage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background text-text flex flex-col items-center justify-center p-4">
-      <SEO title="Accept Staff Invitation | Presently" description="Accept your staff invitation and set a password to get started." />
+  const heading = {
+    form: { title: <>Accept your <AuthTitleAccent>invitation</AuthTitleAccent></>, subtitle: 'Set a password to activate your staff account.' },
+    loading: { title: <>Setting <AuthTitleAccent>up</AuthTitleAccent></>, subtitle: 'Setting up your account…' },
+    success: { title: <>You're all <AuthTitleAccent>set</AuthTitleAccent></>, subtitle: 'Your staff account has been activated. Redirecting you to the dashboard…' },
+    error: { title: <>Invalid <AuthTitleAccent>invitation</AuthTitleAccent></>, subtitle: 'Please contact your administrator for a new invitation link.' },
+  }[pageState];
 
-      <div className="w-full max-w-md">
-        {/* Logo / brand */}
-        <div className="mb-8 text-center">
-          <span className="font-headline text-3xl font-bold text-primary">Presently</span>
-          <p className="text-textMuted mt-1 text-sm">Staff Invitation</p>
-        </div>
-
-        <div className="skeuo-card p-6 md:p-8 shadow-2xl">
-          {pageState === 'loading' && (
-            <div className="flex flex-col items-center gap-4 py-8">
-              <Loader2 className="w-10 h-10 animate-spin text-primary" />
-              <p className="text-textMuted">Setting up your account…</p>
-            </div>
-          )}
-
-          {pageState === 'success' && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <CheckCircle2 className="w-12 h-12 text-green-500" />
-              <h2 className="font-headline text-2xl font-bold text-text">You're all set!</h2>
-              <p className="text-textMuted text-sm">Your staff account has been activated. Redirecting you to the dashboard…</p>
-            </div>
-          )}
-
-          {pageState === 'error' && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <XCircle className="w-12 h-12 text-red-500" />
-              <h2 className="font-headline text-2xl font-bold text-text">Invalid Invitation</h2>
-              <p className="text-sm text-red-500">{errorMessage}</p>
-              <p className="text-textMuted text-xs">Please contact your administrator for a new invitation link.</p>
-            </div>
-          )}
-
-          {pageState === 'form' && (
-            <>
-              <div className="mb-6 text-center">
-                <h1 className="font-headline text-2xl font-bold text-text mb-2">Accept Staff Invitation</h1>
-                <p className="text-textMuted text-sm">Set a password to activate your staff account.</p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-                {/* Password */}
-                <div>
-                  <label className="block text-sm font-bold text-text/80 mb-2 tracking-wide">Password</label>
-                  <div className="relative">
-                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted z-10" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-14 pl-11 pr-11 bg-surfaceLow border border-outline rounded-2xl text-text placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors z-10"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password */}
-                <div>
-                  <label className="block text-sm font-bold text-text/80 mb-2 tracking-wide">Confirm Password</label>
-                  <div className="relative">
-                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted z-10" />
-                    <input
-                      type={showConfirm ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      required
-                      minLength={8}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full h-14 pl-11 pr-11 bg-surfaceLow border border-outline rounded-2xl text-text placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm(!showConfirm)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors z-10"
-                      aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="skeuo-button-gold w-full h-14 text-lg font-bold flex items-center justify-center gap-2 mt-2"
-                >
-                  Activate Account
-                </button>
-              </form>
-            </>
-          )}
-        </div>
+  const passwordField = (id: string, label: string, value: string, setValue: (v: string) => void, visible: boolean, toggle: () => void) => (
+    <div>
+      <label htmlFor={id} className={authLabel}>{label}</label>
+      <div className="relative">
+        <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          autoComplete="new-password"
+          placeholder="••••••••"
+          required
+          minLength={8}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className={`${authInputIcon} pr-12`}
+        />
+        <button
+          type="button"
+          onClick={toggle}
+          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-textMuted transition-colors hover:text-primary"
+          aria-label={visible ? 'Hide password' : 'Show password'}
+        >
+          {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+        </button>
       </div>
     </div>
+  );
+
+  return (
+    <AuthShell variant="hall" title={heading.title} subtitle={heading.subtitle}>
+      <SEO title="Accept Staff Invitation | Presently" description="Accept your staff invitation and set a password to get started." />
+
+      {pageState === 'loading' && (
+        <div role="status" className="flex items-center gap-3 text-textMuted">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <span>Setting up your account…</span>
+        </div>
+      )}
+
+      {pageState === 'success' && (
+        <span role="status" className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/15"><CheckCircle2 className="h-9 w-9 text-green-600" /></span>
+      )}
+
+      {pageState === 'error' && (
+        <div role="alert" className="flex flex-col gap-4">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15"><XCircle className="h-9 w-9 text-red-500" /></span>
+          <p className="text-sm text-red-600">{errorMessage}</p>
+        </div>
+      )}
+
+      {pageState === 'form' && (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          {passwordField('invite-password', 'Password', password, setPassword, showPassword, () => setShowPassword(!showPassword))}
+          {passwordField('invite-confirm', 'Confirm password', confirmPassword, setConfirmPassword, showConfirm, () => setShowConfirm(!showConfirm))}
+          <button type="submit" className={authPrimary}>Activate account</button>
+        </form>
+      )}
+    </AuthShell>
   );
 };
