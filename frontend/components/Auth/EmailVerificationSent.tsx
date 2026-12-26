@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Logo } from '../Logo';
-import { Mail, ArrowLeft, ExternalLink, HelpCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { Mail, ExternalLink, HelpCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser, useSendVerificationOTP } from '../../hooks/useAuth';
 import { toast } from 'sonner';
+import { AuthShell, AuthTitleAccent, authPrimary, authSecondary } from './AuthShell';
 
 const VERIFICATION_POLL_INTERVAL = 10000;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -73,102 +73,72 @@ export const EmailVerificationSent: React.FC = () => {
     date ? date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-text flex items-center justify-center p-4 relative">
-      <button
-        onClick={() => navigate(-1)}
-        className="absolute top-8 left-8 flex items-center gap-2 text-textMuted hover:text-text transition-colors"
-        aria-label="Go back"
-      >
-        <ArrowLeft size={18} /> Back
-      </button>
-
-      <div className="w-full max-w-2xl">
-        <div className="mb-8 text-center flex flex-col items-center">
-          <Logo className="justify-center mb-8 text-2xl" />
-
-          <div className="mb-6 p-6 rounded-full bg-[#FFD700]/10">
-            <Mail size={48} color="#FFD700" />
+    <AuthShell
+      variant="students"
+      title={<>Check your <AuthTitleAccent>inbox</AuthTitleAccent></>}
+      subtitle={
+        <>
+          We've sent a verification link to{' '}
+          <span className="font-semibold text-text">{user?.email}</span>. Click it to confirm your account and open Presently.
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {emailProvider ? (
+          <button type="button" onClick={() => window.open(emailProvider.url, '_blank')} className={authPrimary}>
+            <Mail size={18} />
+            Open {emailProvider.name}
+            <ExternalLink size={16} />
+          </button>
+        ) : (
+          <div className={`${authPrimary} cursor-not-allowed opacity-60`}>
+            <Mail size={18} />
+            Check your inbox
           </div>
+        )}
 
-          <h2 className="font-headline text-2xl font-bold text-text mb-3">Verify your Email</h2>
-          <p className="text-[#a1a1aa] text-base leading-relaxed max-w-xl mb-4">
-            We've sent a verification link to your university email address.
-            Please click the link to confirm your account and access Presently.
-          </p>
-          <p className="text-[#FFD700] font-semibold text-lg">{user?.email}</p>
-        </div>
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resendCooldown > 0 || sendVerificationMutation.isPending}
+          className={authSecondary}
+        >
+          {sendVerificationMutation.isPending ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : sendVerificationMutation.isSuccess && resendCooldown === 0 ? (
+            <>
+              <CheckCircle size={18} />
+              Email sent
+            </>
+          ) : resendCooldown > 0 ? (
+            `Resend email (${resendCooldown}s)`
+          ) : (
+            'Resend verification email'
+          )}
+        </button>
 
-        <div className="bg-[#18181b] border border-[#27272a] p-6 md:p-8 rounded-2xl shadow-lg">
-          <div className="flex flex-col gap-4">
-            {/* Primary Action */}
-            {emailProvider ? (
-              <button
-                onClick={() => window.open(emailProvider.url, '_blank')}
-                className="w-full h-12 bg-[#FFD700] text-[#09090b] rounded-full font-bold flex items-center justify-center gap-2 hover:bg-[#FFE44D] transition-all"
-              >
-                <Mail size={18} />
-                Open {emailProvider.name}
-                <ExternalLink size={16} />
-              </button>
-            ) : (
-              <div className="w-full h-12 bg-[#FFD700]/50 text-[#09090b] rounded-full font-bold flex items-center justify-center gap-2 cursor-not-allowed opacity-60">
-                <Mail size={18} />
-                Check Inbox
-              </div>
-            )}
+        {lastSentTime && (
+          <p className="text-center text-sm text-textMuted">Last sent: {formatLastSentTime(lastSentTime)}</p>
+        )}
 
-            {/* Resend */}
-            <button
-              onClick={handleResend}
-              disabled={resendCooldown > 0 || sendVerificationMutation.isPending}
-              className="w-full h-12 bg-[#27272a] border border-[#3f3f46] text-text rounded-full font-medium flex items-center justify-center gap-2 hover:bg-[#3f3f46] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {sendVerificationMutation.isPending ? (
-                <Loader2 size={18} className="animate-spin" />
-              ) : sendVerificationMutation.isSuccess && resendCooldown === 0 ? (
-                <>
-                  <CheckCircle size={18} />
-                  Email Sent!
-                </>
-              ) : resendCooldown > 0 ? (
-                `Resend Email (${resendCooldown}s)`
-              ) : (
-                'Resend Verification Email'
-              )}
-            </button>
-
-            {lastSentTime && (
-              <p className="text-[#a1a1aa] text-sm text-center">
-                Last sent: {formatLastSentTime(lastSentTime)}
-              </p>
-            )}
-
-            {isPolling && (
-              <div className="flex items-center justify-center gap-2 text-[#a1a1aa] text-sm pt-2">
-                <Loader2 size={16} className="animate-spin" />
-                <span>Checking verification status...</span>
-              </div>
-            )}
-
-            <div className="pt-4 border-t border-[#27272a]">
-              <div className="flex items-center justify-center gap-2 text-[#a1a1aa] text-sm">
-                <HelpCircle size={16} />
-                <span>Having trouble?</span>
-                <button
-                  onClick={() => (window.location.href = 'mailto:support@getpresently.com.ng')}
-                  className="text-[#FFD700] font-medium hover:underline"
-                >
-                  Contact Support
-                </button>
-              </div>
-            </div>
+        {isPolling && (
+          <div role="status" className="flex items-center justify-center gap-2 pt-1 text-sm text-textMuted">
+            <Loader2 size={16} className="animate-spin" />
+            <span>Checking verification status...</span>
           </div>
-        </div>
+        )}
+      </div>
 
-        <p className="mt-6 text-center text-[#a1a1aa] text-sm">
-          Didn't receive the email? Check your spam folder or try resending.
+      <div className="mt-8 border-t border-outline pt-5 text-center text-sm text-textMuted">
+        <p>Didn't receive it? Check your spam folder or try resending.</p>
+        <p className="mt-2 inline-flex items-center gap-2">
+          <HelpCircle size={16} />
+          Having trouble?{' '}
+          <a href="mailto:support@getpresently.com.ng" className="font-semibold text-text underline underline-offset-4">
+            Contact support
+          </a>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 };
