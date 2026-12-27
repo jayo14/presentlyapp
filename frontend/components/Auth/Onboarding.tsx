@@ -340,8 +340,7 @@ export const Onboarding: React.FC = () => {
       dispatch({ type: 'SET_INSTITUTIONS_LOADING', payload: true });
       dispatch({ type: 'SET_INSTITUTIONS_ERROR', payload: '' });
       const data = await institutionsApi.getAllInstitutions();
-      const institutionList = Array.isArray(data) ? data : (data.results || data.data || []);
-      const activeInstitutions = Array.isArray(institutionList) ? institutionList.filter(inst => inst.is_active !== false) : [];
+      const activeInstitutions = data.filter(inst => inst.is_active !== false);
       dispatch({ type: 'SET_INSTITUTIONS', payload: activeInstitutions });
       saveToCache(CACHE_KEYS.institutions, activeInstitutions);
     } catch (err) {
@@ -367,8 +366,7 @@ export const Onboarding: React.FC = () => {
     try {
       dispatch({ type: 'SET_COLLEGES_LOADING', payload: true });
       const data = await institutionsApi.getCollegesByInstitution(institutionId);
-      const collegeList = Array.isArray(data) ? data : (data.results || data.data || []);
-      const activeColleges = Array.isArray(collegeList) ? collegeList.filter(col => col.is_active) : [];
+      const activeColleges = data.filter(col => col.is_active);
       dispatch({ type: 'SET_COLLEGES', payload: activeColleges });
       saveToCache(cacheKey, activeColleges);
     } catch (err) {
@@ -390,8 +388,7 @@ export const Onboarding: React.FC = () => {
     try {
       dispatch({ type: 'SET_DEPARTMENTS_LOADING', payload: true });
       const data = await institutionsApi.getDepartmentsByCollege(collegeId);
-      const departmentList = Array.isArray(data) ? data : (data.results || data.data || []);
-      const activeDepartments = Array.isArray(departmentList) ? departmentList.filter(dept => dept.is_active) : [];
+      const activeDepartments = data.filter(dept => dept.is_active);
       dispatch({ type: 'SET_DEPARTMENTS', payload: activeDepartments });
       saveToCache(cacheKey, activeDepartments);
     } catch (err) {
@@ -407,8 +404,7 @@ export const Onboarding: React.FC = () => {
       dispatch({ type: 'SET_COURSES_LOADING', payload: true });
       dispatch({ type: 'SET_COURSES_ERROR', payload: '' });
       const data = await coursesApi.getAllCourses();
-      const courseList = Array.isArray(data) ? data : (data.results || data.data || []);
-      const activeCourses = Array.isArray(courseList) ? courseList.filter(course => course.is_active) : [];
+      const activeCourses = data.filter(course => course.is_active);
       dispatch({ type: 'SET_COURSES', payload: activeCourses });
     } catch (err: any) {
       dispatch({ type: 'SET_COURSES_ERROR', payload: err.message || 'Failed to load courses' });
@@ -510,7 +506,7 @@ export const Onboarding: React.FC = () => {
         // Prepare onboarding data
         const onboardingData = {
           role: state.selectedRole,
-          first_name: user?.full_name || user?.name || undefined,
+          first_name: user?.full_name || undefined,
           phone_number: state.formData.phoneNumber || undefined,
           matric_number: state.formData.matricNumber || undefined,
           department: state.selectedDepartment?.toString() || state.formData.department || undefined,
@@ -615,7 +611,7 @@ export const Onboarding: React.FC = () => {
       const fileInput = document.createElement('input');
       fileInput.type = 'file';
       fileInput.accept = 'image/*';
-      fileInput.onchange = (e) => handleImageUpload(e as React.ChangeEvent<HTMLInputElement>);
+      fileInput.onchange = (e) => handleImageUpload(e as unknown as React.ChangeEvent<HTMLInputElement>);
       fileInput.click();
     }
   };
@@ -719,7 +715,7 @@ export const Onboarding: React.FC = () => {
     <div className="space-y-6">
       <div className="text-center mb-6">
         <h2 className="font-headline text-2xl font-bold text-text mb-2">
-          Welcome, {user?.full_name || user?.name || 'there'}!
+          Welcome, {user?.full_name || 'there'}!
         </h2>
         <p className="text-textMuted">Let's set up your profile.</p>
       </div>
