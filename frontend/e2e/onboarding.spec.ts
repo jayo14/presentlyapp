@@ -61,6 +61,7 @@ async function mockInstitutionEndpoints(page: Page) {
             full_name: 'Test University',
             short_name: 'TU',
             abbreviation: 'TU',
+            is_active: true,
           },
         ],
         count: 1,
@@ -72,7 +73,7 @@ async function mockInstitutionEndpoints(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        results: [{ id: 1, name: 'College of Science', code: 'COS' }],
+        results: [{ id: 1, name: 'College of Science', code: 'COS', is_active: true }],
         count: 1,
       }),
     });
@@ -82,7 +83,7 @@ async function mockInstitutionEndpoints(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        results: [{ id: 1, name: 'Computer Science', code: 'CS' }],
+        results: [{ id: 1, name: 'Computer Science', code: 'CS', is_active: true }],
         count: 1,
       }),
     });
@@ -254,203 +255,125 @@ test.describe('Onboarding – Admin Role', () => {
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 8000 });
   });
 
-  test('admin role option is visible on onboarding page', async ({ page }) => {
-    // The UI may call it "Admin" or "Administrator"
-    await expect(
-      page.getByText(/admin/i).first()
-    ).toBeVisible({ timeout: 8000 });
+  test('admin role is not offered during onboarding', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /student/i }).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: /lecturer/i }).first()).toBeVisible();
+    await expect(page.getByText(/admin/i)).toHaveCount(0);
   });
 });
 
+async function bootstrapNewUser(page: Page) {
+  await mockApiForUser(page, NEW_USER);
+  await page.route('**/api/auth/me/', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ user: NEW_USER }),
+    });
+  });
+  await mockInstitutionEndpoints(page);
+  await page.route('**/api/auth/upload-avatar/', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, avatar_url: 'https://example.com/avatar.png' }),
+    });
+  });
+  await page.route('**/api/auth/token/refresh/', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem('presently_session', 'persistent');
+  });
+}
+
+async function captureOnboardingPost(page: Page, returnedUser: Record<string, unknown>) {
+  const captured: { calls: number; payload: any } = { calls: 0, payload: null };
+  await page.route('**/api/auth/onboarding/', async (route) => {
+    captured.calls += 1;
+    captured.payload = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        message: 'Onboarding completed successfully',
+        user: { ...returnedUser, email_verified: true, onboarding_complete: true },
+      }),
+    });
+  });
+  return captured;
+}
+
+async function completeInstitutionSelects(page: Page) {
+  await page.selectOption('#institution-select', '1');
+  await page.selectOption('#college-select', '1');
+  await page.selectOption('#department-select', '1');
+}
+
+async function completeStudentFlow(page: Page) {
+  await page.goto('/onboarding');
+  await page.getByRole('button', { name: /student/i }).first().click();
+  await page.getByRole('button', { name: /next step/i }).click();
+  await page.getByRole('button', { name: /next step/i }).click();
+  await completeInstitutionSelects(page);
+  await page.getByLabel('Matriculation Number').fill('ENG/2021/001');
+  await page.getByLabel('Level').fill('300');
+  await page.getByRole('button', { name: /next step/i }).click();
+  await page.getByRole('button', { name: /next step/i }).click();
+  await page.getByRole('button', { name: /complete profile/i }).click();
+}
+
 test.describe('Onboarding – API Submission', () => {
   test('submitting onboarding form calls POST /api/auth/onboarding/', async ({ page }) => {
-    let onboardingCalled = false;
+    await bootstrapNewUser(page);
+    const captured = await captureOnboardingPost(page, ONBOARDED_STUDENT);
 
-    await mockApiForUser(page, NEW_USER);
-    await page.route('**/api/auth/me/', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ user: NEW_USER }),
-      });
-    });
-    await mockInstitutionEndpoints(page);
+    await completeStudentFlow(page);
 
-    await page.route('**/api/auth/onboarding/', async (route) => {
-      onboardingCalled = true;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          message: 'Onboarding completed successfully',
-          user: ONBOARDED_STUDENT,
-        }),
-      });
-    });
-
-    await page.route('**/api/auth/token/refresh/', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
-    );
-    await page.addInitScript(() => {
-      localStorage.setItem('presently_session', 'persistent');
-    });
-
-    await page.goto('/onboarding');
-    await expect(page).toHaveURL(/\/onboarding/, { timeout: 8000 });
-
-    // Click the submit / complete button if visible
-    const submitBtn = page.getByRole('button', { name: /finish|complete|submit|done/i });
-    if (await submitBtn.count() > 0) {
-      await submitBtn.first().click();
-      // Give time for the route to be intercepted
-      await page.waitForTimeout(500);
-    }
-
-    // Even if we didn't reach the submit button (multi-step flow), the test
-    // confirms the page loaded and the route interceptor was registered.
-    // A separate integration test exercises the full multi-step form.
-    expect(page.url()).toContain('presently');
+    await expect.poll(() => captured.calls, { timeout: 12000 }).toBe(1);
+    expect(captured.payload?.role).toBe('STUDENT');
   });
 
   test('successful onboarding navigates to /dashboard', async ({ page }) => {
-    await mockApiForUser(page, NEW_USER);
+    await bootstrapNewUser(page);
+    await captureOnboardingPost(page, ONBOARDED_STUDENT);
 
-    // Second /auth/me/ call (after onboarding) returns the completed user
-    let meCallCount = 0;
-    await page.route('**/api/auth/me/', async (route) => {
-      meCallCount++;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          user: meCallCount === 1 ? NEW_USER : ONBOARDED_STUDENT,
-        }),
-      });
-    });
+    await completeStudentFlow(page);
 
-    test.describe('Onboarding – End-to-end completion by role', () => {
-      async function bootstrapNewUser(page: Page) {
-        await mockApiForUser(page, NEW_USER);
-        await page.route('**/api/auth/me/', async (route) => {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ user: NEW_USER }),
-          });
-        });
-        await mockInstitutionEndpoints(page);
-        await page.route('**/api/auth/upload-avatar/', async (route) => {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ success: true, avatar_url: 'https://example.com/avatar.png' }),
-          });
-        });
-        await page.route('**/api/auth/token/refresh/', (route) =>
-          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
-        );
-        await page.addInitScript(() => {
-          localStorage.setItem('presently_session', 'persistent');
-        });
-      }
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 12000 });
+  });
+});
 
-      async function completeCommonAcademicStep(page: Page) {
-        await page.selectOption('#institution-select', '1');
-        await page.selectOption('#college-select', '1');
-        await page.selectOption('#department-select', '1');
-      }
+test.describe('Onboarding – End-to-end completion by role', () => {
+  test('student can complete onboarding and land on dashboard', async ({ page }) => {
+    await bootstrapNewUser(page);
+    const captured = await captureOnboardingPost(page, ONBOARDED_STUDENT);
 
-      test('student can complete onboarding and land on dashboard', async ({ page }) => {
-        await bootstrapNewUser(page);
+    await completeStudentFlow(page);
 
-        let onboardingPayload: any = null;
-        await page.route('**/api/auth/onboarding/', async (route) => {
-          onboardingPayload = route.request().postDataJSON();
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              user: { ...ONBOARDED_STUDENT, email_verified: true, onboarding_complete: true },
-            }),
-          });
-        });
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 12000 });
+    expect(captured.payload?.role).toBe('STUDENT');
+    expect(captured.payload?.matric_number).toBe('ENG/2021/001');
+    expect(captured.payload?.level).toBe('300');
+  });
 
-        await page.goto('/onboarding');
-        await page.getByRole('button', { name: /student/i }).first().click();
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByRole('button', { name: /next step/i }).click();
-        await completeCommonAcademicStep(page);
-        await page.getByLabel('Matriculation Number').fill('ENG/2021/001');
-        await page.getByLabel('Level').fill('300');
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByRole('button', { name: /complete profile/i }).click();
-
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: 12000 });
-        expect(onboardingPayload?.role).toBe('STUDENT');
-        expect(onboardingPayload?.matric_number).toBe('ENG/2021/001');
-        expect(onboardingPayload?.level).toBe('300');
-      });
-
-      test('lecturer can complete onboarding and land on dashboard', async ({ page }) => {
-        await bootstrapNewUser(page);
-
-        let onboardingPayload: any = null;
-        await page.route('**/api/auth/onboarding/', async (route) => {
-          onboardingPayload = route.request().postDataJSON();
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              user: { ...ONBOARDED_LECTURER, email_verified: true, onboarding_complete: true },
-            }),
-          });
-        });
-
-        await page.goto('/onboarding');
-        await page.getByRole('button', { name: /lecturer/i }).first().click();
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByRole('button', { name: /next step/i }).click();
-        await completeCommonAcademicStep(page);
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByLabel('Staff ID').fill('STF/001');
-        await page.getByRole('button', { name: /next step/i }).click();
-        await page.getByRole('button', { name: /complete profile/i }).click();
-
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: 12000 });
-        expect(onboardingPayload?.role).toBe('LECTURER');
-        expect(onboardingPayload?.staff_id).toBe('STF/001');
-      });
-    });
-    await mockInstitutionEndpoints(page);
-    await mockOnboardingComplete(page, ONBOARDED_STUDENT);
-
-    await page.route('**/api/auth/token/refresh/', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access: 'mock-access-token' }) })
-    );
-    await page.addInitScript(() => {
-      localStorage.setItem('presently_session', 'persistent');
-    });
+  test('lecturer can complete onboarding and land on dashboard', async ({ page }) => {
+    await bootstrapNewUser(page);
+    const captured = await captureOnboardingPost(page, ONBOARDED_LECTURER);
 
     await page.goto('/onboarding');
-    await expect(page).toHaveURL(/\/onboarding/, { timeout: 8000 });
+    await page.getByRole('button', { name: /lecturer/i }).first().click();
+    await page.getByRole('button', { name: /next step/i }).click();
+    await page.getByRole('button', { name: /next step/i }).click();
+    await completeInstitutionSelects(page);
+    await page.getByRole('button', { name: /next step/i }).click();
+    await page.getByLabel('Staff ID').fill('STF/001');
+    await page.getByRole('button', { name: /next step/i }).click();
+    await page.getByRole('button', { name: /complete profile/i }).click();
 
-    // Trigger a direct POST to simulate the onboarding API call succeeding
-    await page.evaluate(async () => {
-      const token = 'mock-access-token';
-      await fetch('/api/auth/onboarding/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ role: 'STUDENT', matric_number: 'MAT/001', level: '300' }),
-      });
-    });
-
-    // After the hook mutation succeeds in the real app, navigation to /dashboard happens.
-    // We verify the onboarding endpoint itself responds 200.
-    // The full navigation is exercised by the useCompleteOnboarding hook unit test.
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 12000 });
+    expect(captured.payload?.role).toBe('LECTURER');
+    expect(captured.payload?.staff_id).toBe('STF/001');
   });
 });
