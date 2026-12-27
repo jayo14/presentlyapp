@@ -1,19 +1,16 @@
 import React, { useReducer, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '../Button';
-import { Input } from '../Input';
+import { Link, useNavigate } from 'react-router-dom';
 import { UserRole, Course, Institution, College, Department } from '../../types';
 import { useCompleteOnboarding, useCurrentUser } from '../../hooks/useAuth';
 import { coursesApi } from '../../services/api';
 import { authApi } from '../../services/api/auth';
 import { institutionsApi } from '../../services/api/institutions';
 import {
-  User, Bell, MapPin, Check, Upload,
-  Moon, Sun, Camera, Smartphone, ChevronRight, ChevronLeft,
-  GraduationCap, Briefcase, UserCheck, X, Plus, Loader, RefreshCw, AlertCircle
+  Bell, MapPin, Check, Camera, Smartphone, ChevronRight, ChevronLeft, ChevronDown,
+  GraduationCap, Briefcase, X, Plus, Loader, RefreshCw, AlertCircle, Moon, Sun,
+  Search, Hash, Building2, Layers, BookOpen
 } from 'lucide-react';
-import { AuthShell, AuthTitleAccent, authPrimary } from './AuthShell';
 import { ThemeToggle } from '../ThemeToggle';
 
 const CACHE_KEYS = {
@@ -228,6 +225,175 @@ function onboardingReducer(state: OnboardingState, action: OnboardingAction): On
       return state;
   }
 }
+
+const fontDisplay = "font-['Fraunces']";
+const fontBody = "font-['Manrope']";
+const glassPanel =
+  'border border-white/25 bg-black/30 text-white shadow-[0_18px_40px_rgba(0,0,0,0.2)] backdrop-blur-xl backdrop-saturate-150';
+const fieldBase =
+  'h-14 w-full rounded-2xl border bg-surface px-4 text-[15px] font-medium text-text placeholder:font-normal placeholder:text-textMuted transition focus:outline-none focus:ring-4 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50';
+const fieldTone = (error?: string) =>
+  error ? 'border-error focus:border-error' : 'border-outline hover:border-text/30 focus:border-primary';
+const labelClass = 'mb-2 flex items-center justify-between text-[12px] font-extrabold uppercase tracking-[0.1em] text-textMuted';
+
+type StepKey = 'role' | 'profile' | 'institution' | 'courses' | 'permissions';
+
+const STEP_LABELS: Record<StepKey, { label: string; hint: string }> = {
+  role: { label: 'Your role', hint: 'Student or lecturer' },
+  profile: { label: 'Your profile', hint: 'Photo and phone number' },
+  institution: { label: 'Your institution', hint: 'Where you study or teach' },
+  courses: { label: 'Your courses', hint: 'Add them to your dashboard' },
+  permissions: { label: 'Your preferences', hint: 'Location, alerts and theme' },
+};
+
+const LEVEL_CHOICES = ['100', '200', '300', '400', '500'];
+
+interface TextFieldProps {
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder?: string;
+  icon?: React.ReactNode;
+  error?: string;
+  hint?: string;
+  optional?: boolean;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  autoComplete?: string;
+}
+
+const TextField: React.FC<TextFieldProps> = ({
+  id, name, label, value, onChange, placeholder, icon, error, hint, optional, inputMode, autoComplete,
+}) => (
+  <div>
+    <label htmlFor={id} className={labelClass}>
+      <span>{label}</span>
+      {optional && <span className="text-[11px] font-semibold normal-case tracking-normal">Optional</span>}
+    </label>
+    <div className="relative">
+      {icon && (
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <input
+        id={id}
+        name={name}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={`${fieldBase} ${fieldTone(error)} ${icon ? 'pl-12' : ''}`}
+      />
+    </div>
+    {error ? (
+      <p id={`${id}-error`} role="alert" className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-error">
+        <AlertCircle size={14} aria-hidden="true" />
+        {error}
+      </p>
+    ) : (
+      hint && <p id={`${id}-hint`} className="mt-2 text-[13px] text-textMuted">{hint}</p>
+    )}
+  </div>
+);
+
+interface SelectFieldProps {
+  id: string;
+  label: string;
+  ariaLabel: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  options: { value: number; label: string }[];
+  placeholder: string;
+  icon: React.ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
+  error?: string;
+  hint?: string;
+  footer?: React.ReactNode;
+}
+
+const SelectField: React.FC<SelectFieldProps> = ({
+  id, label, ariaLabel, value, onChange, options, placeholder, icon, loading, disabled, error, hint, footer,
+}) => (
+  <div>
+    <label htmlFor={id} className={labelClass}>{label}</label>
+    {loading ? (
+      <div className="h-14 w-full animate-pulse rounded-2xl bg-black/[0.05] dark:bg-white/[0.08]" aria-hidden="true" />
+    ) : (
+      <div className="relative">
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true">{icon}</span>
+        <select
+          id={id}
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+          disabled={disabled}
+          aria-required="true"
+          aria-label={ariaLabel}
+          aria-invalid={Boolean(error)}
+          className={`${fieldBase} ${fieldTone(error)} cursor-pointer appearance-none pl-12 pr-12`}
+        >
+          <option value="">{placeholder}</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+        <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true" />
+      </div>
+    )}
+    {error ? (
+      <p role="alert" className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-error">
+        <AlertCircle size={14} aria-hidden="true" />
+        {error}
+      </p>
+    ) : (
+      hint && !loading && <p className="mt-2 text-[13px] text-textMuted">{hint}</p>
+    )}
+    {footer}
+  </div>
+);
+
+interface StepRailProps {
+  keys: StepKey[];
+  current: number;
+}
+
+const StepRail: React.FC<StepRailProps> = ({ keys, current }) => (
+  <ol className="space-y-1" aria-label="Onboarding steps">
+    {keys.map((key, i) => {
+      const n = i + 1;
+      const done = current > n;
+      const active = current === n;
+      return (
+        <li key={key} aria-current={active ? 'step' : undefined} className="relative flex gap-4 pb-6 last:pb-0">
+          {i < keys.length - 1 && (
+            <span
+              className={`absolute left-[17px] top-10 h-[calc(100%-2.5rem)] w-px ${done ? 'bg-primary' : 'bg-white/25'}`}
+              aria-hidden="true"
+            />
+          )}
+          <span
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition-colors ${
+              done ? 'bg-primary text-primary-foreground' : active ? 'bg-white text-[#1B1811]' : 'border border-white/30 text-white/70'
+            }`}
+          >
+            {done ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : n}
+          </span>
+          <span className="pt-1">
+            <span className={`block text-[15px] font-bold leading-tight ${active || done ? 'text-white' : 'text-white/60'}`}>
+              {STEP_LABELS[key].label}
+            </span>
+            <span className={`block text-[13px] ${active ? 'text-white/80' : 'text-white/50'}`}>{STEP_LABELS[key].hint}</span>
+          </span>
+        </li>
+      );
+    })}
+  </ol>
+);
 
 export const Onboarding: React.FC = () => {
   const [state, dispatch] = useReducer(onboardingReducer, initialState);
@@ -639,7 +805,57 @@ export const Onboarding: React.FC = () => {
     })
   };
 
-  // --- Step Content Renderers ---
+  // --- Layout, step content and navigation ---
+
+  const [courseQuery, setCourseQuery] = React.useState('');
+  const headingRef = React.useRef<HTMLHeadingElement>(null);
+  const firstRender = React.useRef(true);
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [state.step]);
+
+  const isStudent = state.selectedRole === UserRole.STUDENT;
+  const isLecturer = state.selectedRole === UserRole.LECTURER;
+  const stepKeys: StepKey[] = isStudent
+    ? ['role', 'profile', 'institution', 'courses', 'permissions']
+    : ['role', 'profile', 'institution', 'permissions'];
+  const currentKey = stepKeys[state.step - 1] ?? 'role';
+  const firstName = user?.full_name?.trim().split(/\s+/)[0];
+  const nextDisabled =
+    (state.step === 1 && !state.selectedRole) ||
+    state.pendingImage !== null ||
+    completeOnboardingMutation.isPending;
+
+  const accent = (text: string) => <em className="font-normal italic">{text}</em>;
+
+  const stepMeta: Record<StepKey, { title: React.ReactNode; subtitle: string }> = {
+    role: {
+      title: <>How will you use {accent('Presently')}?</>,
+      subtitle: 'Choose the one that fits you best.',
+    },
+    profile: {
+      title: firstName ? <>Welcome, {accent(firstName)}</> : <>Welcome to {accent('Presently')}</>,
+      subtitle: 'Add a profile photo and a phone number. Both are optional.',
+    },
+    institution: {
+      title: <>Where do you {accent(isLecturer ? 'teach' : 'study')}?</>,
+      subtitle: 'Pick your institution, then narrow it down to your department.',
+    },
+    courses: {
+      title: <>Pick your {accent('courses')}</>,
+      subtitle: 'Choose the courses you are taking. You can skip this and register later.',
+    },
+    permissions: {
+      title: <>Set up your {accent('app')}</>,
+      subtitle: 'Location is used to verify attendance. Choose what suits you.',
+    },
+  };
 
   const renderRoleSelection = () => {
     const roles = [
@@ -647,647 +863,612 @@ export const Onboarding: React.FC = () => {
         id: UserRole.STUDENT,
         icon: GraduationCap,
         label: 'Student',
-        desc: 'I want to track my attendance, grades and academic progress.',
-        features: ['View schedule', 'Submit assignments', 'Track grades']
+        desc: 'I want to check in to classes and keep track of my attendance.',
+        features: ['Check in to class sessions', 'Register your courses', 'See your attendance record'],
       },
       {
         id: UserRole.LECTURER,
         icon: Briefcase,
         label: 'Lecturer',
-        desc: 'I want to manage classes, record attendance, and export reports.',
-        features: ['Create sessions', 'Generate reports', 'Manage courses']
+        desc: 'I want to run my classes, record attendance and export reports.',
+        features: ['Create attendance sessions', 'Generate reports', 'Manage your courses'],
       },
     ];
 
     return (
-      <div className="space-y-6">
-        <div className="text-center mb-6">
-          <h2 className="font-headline text-2xl font-bold text-text mb-2">How will you use Presently?</h2>
-          <p className="text-textMuted">Select your role to get started</p>
-          <p className="text-xs text-textMuted mt-2">Step 1 of {totalSteps}</p>
-        </div>
-
-        <div className="grid gap-4">
-          {roles.map((role) => (
+      <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label="Choose your role">
+        {roles.map((role) => {
+          const selected = state.selectedRole === role.id;
+          return (
             <button
               key={role.id}
+              type="button"
+              aria-pressed={selected}
               onClick={() => dispatch({ type: 'SET_ROLE', payload: role.id })}
-              className={`flex flex-col p-5 rounded-xl border transition-all w-full text-left group hover:shadow-md
-                ${state.selectedRole === role.id
-                  ? 'border-primary bg-primary/10 shadow-md'
-                  : 'border-outline/40 bg-surfaceLow hover:border-primary/30'
-                }`}
+              className={`group relative flex flex-col rounded-[1.75rem] border-2 bg-surface p-6 text-left transition duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                selected
+                  ? 'border-text shadow-[0_14px_34px_rgba(27,24,17,0.14)]'
+                  : 'border-outline hover:-translate-y-0.5 hover:border-text/40'
+              }`}
             >
-              <div className="flex items-start gap-4 mb-3">
-                <div className={`p-3 rounded-xl transition-colors ${state.selectedRole === role.id ? 'bg-primary text-on-primary-fixed' : 'bg-surfaceVariant text-textMuted group-hover:bg-primary/20 group-hover:text-primary'}`}>
-                  <role.icon size={28} />
-                </div>
-                <div className="flex-1">
-                  <p className={`text-lg font-bold transition-colors mb-1 ${state.selectedRole === role.id ? 'text-primary' : 'text-text'}`}>
-                    {role.label}
-                  </p>
-                  <p className="text-sm text-textMuted leading-relaxed">{role.desc}</p>
-                </div>
-                <div className={`w-6 h-6 rounded-full border-border flex items-center justify-center transition-all flex-shrink-0 ${state.selectedRole === role.id ? 'border-primary bg-primary' : 'border-outline'}`}>
-                  {state.selectedRole === role.id && <Check size={16} className="text-text" />}
-                </div>
-              </div>
-
-              {/* Features List */}
-              <div className="flex flex-wrap gap-2 ml-16">
-                {role.features.map((feature, idx) => (
-                  <span
-                    key={idx}
-                    className={`text-xs px-2 py-1 rounded-full ${state.selectedRole === role.id ? 'bg-primary/20 text-primary' : 'bg-surfaceVariant/50 text-textMuted'}`}
-                  >
+              <span className="flex items-start justify-between">
+                <span
+                  className={`flex h-14 w-14 items-center justify-center rounded-2xl transition-colors ${
+                    selected ? 'bg-primary text-primary-foreground' : 'bg-black/[0.05] dark:bg-white/[0.08] text-text'
+                  }`}
+                >
+                  <role.icon size={26} aria-hidden="true" />
+                </span>
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition ${
+                    selected ? 'border-text bg-text text-background' : 'border-outline'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {selected && <Check size={14} strokeWidth={3} />}
+                </span>
+              </span>
+              <span className={`${fontDisplay} mt-8 block text-[30px] font-semibold leading-none tracking-[-0.01em]`}>{role.label}</span>
+              <span className="mt-3 block text-[15px] leading-relaxed text-textMuted">{role.desc}</span>
+              <ul className="mt-6 space-y-2.5 border-t border-outline pt-5">
+                {role.features.map((feature) => (
+                  <li key={feature} className="flex items-center gap-2.5 text-[14px] font-semibold">
+                    <Check size={15} className="shrink-0 text-text" strokeWidth={3} aria-hidden="true" />
                     {feature}
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
     );
   };
 
   const renderPersonalDetails = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-6">
-        <h2 className="font-headline text-2xl font-bold text-text mb-2">
-          Welcome, {user?.full_name || 'there'}!
-        </h2>
-        <p className="text-textMuted">Let's set up your profile.</p>
-      </div>
+    <div className="grid gap-8 md:grid-cols-[200px_1fr] md:items-start">
+      <div className="flex flex-col items-center gap-4">
+        <button
+          type="button"
+          onClick={handleCameraClick}
+          aria-label="Upload profile photo"
+          disabled={state.pendingImage !== null}
+          className="group relative h-44 w-44 overflow-hidden rounded-full border-2 border-dashed border-outline bg-surface transition hover:border-text/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:h-[200px] md:w-[200px]"
+        >
+          {state.pendingImage ? (
+            <img src={state.pendingImage} alt="Preview of your new profile photo" className="h-full w-full object-cover opacity-80" />
+          ) : state.profileImage ? (
+            <img src={state.profileImage} alt="Your profile photo" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-textMuted transition group-hover:text-text">
+              <Camera size={30} aria-hidden="true" />
+              <span className="text-[13px] font-bold">Add a photo</span>
+            </span>
+          )}
+        </button>
 
-      <div className="flex flex-col items-center mb-8 gap-4">
-        <div className="relative group cursor-pointer">
-          <div
-            className="w-28 h-28 rounded-full bg-surfaceLow overflow-hidden border-2 border-outline ring-2 ring-outline group-hover:ring-primary transition-all"
-            aria-hidden="true"
-          >
-            {state.pendingImage ? (
-              <img src={state.pendingImage} alt="Preview" className="w-full h-full object-cover opacity-80" />
-            ) : state.profileImage ? (
-              <img src={state.profileImage} alt="Profile" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-textMuted">
-                <User size={40} />
-              </div>
-            )}
-          </div>
-
-          {!state.pendingImage && (
+        {state.pendingImage ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleCameraClick}
-              aria-label="Upload profile photo"
-              className="absolute bottom-0 right-0 bg-primary text-text p-2 rounded-full cursor-pointer hover:bg-primary-hover shadow-lg transition-transform hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              onClick={cancelImage}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-outline px-5 text-sm font-bold transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
             >
-              <Camera size={16} />
+              <X size={15} aria-hidden="true" /> Retake
             </button>
-          )}
-        </div>
-
-        {state.pendingImage && (
-          <div className="flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-            <Button size="sm" variant="secondary" onClick={cancelImage} className="h-8">
-              <X size={14} className="mr-1" /> Cancel
-            </Button>
-            <Button size="sm" onClick={confirmImage} className="h-8">
-              <Check size={14} className="mr-1" /> Confirm Photo
-            </Button>
+            <button
+              type="button"
+              onClick={confirmImage}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition hover:brightness-95"
+            >
+              <Check size={15} strokeWidth={3} aria-hidden="true" /> Use photo
+            </button>
           </div>
+        ) : state.profileImage ? (
+          <button
+            type="button"
+            onClick={handleCameraClick}
+            className="text-sm font-bold underline underline-offset-4 hover:text-textMuted"
+          >
+            Change photo
+          </button>
+        ) : (
+          <p className="text-center text-[13px] text-textMuted">JPG or PNG, up to 5MB</p>
         )}
 
         {state.photoError && (
-          <div className="flex items-center gap-2 text-error text-sm bg-error/10 px-3 py-2 rounded-full animate-in fade-in">
-            <AlertCircle size={16} />
-            <span>{state.photoError}</span>
-          </div>
+          <p role="alert" className="flex items-center gap-2 rounded-full bg-error/10 px-3 py-2 text-[13px] font-semibold text-error">
+            <AlertCircle size={15} aria-hidden="true" />
+            {state.photoError}
+          </p>
         )}
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <Input
-            name="phoneNumber"
-            label="Phone Number"
-            placeholder="+234 800 000 0000"
-            icon={<Smartphone size={16} />}
-            value={state.formData.phoneNumber}
-            onChange={handleInputChange}
-          />
-          {state.validationErrors.phoneNumber && (
-            <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.phoneNumber}</p>
-          )}
-        </div>
+      <div className="space-y-6">
+        {user?.full_name && (
+          <div>
+            <span className={labelClass}>Full name</span>
+            <p className="flex h-14 items-center rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] px-4 text-[15px] font-semibold">{user.full_name}</p>
+          </div>
+        )}
+        <TextField
+          id="phone-number"
+          name="phoneNumber"
+          label="Phone number"
+          optional
+          placeholder="+234 800 000 0000"
+          icon={<Smartphone size={18} />}
+          inputMode="tel"
+          autoComplete="tel"
+          value={state.formData.phoneNumber}
+          onChange={handleInputChange}
+          error={state.validationErrors.phoneNumber}
+        />
       </div>
     </div>
   );
 
-  const renderAcademicDetails = () => (
-    <div className="space-y-6">
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="font-headline text-xl font-bold text-primary">
-            Institutional Details
-          </h2>
-          <span className="text-base font-semibold text-primary">
-            3 of 3
-          </span>
-        </div>
+  const renderAcademicDetails = () => {
+    const needsMatric = state.selectedRole === UserRole.STUDENT || state.selectedRole === UserRole.CLASS_REP;
+    const collegeLocked = !state.selectedInstitution;
+    const departmentLocked = !state.selectedCollege;
 
-        <h3 className="font-headline text-3xl md:text-4xl font-black text-primary mb-3">
-          Link your Institution
-        </h3>
-        <p className="text-sm text-textMuted">
-          Almost there! Select your specific academic location to finalize your profile.
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {/* Institution Selection */}
-        <div>
-          <label
-            htmlFor="institution-select"
-            className="block text-base font-semibold text-primary mb-2"
-          >
-            Select University
-          </label>
-          {state.institutionsLoading ? (
-            <div className="w-full h-14 bg-surfaceLow rounded-2xl animate-pulse" aria-hidden="true" />
-          ) : (
-            <div className="relative">
-              <select
-                id="institution-select"
-                value={state.selectedInstitution || ''}
-                onChange={(e) => {
-                  const value = e.target.value ? Number(e.target.value) : null;
-                  dispatch({ type: 'SET_SELECTED_INSTITUTION', payload: value });
-                }}
-                aria-required="true"
-                aria-label="Select your university or institution"
-                className="w-full bg-surface border border-outline/20 text-text rounded-2xl p-4 pl-4 pr-12 focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all appearance-none cursor-pointer hover:border-primary/50"
-              >
-                <option value="" className="bg-surface">Select your institution</option>
-                {state.institutions.map(inst => (
-                  <option key={inst.id} value={inst.id} className="bg-surface">
-                    {inst.short_name} - {inst.full_name}
-                  </option>
-                ))}
-              </select>
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-0.5 pointer-events-none">
-                <ChevronRight size={14} className="text-textMuted -rotate-90" strokeWidth={2.5} />
-                <ChevronRight size={14} className="text-textMuted rotate-90" strokeWidth={2.5} />
-              </div>
-            </div>
-          )}
-          {!state.institutionsLoading && state.institutionsError && (
-            <div className="mt-2 flex items-center gap-2">
-              <p className="text-error text-xs font-medium">{state.institutionsError}</p>
-              <button
-                type="button"
-                onClick={fetchInstitutions}
-                className="text-xs text-primary font-bold hover:underline"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-          {!state.institutionsLoading && !state.institutionsError && state.institutions.length === 0 && (
-            <div className="mt-2 flex items-center gap-2">
-              <p className="text-textMuted text-xs font-medium">No institutions available yet.</p>
-              <button
-                type="button"
-                onClick={fetchInstitutions}
-                className="text-xs text-primary font-bold hover:underline"
-              >
-                Refresh
-              </button>
-            </div>
-          )}
-          {state.validationErrors.institution && (
-            <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.institution}</p>
-          )}
-        </div>
-
-        {/* College Selection */}
-        {state.selectedInstitution && (
-          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <label
-              htmlFor="college-select"
-              className="block text-base font-semibold text-primary mb-2"
-            >
-              Select Faculty
-            </label>
-            {state.collegesLoading ? (
-              <div className="w-full h-14 bg-surfaceLow rounded-2xl animate-pulse" aria-hidden="true" />
-            ) : (
-              <div className="relative">
-                <select
-                  id="college-select"
-                  value={state.selectedCollege || ''}
-                  onChange={(e) => {
-                    const value = e.target.value ? Number(e.target.value) : null;
-                    dispatch({ type: 'SET_SELECTED_COLLEGE', payload: value });
-                  }}
-                  disabled={state.colleges.length === 0}
-                  aria-required="true"
-                  aria-label="Select your faculty or college"
-                  aria-disabled={state.colleges.length === 0}
-                  className="w-full bg-surface border border-outline/20 text-text rounded-2xl p-4 pl-4 pr-12 focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all appearance-none cursor-pointer hover:border-primary/50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="" className="bg-surface">Select college/faculty</option>
-                  {state.colleges.map(col => (
-                    <option key={col.id} value={col.id} className="bg-surface">
-                      {col.code} - {col.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-0.5 pointer-events-none">
-                  <ChevronRight size={14} className="text-textMuted -rotate-90" strokeWidth={2.5} />
-                  <ChevronRight size={14} className="text-textMuted rotate-90" strokeWidth={2.5} />
+    return (
+      <div className="space-y-8">
+        <section className="space-y-5" aria-label="Institution">
+          <SelectField
+            id="institution-select"
+            label="University"
+            ariaLabel="Select your university or institution"
+            icon={<Building2 size={18} />}
+            placeholder="Select your institution"
+            loading={state.institutionsLoading}
+            value={state.selectedInstitution}
+            onChange={(value) => dispatch({ type: 'SET_SELECTED_INSTITUTION', payload: value })}
+            options={state.institutions.map((inst) => ({ value: inst.id, label: `${inst.short_name} - ${inst.full_name}` }))}
+            error={state.validationErrors.institution}
+            footer={
+              !state.institutionsLoading && (state.institutionsError || state.institutions.length === 0) ? (
+                <div className="mt-2 flex items-center gap-2 text-[13px]">
+                  <span className={state.institutionsError ? 'font-semibold text-error' : 'text-textMuted'}>
+                    {state.institutionsError || 'No institutions available yet.'}
+                  </span>
+                  <button type="button" onClick={fetchInstitutions} className="font-bold underline underline-offset-4">
+                    {state.institutionsError ? 'Retry' : 'Refresh'}
+                  </button>
                 </div>
-              </div>
-            )}
-            {state.validationErrors.college && (
-              <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.college}</p>
-            )}
-          </div>
-        )}
+              ) : null
+            }
+          />
 
-        {/* Department Selection */}
-        {state.selectedCollege && (
-          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <label
-              htmlFor="department-select"
-              className="block text-base font-semibold text-primary mb-2"
-            >
-              Select Department
-            </label>
-            {state.departmentsLoading ? (
-              <div className="w-full h-14 bg-surfaceLow rounded-2xl animate-pulse" aria-hidden="true" />
-            ) : (
-              <div className="relative">
-                <select
-                  id="department-select"
-                  value={state.selectedDepartment || ''}
-                  onChange={(e) => {
-                    const value = e.target.value ? Number(e.target.value) : null;
-                    dispatch({ type: 'SET_SELECTED_DEPARTMENT', payload: value });
-                  }}
-                  disabled={state.departments.length === 0}
-                  aria-required="true"
-                  aria-label="Select your department"
-                  aria-disabled={state.departments.length === 0}
-                  className="w-full bg-surface border border-outline/20 text-text rounded-2xl p-4 pl-4 pr-12 focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all appearance-none cursor-pointer hover:border-primary/50"
-                >
-                  <option value="" className="bg-surface">Select department</option>
-                  {state.departments.map(dept => (
-                    <option key={dept.id} value={dept.id} className="bg-surface">
-                      {dept.code} - {dept.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-0.5 pointer-events-none">
-                  <ChevronRight size={14} className="text-textMuted -rotate-90" strokeWidth={2.5} />
-                  <ChevronRight size={14} className="text-textMuted rotate-90" strokeWidth={2.5} />
-                </div>
-              </div>
-            )}
-            {state.validationErrors.department && (
-              <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.department}</p>
-            )}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <SelectField
+              id="college-select"
+              label="Faculty"
+              ariaLabel="Select your faculty or college"
+              icon={<Layers size={18} />}
+              placeholder="Select faculty"
+              loading={state.collegesLoading && !collegeLocked}
+              disabled={collegeLocked || state.colleges.length === 0}
+              hint={collegeLocked ? 'Choose your institution first' : undefined}
+              value={state.selectedCollege}
+              onChange={(value) => dispatch({ type: 'SET_SELECTED_COLLEGE', payload: value })}
+              options={state.colleges.map((col) => ({ value: col.id, label: `${col.code} - ${col.name}` }))}
+              error={state.validationErrors.college}
+            />
+            <SelectField
+              id="department-select"
+              label="Department"
+              ariaLabel="Select your department"
+              icon={<BookOpen size={18} />}
+              placeholder="Select department"
+              loading={state.departmentsLoading && !departmentLocked}
+              disabled={departmentLocked || state.departments.length === 0}
+              hint={departmentLocked ? 'Choose your faculty first' : undefined}
+              value={state.selectedDepartment}
+              onChange={(value) => dispatch({ type: 'SET_SELECTED_DEPARTMENT', payload: value })}
+              options={state.departments.map((dept) => ({ value: dept.id, label: `${dept.code} - ${dept.name}` }))}
+              error={state.validationErrors.department}
+            />
           </div>
-        )}
+        </section>
 
-        {(state.selectedRole === UserRole.STUDENT || state.selectedRole === UserRole.CLASS_REP) && (
-          <>
-            <div>
-              <Input
+        <section className="space-y-5 border-t border-outline pt-8" aria-label="Your details">
+          {needsMatric && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField
+                id="matric-number"
                 name="matricNumber"
                 label="Matriculation Number"
                 placeholder="e.g. ENG/2021/001"
+                icon={<Hash size={18} />}
                 value={state.formData.matricNumber}
                 onChange={handleInputChange}
+                error={state.validationErrors.matricNumber}
               />
-              {state.validationErrors.matricNumber && (
-                <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.matricNumber}</p>
-              )}
+              <div>
+                <TextField
+                  id="level"
+                  name="level"
+                  label="Level"
+                  placeholder="e.g. 300"
+                  inputMode="numeric"
+                  value={state.formData.level}
+                  onChange={handleInputChange}
+                  error={state.validationErrors.level}
+                />
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {LEVEL_CHOICES.map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      aria-pressed={state.formData.level === choice}
+                      onClick={() => dispatch({ type: 'UPDATE_FORM_DATA', payload: { level: choice } })}
+                      className={`h-9 min-h-0 min-w-0 rounded-full border px-3.5 text-[13px] font-bold transition ${
+                        state.formData.level === choice
+                          ? 'border-text bg-text text-background'
+                          : 'border-outline hover:border-text/40'
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div>
-              <Input
-                name="level"
-                label="Level"
-                placeholder="e.g. 100, 200, 300, 400"
-                value={state.formData.level}
-                onChange={handleInputChange}
-              />
-              {state.validationErrors.level && (
-                <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.level}</p>
-              )}
-            </div>
-          </>
-        )}
+          )}
 
-        {state.selectedRole === UserRole.STUDENT && (
-          <div className="w-full">
-            <label className="block text-sm font-medium text-textMuted mb-1.5">Digital Signature <span className="text-textMuted font-normal">(Optional)</span></label>
-            <div className="border border-dashed border-outline bg-surfaceLow rounded-lg h-24 flex flex-col items-center justify-center text-center hover:bg-surfaceLow hover:border-primary/50 cursor-pointer transition-colors group">
-              <Upload className="h-6 w-6 text-textMuted group-hover:text-primary mb-2 transition-colors" />
-              <p className="text-xs text-textMuted group-hover:text-text">Upload signature image</p>
-            </div>
-          </div>
-        )}
-
-        {state.selectedRole === UserRole.CLASS_REP && (
-          <Input
-            name="assignedLecturer"
-            label="Assigned Lecturer / Course"
-            placeholder="Dr. Smith - CS402"
-            value={state.formData.assignedLecturer}
-            onChange={handleInputChange}
-          />
-        )}
-
-        {state.selectedRole === UserRole.LECTURER && (
-          <>
-            <div>
-              <Input
-                name="staffId"
-                label="Staff ID"
-                placeholder="e.g. STF/001"
-                value={state.formData.staffId}
-                onChange={handleInputChange}
-              />
-              {state.validationErrors.staffId && (
-                <p className="text-error text-xs mt-1 ml-4 font-medium">{state.validationErrors.staffId}</p>
-              )}
-            </div>
-            {/* <Input
-              name="courses"
-              label="Courses Taught"
-              placeholder="CS101, CS202..."
-              value={state.formData.courses}
+          {state.selectedRole === UserRole.CLASS_REP && (
+            <TextField
+              id="assigned-lecturer"
+              name="assignedLecturer"
+              label="Assigned Lecturer / Course"
+              placeholder="Dr. Smith - CS402"
+              value={state.formData.assignedLecturer}
               onChange={handleInputChange}
-            /> */}
-          </>
-        )}
-      </div>
-    </div>
-  );
+            />
+          )}
 
-  const renderCourseRegistration = () => (
-    <div className="space-y-6 h-full flex flex-col">
-      <div className="text-center mb-4">
-        <h2 className="font-headline text-2xl font-bold text-text mb-2">Register Courses</h2>
-        <p className="text-textMuted">Select courses to add to your dashboard.</p>
+          {isLecturer && (
+            <TextField
+              id="staff-id"
+              name="staffId"
+              label="Staff ID"
+              placeholder="e.g. STF/001"
+              icon={<Hash size={18} />}
+              value={state.formData.staffId}
+              onChange={handleInputChange}
+              error={state.validationErrors.staffId}
+            />
+          )}
+        </section>
       </div>
+    );
+  };
 
-      {state.coursesLoading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <Loader className="w-8 h-8 animate-spin text-primary" />
+  const renderCourseRegistration = () => {
+    const query = courseQuery.trim().toLowerCase();
+    const visible = state.courses.filter(
+      (c) => !query || c.code.toLowerCase().includes(query) || c.title.toLowerCase().includes(query)
+    );
+
+    if (state.coursesLoading) {
+      return (
+        <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-24 animate-pulse rounded-2xl bg-black/[0.05] dark:bg-white/[0.08]" />
+          ))}
         </div>
-      ) : state.coursesError ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4">
-          <div className="flex items-center gap-2 text-error text-sm bg-error/10 px-4 py-3 rounded-xl">
-            <AlertCircle size={20} />
-            <p className="font-medium">{state.coursesError}</p>
-          </div>
-          <Button size="sm" onClick={fetchCourses} className="flex items-center gap-2">
-            <RefreshCw size={16} />
-            Retry Loading Courses
-          </Button>
-        </div>
-      ) : state.courses.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-textMuted text-sm">No courses available at the moment.</p>
-        </div>
-      ) : (
-        <>
-          <div
-            className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-3 max-h-[400px]"
-            role="listbox"
-            aria-label="Available courses"
-            aria-multiselectable="true"
+      );
+    }
+
+    if (state.coursesError) {
+      return (
+        <div className="flex flex-col items-start gap-4 rounded-2xl border border-error/20 bg-error/10 p-5">
+          <p className="flex items-center gap-2 text-sm font-semibold text-error">
+            <AlertCircle size={18} aria-hidden="true" />
+            {state.coursesError}
+          </p>
+          <button
+            type="button"
+            onClick={fetchCourses}
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-text px-5 text-sm font-bold text-background"
           >
-            {state.courses.map((course) => {
+            <RefreshCw size={15} aria-hidden="true" />
+            Retry loading courses
+          </button>
+        </div>
+      );
+    }
+
+    if (state.courses.length === 0) {
+      return (
+        <p className="rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] p-6 text-center text-sm text-textMuted">
+          No courses available at the moment. You can continue and register later.
+        </p>
+      );
+    }
+
+    return (
+      <div className="space-y-5">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true" />
+            <input
+              type="search"
+              value={courseQuery}
+              onChange={(e) => setCourseQuery(e.target.value)}
+              placeholder="Search by code or title"
+              aria-label="Search courses"
+              className={`${fieldBase} ${fieldTone()} pl-12`}
+            />
+          </div>
+          <span
+            className="shrink-0 rounded-full bg-text px-4 py-2 text-[13px] font-extrabold text-background"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {state.selectedCourses.length} selected
+          </span>
+        </div>
+
+        {visible.length === 0 ? (
+          <p className="rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] p-6 text-center text-sm text-textMuted">No courses match “{courseQuery}”.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2" role="listbox" aria-label="Available courses" aria-multiselectable="true">
+            {visible.map((course) => {
               const isSelected = state.selectedCourses.includes(course.id);
               return (
                 <button
                   key={course.id}
+                  type="button"
                   onClick={() => toggleCourseSelection(course.id)}
                   role="option"
                   aria-selected={isSelected}
                   aria-label={`${isSelected ? 'Deselect' : 'Select'} course ${course.code} – ${course.title}`}
-                  className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${isSelected
-                      ? 'bg-primary/10 border-primary shadow-md'
-                      : 'bg-surfaceContainer/50 border-outline/20 hover:border-primary/30 hover:shadow-sm'
-                    }`}
+                  className={`flex items-start justify-between gap-3 rounded-2xl border-2 bg-surface p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    isSelected ? 'border-text shadow-[0_10px_24px_rgba(27,24,17,0.1)]' : 'border-outline hover:border-text/40'
+                  }`}
                 >
-                  <div className="text-left">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-sm font-bold ${isSelected ? 'text-primary' : 'text-text'}`}>{course.code}</span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="text-[15px] font-extrabold">{course.code}</span>
                       {course.level && (
-                        <span className="text-[10px] bg-surfaceVariant text-textMuted px-1.5 py-0.5 rounded" aria-label={`${course.level} level`}>{course.level}L</span>
+                        <span className="rounded-full bg-black/[0.05] dark:bg-white/[0.08] px-2 py-0.5 text-[11px] font-bold text-textMuted">{course.level}L</span>
                       )}
-                    </div>
-                    <p className="text-xs text-textMuted mt-1">{course.title}</p>
-                    {course.lecturer_name && (
-                      <p className="text-[10px] text-textMuted mt-0.5">{course.lecturer_name}</p>
-                    )}
-                  </div>
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center border transition-colors ${isSelected ? 'bg-primary border-primary text-on-primary-fixed' : 'border-outline/40 bg-transparent'
-                    }`} aria-hidden="true">
-                    {isSelected ? <Check size={14} /> : <Plus size={14} className="text-textMuted" />}
-                  </div>
+                    </span>
+                    <span className="mt-1 block text-[13px] leading-snug text-textMuted">{course.title}</span>
+                    {course.lecturer_name && <span className="mt-1 block text-[12px] text-textMuted">{course.lecturer_name}</span>}
+                  </span>
+                  <span
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                      isSelected ? 'border-text bg-text text-background' : 'border-outline text-textMuted'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {isSelected ? <Check size={14} strokeWidth={3} /> : <Plus size={14} />}
+                  </span>
                 </button>
               );
             })}
           </div>
-
-          <div className="text-center text-xs text-textMuted pt-2" aria-live="polite" aria-atomic="true">
-            You selected {state.selectedCourses.length} course{state.selectedCourses.length !== 1 ? 's' : ''}.
-          </div>
-        </>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+  };
 
   const renderPreferences = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-6">
-        <h2 className="font-headline text-2xl font-bold text-text mb-2">Permissions</h2>
-        <p className="text-textMuted">Customize your app experience.</p>
-      </div>
-
-      <div className="space-y-3" role="group" aria-label="App permissions">
-        {[
-          {
-            id: 'location',
-            label: 'Location Access',
-            desc: 'Required for GPS attendance verification.',
-            icon: MapPin,
-            state: state.permissions.location
-          },
-          {
-            id: 'notifications',
-            label: 'Notifications',
-            desc: 'Get alerts for classes and attendance.',
-            icon: Bell,
-            state: state.permissions.notifications
-          },
-          {
-            id: 'darkMode',
-            label: 'Dark Mode',
-            desc: 'Easier on the eyes in low light.',
-            icon: state.permissions.darkMode ? Moon : Sun,
-            state: state.permissions.darkMode
-          }
-        ].map((item) => (
-          <div
-            key={item.id}
-            onClick={() => togglePermission(item.id as any)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                togglePermission(item.id as any);
-              }
-            }}
-            role="switch"
-            aria-checked={item.state}
-            tabIndex={0}
-            aria-label={`${item.label}: ${item.state ? 'enabled' : 'disabled'}. ${item.desc}`}
-            className={`flex items-center justify-between p-4 rounded-xl cursor-pointer border transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
-                    ${item.state
-                ? 'bg-primary/5 border-primary/30 shadow-sm'
-                : 'bg-surfaceContainer/30 border-outline/20 hover:bg-surfaceContainer/50'
-              }`}
+    <div className="space-y-3" role="group" aria-label="App permissions">
+      {[
+        { id: 'location', label: 'Location access', desc: 'Used to confirm you are in the room when you check in.', icon: MapPin, on: state.permissions.location },
+        { id: 'notifications', label: 'Notifications', desc: 'Get alerts for classes and attendance.', icon: Bell, on: state.permissions.notifications },
+        { id: 'darkMode', label: 'Dark mode', desc: 'Easier on the eyes in low light.', icon: state.permissions.darkMode ? Moon : Sun, on: state.permissions.darkMode },
+      ].map((item) => (
+        <div
+          key={item.id}
+          onClick={() => togglePermission(item.id as 'notifications' | 'location' | 'darkMode')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              togglePermission(item.id as 'notifications' | 'location' | 'darkMode');
+            }
+          }}
+          role="switch"
+          aria-checked={item.on}
+          tabIndex={0}
+          aria-label={`${item.label}: ${item.on ? 'enabled' : 'disabled'}. ${item.desc}`}
+          className={`flex cursor-pointer items-center gap-4 rounded-[1.5rem] border-2 bg-surface p-5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+            item.on ? 'border-text' : 'border-outline hover:border-text/40'
+          }`}
+        >
+          <span
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors ${
+              item.on ? 'bg-primary text-primary-foreground' : 'bg-black/[0.05] dark:bg-white/[0.08] text-textMuted'
+            }`}
+            aria-hidden="true"
           >
-            <div className="flex items-center gap-4">
-              <div className={`p-2 rounded-lg transition-colors ${item.state ? 'bg-primary text-on-primary-fixed' : 'bg-surfaceVariant text-textMuted'}`} aria-hidden="true">
-                <item.icon size={20} />
-              </div>
-              <div className="text-left">
-                <p className={`font-medium transition-colors ${item.state ? 'text-text' : 'text-text'}`}>{item.label}</p>
-                <p className="text-xs text-textMuted">{item.desc}</p>
-              </div>
-            </div>
-            <div
-              className={`w-12 h-6 rounded-full p-1 flex items-center transition-colors ${item.state ? 'bg-primary justify-end' : 'bg-surfaceVariant justify-start'}`}
-              aria-hidden="true"
-            >
-              <div className="w-4 h-4 rounded-full bg-surface shadow-sm" />
-            </div>
-          </div>
-        ))}
-      </div>
+            <item.icon size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold">{item.label}</span>
+            <span className="block text-[14px] text-textMuted">{item.desc}</span>
+          </span>
+          <span
+            className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors ${item.on ? 'justify-end bg-text' : 'justify-start bg-outline'}`}
+            aria-hidden="true"
+          >
+            <span className="h-6 w-6 rounded-full bg-background shadow" />
+          </span>
+        </div>
+      ))}
     </div>
   );
 
+  const stepBody: Record<StepKey, () => React.ReactNode> = {
+    role: renderRoleSelection,
+    profile: renderPersonalDetails,
+    institution: renderAcademicDetails,
+    courses: renderCourseRegistration,
+    permissions: renderPreferences,
+  };
+
+  const meta = stepMeta[currentKey];
+
   return (
-    <AuthShell
-      variant="campus"
-      wide
-      hideBack
-      headerAction={<ThemeToggle />}
-      title={<>Complete your <AuthTitleAccent>profile</AuthTitleAccent></>}
-      subtitle="Your progress is saved automatically."
-    >
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        Step {state.step} of {totalSteps}:{' '}
-        {state.step === 1 && 'Choose your role'}
-        {state.step === 2 && 'Personal details'}
-        {state.step === 3 && 'Institutional details'}
-        {state.step === 4 && state.selectedRole === UserRole.STUDENT && 'Course registration'}
-        {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && 'Permissions'}
-      </div>
-
-      {state.error && (
-        <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-error/20 bg-error/10 p-4 text-sm text-error">
-          <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <div className="flex-1 font-medium">{state.error}</div>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'SET_ERROR', payload: '' })}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-error/60 transition-colors hover:text-error"
-            aria-label="Dismiss error"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      <div
-        className="mb-8 flex gap-2"
-        role="progressbar"
-        aria-label="Onboarding progress"
-        aria-valuenow={state.step}
-        aria-valuemin={1}
-        aria-valuemax={totalSteps}
-      >
-        {Array.from({ length: totalSteps }).map((_, i) => (
-          <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-outline">
-            <div className={`h-full rounded-full bg-primary transition-all duration-700 ease-out ${state.step >= i + 1 ? 'w-full' : 'w-0'}`} />
+    <div className={`${fontBody} min-h-screen bg-background text-text lg:grid lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]`}>
+      <aside className="hidden p-4 lg:sticky lg:top-0 lg:block lg:h-screen">
+        <div className="relative flex h-full flex-col overflow-hidden rounded-[2rem] bg-[#1B1811] text-white">
+          <img
+            src="/images/landing/campus-students.jpg"
+            alt="Three smiling students with books walk out of a university building"
+            className="absolute inset-0 h-full w-full origin-bottom scale-[1.2] object-cover object-[48%_60%] opacity-60"
+          />
+          <div className="relative flex h-full flex-col p-8">
+            <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+              <img src="/logo.webp" alt="" className="h-7 w-auto" />
+              Presently
+            </Link>
+            <div className="mt-10 hidden [@media(min-height:800px)]:block">
+              <h2 className={`${fontDisplay} text-[40px] font-semibold leading-[1.05] tracking-[-0.02em]`}>
+                Let’s get you <em className="font-normal italic">set up</em>
+              </h2>
+              <p className="mt-3 max-w-[300px] text-[15px] text-white/80">A few quick steps and you are ready for your first class.</p>
+            </div>
+            <div className={`${glassPanel} mt-auto rounded-3xl p-6`}>
+              <StepRail keys={stepKeys} current={state.step} />
+            </div>
+            <p className="mt-4 text-[11px] text-white/60">Photo: Keira Burton / Pexels</p>
           </div>
-        ))}
-      </div>
+        </div>
+      </aside>
 
-      <div className="flex min-h-[420px] flex-col">
-        <AnimatePresence mode="wait" custom={state.direction}>
-          <motion.div
-            key={state.step}
-            custom={state.direction}
-            variants={variants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="flex-1"
+      <main className="flex min-h-screen flex-col">
+        <header className="flex items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-14 lg:py-6">
+          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight lg:invisible">
+            <img src="/logo.webp" alt="" className="h-7 w-auto" />
+            Presently
+          </Link>
+          <div className="flex items-center gap-4">
+            <span className="hidden items-center gap-2 text-[13px] font-semibold text-textMuted sm:flex">
+              <span className="h-2 w-2 rounded-full bg-[#15803D]" aria-hidden="true" />
+              Progress saves automatically
+            </span>
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <div
+          className="flex gap-1.5 px-5 sm:px-8 lg:hidden"
+          role="progressbar"
+          aria-label="Onboarding progress"
+          aria-valuenow={state.step}
+          aria-valuemin={1}
+          aria-valuemax={totalSteps}
+        >
+          {stepKeys.map((key, i) => (
+            <div key={key} className="h-1.5 flex-1 overflow-hidden rounded-full bg-outline">
+              <div className={`h-full rounded-full bg-primary transition-all duration-700 ease-out ${state.step >= i + 1 ? 'w-full' : 'w-0'}`} />
+            </div>
+          ))}
+        </div>
+
+        <div aria-live="polite" aria-atomic="true" className="sr-only">
+          Step {state.step} of {totalSteps}: {STEP_LABELS[currentKey].label}
+        </div>
+
+        <div
+          className="mx-auto w-full max-w-[760px] flex-1 px-5 pb-10 pt-8 sm:px-8 lg:px-14 lg:pt-6"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'search' && !nextDisabled) {
+              e.preventDefault();
+              handleNext();
+            }
+          }}
+        >
+          <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-textMuted">
+            Step {state.step} of {totalSteps} · {STEP_LABELS[currentKey].label}
+          </p>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className={`${fontDisplay} mt-3 text-[36px] font-semibold leading-[1.05] tracking-[-0.02em] outline-none sm:text-[48px]`}
           >
-            {state.step === 1 && renderRoleSelection()}
-            {state.step === 2 && renderPersonalDetails()}
-            {state.step === 3 && renderAcademicDetails()}
-            {state.step === 4 && state.selectedRole === UserRole.STUDENT && renderCourseRegistration()}
-            {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && renderPreferences()}
-          </motion.div>
-        </AnimatePresence>
+            {meta.title}
+          </h1>
+          <p className="mt-3 max-w-[560px] text-[16px] leading-relaxed text-textMuted">{meta.subtitle}</p>
 
-        <div className="mt-8 flex gap-3 border-t border-outline pt-6">
-          {state.step > 1 && (
+          {state.error && (
+            <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl border border-error/20 bg-error/10 p-4 text-sm text-error">
+              <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="flex-1 font-semibold">{state.error}</div>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: 'SET_ERROR', payload: '' })}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-error/70 transition-colors hover:text-error"
+                aria-label="Dismiss error"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div className="mt-10">
+            <AnimatePresence mode="wait" custom={state.direction}>
+              <motion.div
+                key={state.step}
+                custom={state.direction}
+                variants={variants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              >
+                {stepBody[currentKey]()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        <div className="sticky bottom-0 z-20 border-t border-outline bg-background/90 backdrop-blur-xl">
+          <div className="mx-auto flex w-full max-w-[760px] items-center gap-3 px-5 py-4 sm:px-8 lg:px-14">
+            {state.step > 1 && (
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label="Go back to previous step"
+                className="inline-flex h-14 shrink-0 items-center gap-1.5 rounded-full border border-outline px-5 text-[15px] font-bold transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <ChevronLeft size={20} aria-hidden="true" />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
+            <p className="hidden flex-1 text-[13px] text-textMuted sm:block">
+              {state.step === 1 && !state.selectedRole ? 'Choose a role to continue.' : ''}
+            </p>
             <button
               type="button"
-              onClick={handleBack}
-              aria-label="Go back to previous step"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-outline text-text transition hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="group inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-8 text-base font-bold text-primary-foreground transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto sm:flex-none sm:min-w-[220px]"
+              onClick={handleNext}
+              disabled={nextDisabled}
+              aria-busy={completeOnboardingMutation.isPending}
             >
-              <ChevronLeft size={24} aria-hidden="true" />
+              {completeOnboardingMutation.isPending ? (
+                <>
+                  <Loader size={20} className="animate-spin" aria-hidden="true" />
+                  <span>Finalizing...</span>
+                </>
+              ) : (
+                <>
+                  <span>{state.step === totalSteps ? 'Complete profile' : 'Next step'}</span>
+                  {state.step < totalSteps && (
+                    <ChevronRight size={20} className="transition-transform group-hover:translate-x-1" strokeWidth={3} aria-hidden="true" />
+                  )}
+                </>
+              )}
             </button>
-          )}
-          <button
-            type="button"
-            className={`${authPrimary} group flex-1`}
-            onClick={handleNext}
-            disabled={(state.step === 1 && !state.selectedRole) || (state.pendingImage !== null) || completeOnboardingMutation.isPending}
-            aria-busy={completeOnboardingMutation.isPending}
-          >
-            {completeOnboardingMutation.isPending ? (
-              <>
-                <Loader size={20} className="animate-spin" />
-                <span>Finalizing...</span>
-              </>
-            ) : (
-              <>
-                <span>{state.step === totalSteps ? 'Complete profile' : 'Next step'}</span>
-                {state.step < totalSteps && (
-                  <ChevronRight size={20} className="transition-transform group-hover:translate-x-1" strokeWidth={3} aria-hidden="true" />
-                )}
-              </>
-            )}
-          </button>
+          </div>
         </div>
-      </div>
-    </AuthShell>
+      </main>
+    </div>
   );
 };
