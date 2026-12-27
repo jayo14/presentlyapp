@@ -413,6 +413,7 @@ test.describe('Onboarding – API Submission', () => {
         await page.getByRole('button', { name: /next step/i }).click();
         await page.getByRole('button', { name: /next step/i }).click();
         await completeCommonAcademicStep(page);
+        await page.getByRole('button', { name: /next step/i }).click();
         await page.getByLabel('Staff ID').fill('STF/001');
         await page.getByRole('button', { name: /next step/i }).click();
         await page.getByRole('button', { name: /complete profile/i }).click();
