@@ -200,7 +200,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ userRole: propUserRo
                         </div>
                       </div>
                       <label className="cursor-pointer ml-auto sm:ml-0">
-                        <Button variant="outline" size="sm" as="span" className="text-[10px] h-8 px-3">
+                        <Button variant="outline" size="sm" className="text-[10px] h-8 px-3">
                           {signature ? 'Change' : 'Upload'}
                         </Button>
                         <input type="file" accept="image/*" className="hidden" onChange={handleSignatureUpload} />

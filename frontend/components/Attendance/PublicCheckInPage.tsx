@@ -219,7 +219,7 @@ export const PublicCheckInPage: React.FC = () => {
 
   // 3. Perform Check-in (with Location Verification)
   const performCheckIn = async () => {
-    if (!session) return;
+    if (!session || !sessionCode) return;
 
     try {
       console.info('[attendance] check-in start', { sessionId: session.id, sessionCode, userId: user?.id });

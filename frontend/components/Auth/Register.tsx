@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useRegister, useCurrentUser, useGoogleAuth } from '../../hooks/useAuth';
 import { toast } from 'sonner';
 import { SEO } from '../SEO';
-import { Mail, Lock, User as UserIcon, ArrowLeft, Eye, EyeOff, Loader2, AlertCircle, Sparkles } from 'lucide-react';
-import { AuthBackground } from './AuthBackground';
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AuthShell, AuthTitleAccent, authInputIcon, authLabel, authPrimary, authSecondary } from './AuthShell';
 import { getGoogleAuthRedirectUri } from '../../utils/authRedirect';
-// import { ThemeToggle } from '../ThemeToggle';
 
 export const Register: React.FC = () => {
   const navigate = useNavigate();
@@ -121,8 +120,6 @@ export const Register: React.FC = () => {
     toast.info('Apple Login', { description: 'Apple authentication is coming soon.' });
   };
 
-  const onBack = () => navigate(-1);
-
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -135,206 +132,160 @@ export const Register: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <AuthBackground />
-
+    <AuthShell
+      variant="hall"
+      title={<>Create your <AuthTitleAccent>account</AuthTitleAccent></>}
+      subtitle="Start free. One course, unlimited students and sessions."
+    >
       <SEO
         title="Register | Presently"
         description="Create a Presently account to start tracking attendance efficiently with GPS-verified check-ins."
       />
 
-      {/* Header bar */}
-      <div className="absolute top-0 left-0 right-0 p-6 flex justify-between items-center z-20">
-        <button
-          onClick={onBack}
-          className="p-2 text-textMuted hover:text-text hover:bg-surface-container rounded-full transition-all"
-          aria-label="Go back"
-        >
-          <ArrowLeft size={24} />
-        </button>
+      {registerMutation.error && (
+        <div role="alert" className="mb-5 rounded-2xl border border-red-500/40 bg-red-500/10 p-3">
+          <p className="text-sm text-red-500">{(registerMutation.error as any).message}</p>
+        </div>
+      )}
 
-        {/* <ThemeToggle /> */}
-      </div>
-
-      <div className="w-full max-w-md relative z-10">
-        <div className="mb-10 text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-primary/10 text-primary rounded-full text-xs font-bold uppercase tracking-widest mb-4">
-            <Sparkles size={14} />
-            <span>Join Presently</span>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <div>
+          <label htmlFor="reg-name" className={authLabel}>Full name</label>
+          <div className="relative">
+            <UserIcon size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+            <input
+              id="reg-name"
+              type="text"
+              autoComplete="name"
+              placeholder="Your full name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={authInputIcon}
+            />
           </div>
-          <h2 className="text-4xl md:text-5xl font-headline font-bold mb-2 tracking-tight text-text">Create account</h2>
-          <p className="text-textMuted text-lg leading-relaxed">Start tracking attendance with precision.</p>
         </div>
 
-        <div className="skeuo-card p-8 shadow-2xl backdrop-blur-3xl">
-          {registerMutation.error && (
-            <div className="p-3 bg-red-500/10 border border-red-500 rounded-lg mb-4">
-              <p className="text-sm text-red-500">
-                {(registerMutation.error as any).message}
-              </p>
+        <div>
+          <label htmlFor="reg-email" className={authLabel}>Email address</label>
+          <div className="relative">
+            <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+            <input
+              id="reg-email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@university.edu"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={authInputIcon}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="reg-password" className={authLabel}>Password</label>
+          <div className="relative">
+            <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+            <input
+              id="reg-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${authInputIcon} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-textMuted transition-colors hover:text-primary"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
+
+          {password && (
+            <div className="mt-3" aria-live="polite">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-xs font-medium text-textMuted">Password strength</span>
+                <span className={`text-xs font-bold ${getStrengthColor(passwordStrength).replace('bg-', 'text-')}`}>
+                  {getStrengthLabel(passwordStrength)}
+                </span>
+              </div>
+              <div className="flex h-1.5 w-full gap-1 overflow-hidden rounded-full">
+                {[25, 50, 75, 100].map((step) => (
+                  <div
+                    key={step}
+                    className={`h-full flex-1 rounded-full transition-all duration-500 ${passwordStrength >= step ? getStrengthColor(passwordStrength) : 'bg-outline'}`}
+                  />
+                ))}
+              </div>
             </div>
           )}
-
-          <form onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-6">
-              {/* Full Name */}
-              <div>
-                <label className="block text-sm font-bold mb-2 text-foreground/80 tracking-wide px-1">Full Name</label>
-                <div className="relative group">
-                  <UserIcon
-                    size={20}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-sungold transition-colors z-10"
-                  />
-                   <input
-                     type="text"
-                     placeholder="John Doe"
-                     required
-                     value={name}
-                     onChange={(e) => setName(e.target.value)}
-                     className="w-full h-14 pl-12 pr-4 bg-background/50 border border-outline rounded-2xl placeholder:text-muted-foreground focus:outline-none focus:border-sungold focus:ring-1 focus:ring-sungold transition-all"
-                   />
-                </div>
-              </div>
-
-              {/* Email */}
-              <div>
-                <label className="block text-sm font-bold mb-2 text-foreground/80 tracking-wide px-1">Email Address</label>
-                <div className="relative group">
-                  <Mail
-                    size={20}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-sungold transition-colors z-10"
-                  />
-                   <input
-                     type="email"
-                     placeholder="name@university.edu"
-                     required
-                     value={email}
-                     onChange={(e) => setEmail(e.target.value)}
-                     className="w-full h-14 pl-12 pr-4 bg-background/50 border border-outline rounded-2xl placeholder:text-muted-foreground focus:outline-none focus:border-sungold focus:ring-1 focus:ring-sungold transition-all"
-                   />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div>
-                <label className="block text-sm font-bold mb-2 text-foreground/80 tracking-wide px-1">Password</label>
-                <div className="relative group">
-                  <Lock
-                    size={20}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-sungold transition-colors z-10"
-                  />
-                   <input
-                     type={showPassword ? 'text' : 'password'}
-                     placeholder="••••••••"
-                     required
-                     value={password}
-                     onChange={(e) => setPassword(e.target.value)}
-                     className="w-full h-14 pl-12 pr-12 bg-background/50 border border-outline rounded-2xl placeholder:text-muted-foreground focus:outline-none focus:border-sungold focus:ring-1 focus:ring-sungold transition-all"
-                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-sungold transition-colors z-10"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                  </button>
-                </div>
-
-                {/* Password Strength Gauge */}
-                {password && (
-                  <div className="mt-3">
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground px-1">Password Strength</span>
-                      <span className={`text-[10px] font-bold ${getStrengthColor(passwordStrength).replace('bg-', 'text-')}`}>
-                        {getStrengthLabel(passwordStrength)}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full bg-foreground/5 rounded-full overflow-hidden flex gap-1">
-                      {[25, 50, 75, 100].map((step) => (
-                        <div
-                          key={step}
-                          className={`h-full flex-1 transition-all duration-500 ${passwordStrength >= step ? getStrengthColor(passwordStrength) : 'bg-white/5'
-                            }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-xs text-muted-foreground px-1 leading-relaxed">
-                By clicking "Create Account", you agree to our{' '}
-                <a href="/terms" className="underline hover:text-foreground transition-colors">Terms</a>
-                {' '}and{' '}
-                <a href="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</a>.
-              </p>
-
-              <button
-                type="submit"
-                disabled={registerMutation.isPending}
-                className="skeuo-button-gold w-full flex items-center justify-center gap-2 h-14 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {registerMutation.isPending ? (
-                  <>
-                    <Loader2 size={20} className="animate-spin" />
-                    <span>Creating account...</span>
-                  </>
-                ) : (
-                  'Create Account'
-                )}
-              </button>
-            </div>
-          </form>
-
-          <div className="flex items-center gap-4 my-8">
-            <div className="h-px bg-outline flex-1" />
-            <span className="text-xs text-textMuted uppercase font-bold tracking-wide">Or sign up with</span>
-            <div className="h-px bg-outline flex-1" />
-          </div>
-
-          <div className="flex justify-center gap-6 mb-4">
-            <button
-              onClick={handleGoogleLogin}
-              disabled={googleAuthMutation.isPending || isRedirecting}
-              className="w-14 h-14 flex items-center justify-center rounded-full bg-surface hover:bg-surfaceVariant border transition-all disabled:opacity-50"
-              aria-label="Sign up with Google"
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-              </svg>
-            </button>
-
-            <button
-              onClick={handleAppleLogin}
-              className="w-14 h-14 flex items-center justify-center rounded-full bg-surface hover:bg-surfaceVariant border transition-all"
-              aria-label="Sign up with Apple"
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" className="fill-foreground">
-                <path d="M17.05 20.28c-.96.95-2.45 2.1-4.05 2.1-1.45 0-2.1-.8-3.65-.8-1.55 0-2.3.75-3.6.8-1.5.05-3.1-1.25-4.15-2.85-1.95-3.15-1.5-8.25.95-11.5 1.25-1.6 2.85-2.6 4.6-2.6 1.45 0 2.3.85 3.55.85s2.1-.9 3.8-.85c1.45.05 2.75.65 3.65 1.7-3.05 1.8-2.55 6 .65 7.4-.7 1.7-1.6 3.4-2.75 4.85zM12.03 5.48c-.05-1.85 1.55-3.65 3.35-3.7.25 1.95-1.7 3.8-3.35 3.7z" />
-              </svg>
-            </button>
-          </div>
-
-          <p className="mt-10 text-center text-sm text-textMuted flex items-center justify-center gap-2">
-            Already have an account?{' '}
-            <button
-              onClick={() => navigate('/login')}
-              className="text-primary font-bold hover:underline transition-colors py-1 px-2 hover:bg-primary/5 rounded-lg"
-            >
-              Log in
-            </button>
-          </p>
         </div>
 
-        {/* Footer text */}
-        <p className="mt-8 text-center text-xs text-textMuted/60 font-medium">
-          &copy; {new Date().getFullYear()} Presently Inc. All rights reserved.
+        <p className="text-xs leading-relaxed text-textMuted">
+          By creating an account you agree to our{' '}
+          <Link to="/terms" className="underline hover:text-text">Terms</Link> and{' '}
+          <Link to="/privacy" className="underline hover:text-text">Privacy Policy</Link>.
         </p>
+
+        <button type="submit" disabled={registerMutation.isPending} className={authPrimary}>
+          {registerMutation.isPending ? (
+            <>
+              <Loader2 size={20} className="animate-spin" />
+              <span>Creating account...</span>
+            </>
+          ) : (
+            'Create account'
+          )}
+        </button>
+      </form>
+
+      <div className="my-7 flex items-center gap-4">
+        <div className="h-px flex-1 bg-outline" />
+        <span className="text-xs font-semibold uppercase tracking-wide text-textMuted">or</span>
+        <div className="h-px flex-1 bg-outline" />
       </div>
-    </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={googleAuthMutation.isPending || isRedirecting}
+          className={`${authSecondary} !h-12 !text-[15px]`}
+          aria-label="Sign up with Google"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+          </svg>
+          Google
+        </button>
+        <button
+          type="button"
+          onClick={handleAppleLogin}
+          className={`${authSecondary} !h-12 !text-[15px]`}
+          aria-label="Sign up with Apple"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" className="fill-current" aria-hidden="true">
+            <path d="M17.05 20.28c-.96.95-2.45 2.1-4.05 2.1-1.45 0-2.1-.8-3.65-.8-1.55 0-2.3.75-3.6.8-1.5.05-3.1-1.25-4.15-2.85-1.95-3.15-1.5-8.25.95-11.5 1.25-1.6 2.85-2.6 4.6-2.6 1.45 0 2.3.85 3.55.85s2.1-.9 3.8-.85c1.45.05 2.75.65 3.65 1.7-3.05 1.8-2.55 6 .65 7.4-.7 1.7-1.6 3.4-2.75 4.85zM12.03 5.48c-.05-1.85 1.55-3.65 3.35-3.7.25 1.95-1.7 3.8-3.35 3.7z" />
+          </svg>
+          Apple
+        </button>
+      </div>
+
+      <p className="mt-8 text-center text-sm text-textMuted">
+        Already have an account?{' '}
+        <button type="button" onClick={() => navigate('/login')} className="font-semibold text-text underline underline-offset-4">
+          Log in
+        </button>
+      </p>
+    </AuthShell>
   );
 };

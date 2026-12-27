@@ -1,45 +1,29 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  BarChart3, Check, ChevronDown, Clock, Download, FileText, MapPin, Menu, QrCode, ShieldCheck, UserCheck, Users, X,
-} from 'lucide-react';
+import { ArrowUpRight, Check, Menu, MapPin, X, TriangleAlert } from 'lucide-react';
 import { SEO } from './SEO';
+import { Reveal, StickySteps, useScrollProgress } from './LandingMotion';
 
 const DEMO = 'mailto:support@getpresently.com.ng?subject=Campus%20demo%20request';
 
 const NAV = [
-  ['Features', '#features'],
   ['How it works', '#how'],
+  ['What it covers', '#covers'],
   ['Pricing', '#pricing'],
   ['FAQ', '#faq'],
 ];
 
-const PROBLEMS = [
-  [Clock, 'A quarter of the lecture goes to signing', 'Sheets travel row by row through the hall.'],
-  [Users, 'Proxy sign-ins go unchecked', 'Nothing proves who is actually in the room.'],
-  [FileText, 'Clearance takes days', 'Departments tally handwritten sheets by hand, then handle disputes.'],
+const WORKS_WITH = ['QR code', 'Check-in code', 'GPS location', 'Any phone browser', 'Manual marks', 'PDF export', 'Excel export', 'CSV export'];
+
+const WORRY = 'Somewhere in every lecture hall, a friend is signing for someone who is still in the hostel.';
+
+const COVERS = [
+  { tab: 'Location', title: 'Is the student actually in the hall?', text: 'Each check-in is scored from location accuracy, distance from the venue boundary and how stable the readings are. Anything that looks off is flagged for the lecturer instead of quietly accepted.', mock: 'location' },
+  { tab: 'QR and code', title: 'Two ways in, no app switching', text: 'Students scan the QR code on the screen or open the check-in link. Lecturers can share either from the live session.', mock: 'live' },
+  { tab: 'Manual marks', title: 'For the student with a dead phone', text: 'Lecturers, and class reps for their own courses, can mark a student present or late while the session is running. Every manual mark is logged.', mock: 'start' },
+  { tab: 'Exam clearance', title: 'The attendance threshold, tracked for you', text: 'Clearance is worked out from recorded attendance against your threshold. Lecturers and admins can approve or reject overrides.', mock: 'report' },
+  { tab: 'Exports', title: 'Registers the department can file', text: 'Download recorded attendance as PDF, Excel or CSV.', mock: 'report' },
 ] as const;
-
-const FEATURES = [
-  [MapPin, 'Location check', 'Multiple GPS readings checked against your venue boundary.'],
-  [QrCode, 'QR and code', 'Two quick ways to check in, with no app switching.'],
-  [UserCheck, 'Manual check-in', 'Lecturers and class reps can mark a student who has a dead phone.'],
-  [ShieldCheck, 'Exam clearance', 'The 75% rule is tracked for every student, automatically.'],
-  [Download, 'Exports', 'Download registers as PDF or CSV for the department.'],
-  [BarChart3, 'Course analytics', 'Trends and at-risk students for each course.'],
-] as const;
-
-const CAMPUS = [
-  ['Weak signal indoors.', 'Multiple readings reduce GPS drift.'],
-  ['Any Android phone.', 'Check-in is light and quick.'],
-  ['Slow networks.', 'A tiny payload completes on weak data.'],
-];
-
-const AUDIENCES = [
-  { name: 'Lecturers', text: 'Start a session in seconds and get a clean register.', cta: 'Start free', to: '/register' },
-  { name: 'Students', text: 'Check in fast and always know your exam standing.', cta: 'See how it looks', href: '#how' },
-  { name: 'Universities', text: 'Verified records and fewer clearance disputes.', cta: 'Request a demo', href: DEMO },
-];
 
 const PLANS = [
   { name: 'Free', price: '₦0', period: 'forever', items: ['1 course', 'Unlimited students and sessions', 'Basic attendance records'], cta: 'Get started', to: '/register' },
@@ -50,28 +34,21 @@ const PLANS = [
 const FAQS = [
   ['What if a student’s phone dies?', 'A lecturer, or a class rep for that course, can mark the student present or late while the session is live. Every manual mark is logged.'],
   ['Is GPS accurate inside a hall?', 'Presently takes several readings to smooth out drift. If a student still cannot verify, a lecturer or class rep can mark them manually.'],
+  ['Can it be fooled?', 'It raises the cost of proxy attendance a lot, but it is not proof against a determined attacker with a modified device. Treat flagged and accepted results as strong evidence.'],
   ['Who can see the records?', 'Students see their own attendance. Lecturers see the courses they teach. Authorised department administrators see records for their institution.'],
 ];
 
-const primary = 'inline-flex h-14 items-center justify-center whitespace-nowrap rounded-full bg-[#F9C406] px-7 text-base font-bold text-[#1B1811] transition hover:brightness-95';
-const outline = 'inline-flex h-14 items-center justify-center whitespace-nowrap rounded-full border border-[#B5AE9B] bg-white px-7 text-base font-semibold text-[#1B1811] transition hover:bg-[#F5F2EB]';
+const dark = 'bg-[#1B1811] text-[#FBF9F4]';
+const pill = 'inline-flex h-14 items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 text-base font-semibold transition';
+const yellow = `${pill} bg-[#F9C406] text-[#1B1811] hover:brightness-95`;
+const ghost = `${pill} border border-[#1B1811]/25 text-[#1B1811] hover:bg-[#1B1811]/5`;
 const wrap = 'mx-auto w-full max-w-[1200px] px-6';
-const h2 = 'mt-4 text-3xl font-bold leading-tight tracking-tight md:text-[44px]';
+const display = "font-['Bricolage_Grotesque']";
+const serif = "font-['Instrument_Serif'] italic font-normal";
+const h2 = `${display} text-4xl font-bold leading-[1.02] tracking-[-0.03em] md:text-6xl`;
 
 function Action({ to, href, className, children }: { to?: string; href?: string; className: string; children: React.ReactNode }) {
-  return to ? (
-    <Link to={to} className={className}>{children}</Link>
-  ) : (
-    <a href={href} className={className}>{children}</a>
-  );
-}
-
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex min-h-8 items-center rounded-full bg-[#FFF4CC] px-3.5 py-1 text-[13px] font-semibold text-[#6B5200]">
-      {children}
-    </span>
-  );
+  return to ? <Link to={to} className={className}>{children}</Link> : <a href={href} className={className}>{children}</a>;
 }
 
 function Phone({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -155,7 +132,7 @@ function CheckingMock() {
   return (
     <>
       <span className="mx-auto mt-12 flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF8E6] text-[#8A6A00]"><MapPin size={26} /></span>
-      <p className="mt-4 text-center text-base font-bold">Checking you are in LT-02</p>
+      <p className="mt-4 text-center text-base font-bold">Checking you are in LT‑02</p>
       <div className="mt-6 space-y-3 text-[11px] font-medium">
         {['Session found: CSC 301', 'Location signal is good', 'Confirming your check-in'].map((s, i) => (
           <div key={s} className="flex items-center gap-2">
@@ -186,18 +163,77 @@ function ReportMock() {
   );
 }
 
+
+const MOCKS = { location: CheckingMock, live: LiveMock, start: StartMock, report: ReportMock } as const;
+
+function Inked({ text }: { text: string }) {
+  const words = text.split(' ');
+  const ref = useScrollProgress<HTMLParagraphElement>(0.85, 0.25);
+  return (
+    <p ref={ref} className={`${display} text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] md:text-6xl`}>
+      {words.map((w, i) => (
+        <span key={i} className="ink-word" style={{ '--i': i, '--n': words.length } as React.CSSProperties}>{w} </span>
+      ))}
+    </p>
+  );
+}
+
+const glass = 'border border-white/30 bg-black/25 text-white shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150';
+
+function HeroStage() {
+  const ref = useScrollProgress<HTMLDivElement>(1, 0.2);
+  return (
+    <div ref={ref} className="mt-14" style={{ paddingInline: 'calc(24px - var(--p, 0) * 24px)' }}>
+      <div className="relative mx-auto h-[560px] max-w-[1400px] overflow-hidden bg-[#1B1811] md:h-[680px]" style={{ borderRadius: 'calc(48px - var(--p, 0) * 16px)' }}>
+        <img
+          src="/images/landing/hero-students.jpg"
+          alt="A smiling student in a red beanie checks his phone on a university staircase while classmates talk behind him"
+          className="absolute inset-0 h-full w-full object-cover object-[28%_30%]"
+          style={{ transform: 'scale(calc(1.12 - var(--p, 0) * 0.12))' }}
+        />
+        <div className="absolute inset-0 bg-[#1B1811]/20" />
+        <div className={`${glass} floating absolute right-4 top-6 w-[250px] rounded-3xl p-4 md:right-10 md:top-10 md:w-[300px]`}>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#15803D]"><Check size={22} /></span>
+            <div>
+              <p className="text-sm font-bold">You are checked in</p>
+              <p className="text-[13px] text-white/80">CSC 301 · LT‑02 · Location verified</p>
+            </div>
+          </div>
+        </div>
+        <div className={`${glass} absolute bottom-6 left-4 right-4 rounded-3xl p-4 md:bottom-10 md:left-10 md:right-auto md:w-[340px]`}>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#B91C1C]"><TriangleAlert size={18} /></span>
+            <div>
+              <p className="text-sm font-bold">Flagged for review</p>
+              <p className="text-[13px] leading-snug text-white/80">Checked in from outside the venue boundary.</p>
+            </div>
+          </div>
+        </div>
+        <div className={`${glass} floating absolute bottom-6 right-10 hidden w-[220px] rounded-3xl p-4 [animation-delay:-3s] md:block md:bottom-10`}>
+          <p className="text-xs text-white/80">Checked in</p>
+          <p className="text-3xl font-extrabold">86 <span className="text-sm font-medium text-white/80">of 142</span></p>
+          <div className="mt-2 h-1.5 rounded-full bg-white/25"><div className="h-full w-[61%] rounded-full bg-[#F9C406]" /></div>
+        </div>
+        <p className="absolute left-5 top-4 rounded-full bg-black/30 px-3 py-1 text-xs font-medium text-white backdrop-blur-md md:left-10 md:top-6">Illustrative screens</p>
+      </div>
+    </div>
+  );
+}
+
 const STEPS = [
-  ['Lecturer starts a session', 'Pick the course and venue. A code and QR appear for the room.', StartMock],
-  ['Students check in', 'They enter the code or scan the QR. Presently confirms they are inside the hall.', CheckingMock],
-  ['The register builds itself', 'See who is present, export it, and track who is below the 75% exam limit.', ReportMock],
-] as const;
+  { title: 'Lecturer starts a session', text: 'Pick the course and venue. A code and QR appear for the room.', visual: <Phone><StartMock /></Phone>, tone: 'bg-[#F9C406]' },
+  { title: 'Students check in', text: 'They enter the code or scan the QR. Presently checks they are inside the hall.', visual: <Phone><CheckingMock /></Phone>, tone: 'bg-[#E9E3D0]' },
+  { title: 'The register builds itself', text: 'See who is present, who was flagged, and export it when the class ends.', visual: <Phone><ReportMock /></Phone>, tone: 'bg-[#1B1811]' },
+];
 
 const LandingPage: React.FC = () => {
   const [menu, setMenu] = useState(false);
-  const [openFaq, setOpenFaq] = useState(0);
+  const [tab, setTab] = useState(0);
+  const Cover = MOCKS[COVERS[tab].mock];
 
   return (
-    <div className="min-h-screen bg-[#FBF9F4] font-['Lexend'] text-[#1B1811]">
+    <div className={`min-h-screen overflow-x-clip bg-[#FBF9F4] font-['DM_Sans'] text-[#1B1811]`}>
       <SEO
         title="Presently | GPS-Verified Attendance for Nigerian Universities"
         description="Location-aware lecture attendance management built for Nigerian universities. Reduce proxy signing and streamline exam clearance without expensive hardware."
@@ -205,245 +241,176 @@ const LandingPage: React.FC = () => {
         canonicalPath="/"
       />
 
-      <header className="sticky top-0 z-30 border-b border-[#E8E3D7] bg-[#FBF9F4]">
-        <div className={`${wrap} flex h-[68px] items-center justify-between md:h-20`}>
-          <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-            <img src="/logo.webp" alt="" className="h-8 w-auto" />
+      <header className="fixed inset-x-0 top-4 z-30 px-4">
+        <div className="mx-auto flex h-14 max-w-[960px] items-center justify-between rounded-full border border-white/60 bg-[#FBF9F4]/70 pl-5 pr-2 shadow-[0_8px_30px_rgba(27,24,17,0.1)] backdrop-blur-xl backdrop-saturate-150">
+          <Link to="/" className={`${display} flex items-center gap-2 text-lg font-extrabold tracking-tight`}>
+            <img src="/logo.webp" alt="" className="h-7 w-auto" />
             Presently
-          </span>
-          <nav aria-label="Main" className="hidden gap-2 md:flex">
+          </Link>
+          <nav aria-label="Main" className="hidden md:flex">
             {NAV.map(([label, href]) => (
-              <a key={href} href={href} className="flex h-11 items-center px-4 text-[15px] font-medium text-[#4A4637] hover:text-[#1B1811]">{label}</a>
+              <a key={href} href={href} className="flex h-10 items-center px-4 text-[15px] font-medium text-[#4A4637] hover:text-[#1B1811]">{label}</a>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
-            <Link to="/login" className="flex min-h-11 items-center px-3 text-[15px] font-semibold text-[#8A6A00]">Sign in</Link>
-            <Link to="/register" className={`${primary} !hidden !h-12 !px-6 !text-[15px] md:!inline-flex`}>Start free</Link>
-            <button
-              type="button"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E8E3D7] bg-white md:hidden"
-              aria-label="Menu"
-              aria-expanded={menu}
-              onClick={() => setMenu((v) => !v)}
-            >
-              {menu ? <X size={22} /> : <Menu size={22} />}
+          <div className="flex items-center gap-1">
+            <Link to="/login" className="hidden h-10 items-center px-4 text-[15px] font-semibold sm:flex">Sign in</Link>
+            <Link to="/register" className="flex h-10 items-center rounded-full bg-[#1B1811] px-5 text-[15px] font-semibold text-[#FBF9F4]">Start free</Link>
+            <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full md:hidden" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+              {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
         {menu && (
-          <nav aria-label="Mobile" className="border-t border-[#E8E3D7] px-6 py-2 md:hidden">
+          <nav aria-label="Mobile" className="mx-auto mt-2 max-w-[960px] rounded-3xl bg-[#FBF9F4] p-3 shadow-[0_8px_30px_rgba(27,24,17,0.12)] md:hidden">
             {NAV.map(([label, href]) => (
-              <a key={href} href={href} onClick={() => setMenu(false)} className="flex h-12 items-center font-medium">{label}</a>
+              <a key={href} href={href} onClick={() => setMenu(false)} className="flex h-12 items-center px-3 font-medium">{label}</a>
             ))}
-            <Link to="/register" className={`${primary} my-2 w-full`}>Start free</Link>
+            <Link to="/login" className="flex h-12 items-center px-3 font-medium">Sign in</Link>
           </nav>
         )}
       </header>
 
       <main>
-        <section className={`${wrap} flex flex-col gap-10 py-10 lg:flex-row lg:items-center lg:gap-16 lg:py-[72px]`}>
-          <div className="flex-1">
-            <Eyebrow>Built at LASUSTECH for Nigerian universities</Eyebrow>
-            <h1 className="mt-5 text-[40px] font-bold leading-[1.06] tracking-tight md:text-[64px]">Attendance you can trust, in under a minute</h1>
-            <p className="mt-4 text-base leading-relaxed text-[#4A4637] md:text-xl">
-              Presently checks that students are physically in the lecture hall, so registers are accurate and exam eligibility is worked out for you.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/register" className={primary}>Start free as a lecturer</Link>
-              <a href={DEMO} className={outline}>Request a campus demo</a>
-            </div>
-            <p className="mt-6 flex items-center gap-2 text-sm text-[#4A4637] md:text-[15px]">
-              <ShieldCheck size={20} className="shrink-0 text-[#15803D]" />
-              Location-verified check-ins. No paper registers.
-            </p>
-          </div>
-          <div className="relative flex h-[420px] justify-center overflow-hidden rounded-[32px] bg-gradient-to-br from-[#FFF4CC] to-[#F5F2EB] sm:h-[620px] lg:w-[580px]">
-            <Phone className="absolute left-4 top-8 origin-top-left scale-[0.75] sm:left-11 sm:top-11 sm:scale-100"><LiveMock /></Phone>
-            <Phone className="absolute right-4 top-20 origin-top-right scale-[0.75] sm:right-10 sm:top-24 sm:scale-100"><SuccessMock /></Phone>
+        <section className={`${wrap} pb-0 pt-32 text-center md:pt-40`}>
+          <p className="rise mx-auto inline-flex rounded-full bg-[#1B1811]/[0.06] px-4 py-1.5 text-sm font-medium text-[#4A4637]">Built at LASUSTECH for Nigerian universities</p>
+          <h1 className={`rise ${display} mx-auto mt-6 max-w-[900px] text-[41px] font-bold leading-[0.98] tracking-[-0.035em] [animation-delay:80ms] md:text-[96px]`}>
+            Attendance that is<br /><span className={`${serif} whitespace-nowrap tracking-normal`}>hard to fake</span>
+          </h1>
+          <p className="rise mx-auto mt-6 max-w-[560px] text-lg leading-relaxed text-[#4A4637] [animation-delay:160ms] md:text-xl">
+            Students check in from their phone. Presently checks they are really in the hall and flags what looks off.
+          </p>
+          <div className="rise mt-9 flex flex-col items-center justify-center gap-3 [animation-delay:240ms] sm:flex-row">
+            <Link to="/register" className={yellow}>Start free as a lecturer</Link>
+            <a href={DEMO} className={ghost}>Request a campus demo</a>
           </div>
         </section>
 
-        <div className="border-y border-[#E8E3D7] bg-white py-10">
-          <dl className={`${wrap} grid gap-6 sm:grid-cols-3`}>
-            {[['20 s', 'to start a session'], ['50 m', 'venue boundary'], ['0', 'paper sheets']].map(([v, k]) => (
-              <div key={k} className="flex flex-col">
-                <dt className="order-2 mt-1 text-base text-[#4A4637]">{k}</dt>
-                <dd className="text-[44px] font-bold tracking-tight">{v}</dd>
-              </div>
+        <HeroStage />
+
+        <div className="marquee mt-14 overflow-hidden py-4" aria-label="What Presently works with">
+          <div className="marquee-track flex w-max gap-3">
+            {[...WORKS_WITH, ...WORKS_WITH].map((w, i) => (
+              <span key={i} className="rounded-full border border-[#1B1811]/15 px-6 py-3 text-[15px] font-medium">{w}</span>
             ))}
-          </dl>
+          </div>
         </div>
 
-        <section className={`${wrap} flex flex-col gap-10 py-16 lg:flex-row lg:gap-24 lg:py-24`}>
-          <div className="lg:w-[460px]">
-            <Eyebrow>The problem</Eyebrow>
-            <h2 className={h2}>Paper registers do not scale to 300 students</h2>
-            <p className="mt-4 text-lg leading-relaxed text-[#4A4637]">Every lecture loses time to sheets that cannot be trusted.</p>
+        <section className={`${wrap} py-28 md:py-44`}>
+          <Inked text={WORRY} />
+        </section>
+
+        <section id="how" className={`${wrap} py-12`}>
+          <Reveal>
+            <p className={`${serif} text-3xl`}>How it works</p>
+            <h2 className={`${h2} mt-2 max-w-[700px]`}>From open session to finished register</h2>
+          </Reveal>
+          <div className="mt-12"><StickySteps steps={STEPS} /></div>
+        </section>
+
+        <section id="covers" className={`${wrap} py-24`}>
+          <Reveal>
+            <p className={`${serif} text-3xl`}>What it covers</p>
+            <h2 className={`${h2} mt-2 max-w-[700px]`}>Everything a department asks for</h2>
+          </Reveal>
+          <div className="mt-10 flex flex-wrap gap-2" role="tablist">
+            {COVERS.map((c, i) => (
+              <button
+                key={c.tab}
+                type="button"
+                role="tab"
+                aria-selected={tab === i}
+                onClick={() => setTab(i)}
+                className={`h-11 rounded-full px-5 text-[15px] font-semibold transition ${tab === i ? 'bg-[#1B1811] text-[#FBF9F4]' : 'bg-[#1B1811]/[0.06] hover:bg-[#1B1811]/10'}`}
+              >
+                {c.tab}
+              </button>
+            ))}
           </div>
-          <ul className="flex-1 border-t border-[#E8E3D7]">
-            {PROBLEMS.map(([Icon, title, text]) => (
-              <li key={title} className="flex gap-4 border-b border-[#E8E3D7] py-6">
-                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#FEE2E2] text-[#B91C1C]"><Icon size={26} /></span>
-                <div>
-                  <h3 className="text-xl font-semibold">{title}</h3>
-                  <p className="mt-1 text-[#4A4637]">{text}</p>
+          <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+            <div className="flex min-h-[360px] flex-col justify-between rounded-[2rem] bg-[#E9E3D0] p-8 md:p-12">
+              <h3 key={COVERS[tab].title} className={`rise ${display} max-w-[520px] text-3xl font-bold leading-[1.05] tracking-[-0.025em] md:text-5xl`}>{COVERS[tab].title}</h3>
+              <p className="mt-8 max-w-[520px] text-lg leading-relaxed text-[#4A4637]">{COVERS[tab].text}</p>
+            </div>
+            <div className="flex min-h-[420px] items-center justify-center overflow-hidden rounded-[2rem] bg-[#F9C406] py-8">
+              <div key={tab} className="rise"><Phone><Cover /></Phone></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="pricing" className={`${wrap} py-24`}>
+          <Reveal>
+            <p className={`${serif} text-3xl`}>Pricing</p>
+            <h2 className={`${h2} mt-2`}>Start free. Upgrade when you grow.</h2>
+          </Reveal>
+          <div className="mt-12 grid gap-4 lg:grid-cols-3">
+            {PLANS.map((p, i) => (
+              <Reveal key={p.name} delay={i * 100}>
+                <div className={`flex h-full flex-col rounded-[2rem] p-8 ${p.popular ? dark : 'bg-[#E9E3D0]'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xl font-semibold">{p.name}</h3>
+                    {p.popular && <span className="rounded-full bg-[#F9C406] px-3 py-1 text-[13px] font-bold text-[#1B1811]">Most popular</span>}
+                  </div>
+                  <p className={`${display} mt-6 text-5xl font-bold tracking-tight`}>
+                    {p.price} <span className="text-base font-normal tracking-normal opacity-60">{p.period}</span>
+                  </p>
+                  <ul className="mb-8 mt-6 space-y-3">
+                    {p.items.map((item) => (
+                      <li key={item} className="flex gap-2.5 opacity-85"><Check size={20} className="mt-0.5 shrink-0" />{item}</li>
+                    ))}
+                  </ul>
+                  <Action to={p.to} href={p.href} className={`${p.popular ? yellow : `${pill} bg-[#1B1811] text-[#FBF9F4]`} mt-auto`}>{p.cta}</Action>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section id="how" className={`${wrap} py-16`}>
-          <Eyebrow>How it works</Eyebrow>
-          <h2 className={h2}>From start to register in three steps</h2>
-          <ol className="mt-12 grid gap-6 lg:grid-cols-3">
-            {STEPS.map(([title, text, Mock], i) => (
-              <li key={title} className="overflow-hidden rounded-[28px] border border-[#E8E3D7] bg-white">
-                <div className="flex h-[340px] justify-center overflow-hidden bg-[#F5F2EB] pt-6">
-                  <Phone><Mock /></Phone>
-                </div>
-                <div className="p-7">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F9C406] font-bold">{i + 1}</span>
-                  <h3 className="mt-4 text-xl font-semibold">{title}</h3>
-                  <p className="mt-2 leading-relaxed text-[#4A4637]">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section id="features" className={`${wrap} py-16`}>
-          <Eyebrow>Features</Eyebrow>
-          <h2 className={h2}>Everything a department needs</h2>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([Icon, title, text]) => (
-              <div key={title} className="flex flex-col gap-3.5 rounded-3xl border border-[#E8E3D7] bg-white p-8">
-                <span className="flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-[#FFF4CC] text-[#6B5200]"><Icon size={26} /></span>
-                <h3 className="text-xl font-semibold">{title}</h3>
-                <p className="leading-relaxed text-[#4A4637]">{text}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
 
-        <section className={`${wrap} py-16`}>
-          <Eyebrow>Built on campus</Eyebrow>
-          <h2 className={h2}>Tested in real lecture theatres</h2>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#4A4637]">
-            Concrete walls, older phones and congested networks are normal here. Presently is built for them.
-          </p>
-          <ul className="mt-8 space-y-3">
-            {CAMPUS.map(([title, text]) => (
-              <li key={title} className="flex gap-3">
-                <Check size={22} className="shrink-0 text-[#15803D]" />
-                <p><strong>{title}</strong> <span className="text-[#4A4637]">{text}</span></p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className={`${wrap} py-16`}>
-          <Eyebrow>Who it is for</Eyebrow>
-          <h2 className={h2}>One system for the whole campus</h2>
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {AUDIENCES.map((a) => (
-              <div key={a.name} className="flex flex-col items-start rounded-3xl border border-[#E8E3D7] bg-white p-8">
-                <h3 className="text-xl font-semibold">{a.name}</h3>
-                <p className="mb-6 mt-2 leading-relaxed text-[#4A4637]">{a.text}</p>
-                <Action to={a.to} href={a.href} className="mt-auto flex min-h-11 items-center font-semibold text-[#8A6A00]">{a.cta}</Action>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="pricing" className={`${wrap} py-16`}>
-          <Eyebrow>Pricing</Eyebrow>
-          <h2 className={h2}>Start free. Upgrade when you grow.</h2>
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {PLANS.map((p) => (
-              <div key={p.name} className={`flex flex-col rounded-3xl border bg-white p-8 ${p.popular ? 'border-2 border-[#F9C406]' : 'border-[#E8E3D7]'}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xl font-semibold">{p.name}</h3>
-                  {p.popular && <Eyebrow>Most popular</Eyebrow>}
-                </div>
-                <p className="mt-4 text-[44px] font-bold tracking-tight">
-                  {p.price} <span className="text-base font-normal tracking-normal text-[#6B6657]">{p.period}</span>
-                </p>
-                <ul className="mb-8 mt-4 space-y-3">
-                  {p.items.map((item) => (
-                    <li key={item} className="flex gap-2.5 text-[#4A4637]"><Check size={20} className="shrink-0 text-[#15803D]" />{item}</li>
-                  ))}
-                </ul>
-                <Action to={p.to} href={p.href} className={`${p.popular ? primary : outline} mt-auto`}>{p.cta}</Action>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="faq" className={`${wrap} flex flex-col gap-8 py-16 lg:flex-row lg:gap-24`}>
-          <div className="lg:w-[360px]">
-            <Eyebrow>FAQ</Eyebrow>
-            <h2 className={h2}>Questions lecturers ask</h2>
-          </div>
-          <div className="flex-1 border-t border-[#E8E3D7]">
+        <section id="faq" className={`${wrap} grid gap-10 py-24 lg:grid-cols-[1fr_1.4fr]`}>
+          <Reveal>
+            <p className={`${serif} text-3xl`}>FAQ</p>
+            <h2 className={`${h2} mt-2`}>Questions lecturers ask</h2>
+          </Reveal>
+          <div className="border-t border-[#1B1811]/15">
             {FAQS.map(([q, a], i) => (
-              <div key={q} className="border-b border-[#E8E3D7]">
-                <h3>
-                  <button
-                    type="button"
-                    className="flex min-h-[72px] w-full items-center justify-between gap-4 text-left text-lg font-semibold"
-                    aria-expanded={openFaq === i}
-                    onClick={() => setOpenFaq(openFaq === i ? -1 : i)}
-                  >
-                    {q}
-                    <ChevronDown size={22} className={`shrink-0 transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
-                  </button>
-                </h3>
-                {openFaq === i && <p className="pb-6 leading-relaxed text-[#4A4637]">{a}</p>}
-              </div>
+              <details key={q} name="faq" open={i === 0} className="faq group border-b border-[#1B1811]/15">
+                <summary className="flex min-h-[76px] cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1B1811]/[0.06] text-xl transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="max-w-[560px] pb-6 leading-relaxed text-[#4A4637]">{a}</p>
+              </details>
             ))}
           </div>
         </section>
 
-        <section className={`${wrap} pb-24 pt-6`}>
-          <div className="flex flex-col justify-between gap-10 rounded-[36px] bg-[#1B1811] px-8 py-12 lg:flex-row lg:items-center lg:px-16 lg:py-[72px]">
-            <div>
-              <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#FBF9F4] md:text-[44px]">Bring Presently to your department</h2>
-              <p className="mt-4 text-lg leading-relaxed text-[#D9D2BD]">Run it in one class first. It takes about 20 seconds to start.</p>
+        <section className="px-4 pb-4 pt-12">
+          <div className={`relative mx-auto max-w-[1400px] overflow-hidden rounded-[2.5rem] ${dark} px-6 pt-16 md:px-16 md:pt-24`}>
+            <img src="/images/landing/lecture-hall.jpg" alt="A student in a red beanie takes notes at a laptop in an empty tiered lecture hall" className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" loading="lazy" />
+            <div className="absolute inset-0 bg-[#1B1811]/70" />
+            <div className={`${glass} relative z-10 flex flex-col gap-8 rounded-[2rem] p-6 md:flex-row md:items-end md:justify-between md:p-10`}>
+              <div>
+                <h2 className={`${display} max-w-[640px] text-4xl font-bold leading-[1.02] tracking-[-0.03em] md:text-6xl`}>
+                  Run it in one class <span className={serif}>first</span>
+                </h2>
+                <p className="mt-5 max-w-[460px] text-lg text-[#D9D2BD]">Open a session, share the code, and watch the register fill.</p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link to="/register" className={yellow}>Start free <ArrowUpRight size={18} /></Link>
+                <a href={DEMO} className={`${pill} border border-white/40 bg-white/10 text-[#FBF9F4] backdrop-blur-md hover:bg-white/20`}>Request a demo</a>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-col gap-3 lg:w-[300px]">
-              <Link to="/register" className={primary}>Start free as a lecturer</Link>
-              <a href={DEMO} className="inline-flex h-14 items-center justify-center rounded-full border border-[#B5AE9B] font-semibold text-[#FBF9F4]">Request a campus demo</a>
-            </div>
+            <p aria-hidden="true" className={`${display} relative z-10 mt-12 select-none text-center text-[19.5vw] font-extrabold leading-[0.78] tracking-[-0.05em] text-[#F9C406] md:mt-20 md:text-[19vw]`} style={{ marginBottom: '-0.06em' }}>Presently</p>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[#E8E3D7] bg-white py-12">
-        <div className={`${wrap} flex flex-col justify-between gap-8 md:flex-row`}>
-          <div>
-            <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-            <img src="/logo.webp" alt="" className="h-8 w-auto" />
-            Presently
-          </span>
-            <p className="mt-3 text-[#4A4637]">GPS-verified attendance for Nigerian universities.</p>
-          </div>
-          <div className="flex gap-16">
-            <div>
-              <p className="font-semibold">Product</p>
-              {NAV.slice(0, 3).map(([label, href]) => (
-                <a key={href} href={href} className="flex min-h-10 items-center text-[#4A4637]">{label}</a>
-              ))}
-            </div>
-            <div>
-              <p className="font-semibold">Company</p>
-              <a href="mailto:support@getpresently.com.ng" className="flex min-h-10 items-center text-[#4A4637]">Contact</a>
-              <Link to="/privacy" className="flex min-h-10 items-center text-[#4A4637]">Privacy</Link>
-              <Link to="/terms" className="flex min-h-10 items-center text-[#4A4637]">Terms</Link>
-            </div>
-          </div>
+      <footer className="mx-auto flex max-w-[1400px] flex-col justify-between gap-4 px-6 py-8 text-sm text-[#4A4637] md:flex-row">
+        <p>© {new Date().getFullYear()} Presently · Lagos, Nigeria · Photos by <a href="https://www.pexels.com/@yankrukov/" className="underline">Yan Krukov</a> on Pexels</p>
+        <div className="flex gap-6">
+          <a href="mailto:support@getpresently.com.ng">Contact</a>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
         </div>
-        <p className={`${wrap} mt-8 text-sm text-[#6B6657]`}>© {new Date().getFullYear()} Presently · Lagos, Nigeria</p>
       </footer>
     </div>
   );
