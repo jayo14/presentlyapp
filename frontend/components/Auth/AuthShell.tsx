@@ -74,10 +74,13 @@ interface AuthShellProps {
   subtitle?: React.ReactNode;
   variant?: Variant;
   onBack?: () => void;
+  hideBack?: boolean;
+  wide?: boolean;
+  headerAction?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, variant = 'students', onBack, children }) => {
+export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, variant = 'students', onBack, hideBack, wide, headerAction, children }) => {
   const navigate = useNavigate();
   const photo = PHOTOS[variant];
 
@@ -89,17 +92,22 @@ export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, variant =
             <img src="/logo.webp" alt="" className="h-7 w-auto" />
             Presently
           </Link>
-          <button
-            type="button"
-            onClick={onBack ?? (() => navigate(-1))}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-textMuted transition hover:bg-surface-container hover:text-text"
-            aria-label="Go back"
-          >
-            <ArrowLeft size={22} />
-          </button>
+          <div className="flex items-center gap-1">
+            {headerAction}
+            {!hideBack && (
+              <button
+                type="button"
+                onClick={onBack ?? (() => navigate(-1))}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-textMuted transition hover:bg-surface-container hover:text-text"
+                aria-label="Go back"
+              >
+                <ArrowLeft size={22} />
+              </button>
+            )}
+          </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-10">
+        <main className={`mx-auto flex w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'} flex-1 flex-col justify-center py-10`}>
           <h1 className={`${display} text-4xl font-bold leading-[1.02] tracking-[-0.03em] md:text-5xl`}>{title}</h1>
           {subtitle && <p className="mt-3 text-base leading-relaxed text-textMuted md:text-lg">{subtitle}</p>}
           <div className="mt-8">{children}</div>
