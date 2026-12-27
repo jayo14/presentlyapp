@@ -35,7 +35,7 @@ const ONBOARDED_ADMIN = { ...ADMIN_USER, onboarding_complete: true };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-async function mockOnboardingComplete(page: Page, returnedUser: typeof STUDENT_USER) {
+async function mockOnboardingComplete(page: Page, returnedUser: Record<string, unknown>) {
   await page.route('**/api/auth/onboarding/', async (route: Route) => {
     await route.fulfill({
       status: 200,

@@ -194,7 +194,7 @@ export async function clearAuthToken(page: Page) {
 // ─── API Mock helpers ─────────────────────────────────────────────────────────
 
 /** Register all common API mocks for a given user */
-export async function mockApiForUser(page: Page, user: typeof STUDENT_USER | typeof LECTURER_USER | typeof ADMIN_USER) {
+export async function mockApiForUser(page: Page, user: Record<string, unknown>) {
   const API = /\/api\//;
 
   // /auth/me/ → current user
