@@ -2,18 +2,26 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, MapPin, TriangleAlert } from 'lucide-react';
 
-type Variant = 'students' | 'hall';
+type Variant = 'students' | 'hall' | 'campus';
 
-const PHOTOS: Record<Variant, { src: string; alt: string; position: string }> = {
+const PHOTOS: Record<Variant, { src: string; alt: string; position: string; credit: string }> = {
   students: {
     src: '/images/landing/hero-students.jpg',
     alt: 'A smiling student checks his phone on a university staircase while classmates talk behind him',
     position: 'object-[28%_30%]',
+    credit: 'Yan Krukov',
   },
   hall: {
     src: '/images/landing/lecture-hall.jpg',
     alt: 'A student takes notes at a laptop in a tiered lecture hall',
     position: 'object-[50%_35%]',
+    credit: 'Yan Krukov',
+  },
+  campus: {
+    src: '/images/landing/campus-students.jpg',
+    alt: 'Three smiling students with books walk out of a university building',
+    position: 'object-[48%_60%] origin-bottom scale-[1.2]',
+    credit: 'Keira Burton',
   },
 };
 
@@ -32,6 +40,19 @@ const glass =
   'border border-white/30 bg-black/25 text-white shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150';
 
 function GlassCaption({ variant }: { variant: Variant }) {
+  if (variant === 'campus') {
+    return (
+      <div className={`${glass} absolute bottom-10 left-10 right-10 rounded-3xl p-5`}>
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check size={18} /></span>
+          <div>
+            <p className="text-sm font-bold">Tell us your role and where you study</p>
+            <p className="text-[13px] leading-snug text-white/80">Your courses and venues are set up from your answers.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (variant === 'hall') {
     return (
       <div className={`${glass} absolute bottom-10 left-10 right-10 rounded-3xl p-5`}>
@@ -123,6 +144,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, variant =
         <div className="absolute inset-0 bg-[#1B1811]/20" />
         <GlassCaption variant={variant} />
         <p className="absolute left-10 top-10 rounded-full bg-black/30 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">Illustrative screens</p>
+        <p className="absolute bottom-3 right-5 text-[11px] text-white/70">Photo: {photo.credit} / Pexels</p>
       </aside>
     </div>
   );

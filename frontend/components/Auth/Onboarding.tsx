@@ -1188,7 +1188,7 @@ export const Onboarding: React.FC = () => {
 
   return (
     <AuthShell
-      variant="hall"
+      variant="campus"
       wide
       hideBack
       headerAction={<ThemeToggle />}
