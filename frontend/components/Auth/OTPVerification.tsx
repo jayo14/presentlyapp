@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SEO } from '../SEO';
 import { AuthShell, AuthTitleAccent, authPrimary } from './AuthShell';
 import { useVerifyEmailOTP, useResendEmailVerification } from '../../hooks/useAuth';
-import { Haptics } from '@capacitor/haptics';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
 export const OTPVerification: React.FC = () => {
   const navigate = useNavigate();
@@ -37,7 +37,7 @@ export const OTPVerification: React.FC = () => {
     setOtp(newOtp);
 
     try {
-      if (typeof Haptics !== 'undefined') Haptics.impact({ style: 'light' });
+      if (typeof Haptics !== 'undefined') Haptics.impact({ style: ImpactStyle.Light });
     } catch {
       // Haptics not available
     }
