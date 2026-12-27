@@ -689,7 +689,7 @@ export const VenueMap: React.FC<VenueMapProps> = React.memo(({
       if (bSrc) {
         const boundaryData = buildBoundaryGeoJSON(venuesRef.current, activeSessRef.current as Set<number>, selectedVenueRef.current?.id);
         console.log('[VenueMap] initial polygon data features:', boundaryData.features.length);
-        bSrc.setData(boundaryData);
+        (bSrc as maplibregl.GeoJSONSource).setData(boundaryData);
       }
 
       // Perform multiple resizes to catch any late layout shifts
