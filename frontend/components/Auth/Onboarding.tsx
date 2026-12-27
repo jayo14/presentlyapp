@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../Button';
 import { Input } from '../Input';
-import { Logo } from '../Logo';
 import { UserRole, Course, Institution, College, Department } from '../../types';
 import { useCompleteOnboarding, useCurrentUser } from '../../hooks/useAuth';
 import { coursesApi } from '../../services/api';
@@ -12,9 +11,9 @@ import { institutionsApi } from '../../services/api/institutions';
 import {
   User, Bell, MapPin, Check, Upload,
   Moon, Sun, Camera, Smartphone, ChevronRight, ChevronLeft,
-  GraduationCap, Briefcase, UserCheck, X, Plus, Loader, RefreshCw, AlertCircle, Sparkles
+  GraduationCap, Briefcase, UserCheck, X, Plus, Loader, RefreshCw, AlertCircle
 } from 'lucide-react';
-import { AuthBackground } from './AuthBackground';
+import { AuthShell, AuthTitleAccent, authPrimary } from './AuthShell';
 import { ThemeToggle } from '../ThemeToggle';
 
 const CACHE_KEYS = {
@@ -1192,142 +1191,107 @@ export const Onboarding: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <AuthBackground />
-
-      {/* Header bar */}
-      <div className="absolute top-0 left-0 right-0 p-6 flex justify-between items-center z-20">
-        <div className="flex items-center gap-2">
-          <Logo />
-        </div>
-        <ThemeToggle />
+    <AuthShell
+      variant="hall"
+      wide
+      hideBack
+      headerAction={<ThemeToggle />}
+      title={<>Complete your <AuthTitleAccent>profile</AuthTitleAccent></>}
+      subtitle="Your progress is saved automatically."
+    >
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        Step {state.step} of {totalSteps}:{' '}
+        {state.step === 1 && 'Choose your role'}
+        {state.step === 2 && 'Personal details'}
+        {state.step === 3 && 'Institutional details'}
+        {state.step === 4 && state.selectedRole === UserRole.STUDENT && 'Course registration'}
+        {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && 'Permissions'}
       </div>
 
-      <div className="w-full max-w-lg relative z-10">
-        {/* Screen-reader live region – announces step changes */}
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          Step {state.step} of {totalSteps}:{' '}
-          {state.step === 1 && 'Choose your role'}
-          {state.step === 2 && 'Personal details'}
-          {state.step === 3 && 'Institutional details'}
-          {state.step === 4 && state.selectedRole === UserRole.STUDENT && 'Course registration'}
-          {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && 'Permissions'}
-        </div>
-
-        <div
-          className="skeuo-card p-6 md:p-8 shadow-2xl relative overflow-hidden backdrop-blur-3xl animate-reveal"
-          role="main"
-        >
-          {/* Header Title */}
-          <div className="mb-8 text-center space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-primary/10 text-primary rounded-full text-[10px] font-bold uppercase tracking-wider mb-2">
-              <Sparkles size={12} />
-              <span>Onboarding Stage {state.step}</span>
-            </div>
-            <h1 className="text-3xl font-headline font-bold tracking-tight">Complete your profile</h1>
-          </div>
-
-          {/* Error Display */}
-          {state.error && (
-            <div
-              role="alert"
-              className="mb-6 p-4 bg-error/10 border border-error/20 rounded-2xl text-error text-sm flex items-start gap-3 animate-in fade-in slide-in-from-top-2"
-            >
-              <AlertCircle size={20} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="flex-1 font-medium">{state.error}</div>
-              <button
-                onClick={() => dispatch({ type: 'SET_ERROR', payload: '' })}
-                className="text-error/60 hover:text-error transition-colors p-1"
-                aria-label="Dismiss error"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-
-          {/* Progress Bar */}
-          <div
-            className="flex gap-2 mb-10 px-2"
-            role="progressbar"
-            aria-label="Onboarding progress"
-            aria-valuenow={state.step}
-            aria-valuemin={1}
-            aria-valuemax={totalSteps}
+      {state.error && (
+        <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-error/20 bg-error/10 p-4 text-sm text-error">
+          <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="flex-1 font-medium">{state.error}</div>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'SET_ERROR', payload: '' })}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-error/60 transition-colors hover:text-error"
+            aria-label="Dismiss error"
           >
-            {Array.from({ length: totalSteps }).map((_, i) => (
-              <div key={i} className="flex-1 h-2 rounded-full bg-surfaceVariant/30 overflow-hidden">
-                <div
-                  className={`h-full bg-primary transition-all duration-700 ease-out shadow-[0_0_12px_rgba(253,185,19,0.3)] ${state.step >= i + 1 ? 'w-full' : 'w-0'}`}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="min-h-[420px] flex flex-col">
-            <AnimatePresence mode="wait" custom={state.direction}>
-              <motion.div
-                key={state.step}
-                custom={state.direction}
-                variants={variants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                className="flex-1"
-              >
-                {state.step === 1 && renderRoleSelection()}
-                {state.step === 2 && renderPersonalDetails()}
-                {state.step === 3 && renderAcademicDetails()}
-                {state.step === 4 && state.selectedRole === UserRole.STUDENT && renderCourseRegistration()}
-                {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && renderPreferences()}
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="flex gap-4 mt-8 pt-8 border-t border-outline/10">
-              {state.step > 1 && (
-                <button
-                  onClick={handleBack}
-                  aria-label="Go back to previous step"
-                  className="w-14 h-14 skeuo-button flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <ChevronLeft size={24} aria-hidden="true" />
-                </button>
-              )}
-              <button
-                className="skeuo-button-gold flex-1 h-14 flex items-center justify-center gap-2 group text-on-primary-fixed"
-                onClick={handleNext}
-                disabled={(state.step === 1 && !state.selectedRole) || (state.pendingImage !== null) || completeOnboardingMutation.isPending}
-                aria-busy={completeOnboardingMutation.isPending}
-              >
-                {completeOnboardingMutation.isPending ? (
-                  <>
-                    <Loader size={20} className="animate-spin text-on-primary-fixed" />
-                    <span>Finalizing...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-lg">
-                      {state.step === totalSteps ? 'Complete Profile' : 'Next Step'}
-                    </span>
-                    {state.step < totalSteps && (
-                      <ChevronRight
-                        size={20}
-                        className="ml-1 group-hover:translate-x-1 transition-transform"
-                        strokeWidth={3}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
+      )}
 
-        <p className="text-center text-textMuted text-xs mt-8 font-medium" aria-hidden="true">
-          Step {state.step} of {totalSteps} &bull; Progress saved automatically
-        </p>
+      <div
+        className="mb-8 flex gap-2"
+        role="progressbar"
+        aria-label="Onboarding progress"
+        aria-valuenow={state.step}
+        aria-valuemin={1}
+        aria-valuemax={totalSteps}
+      >
+        {Array.from({ length: totalSteps }).map((_, i) => (
+          <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-outline">
+            <div className={`h-full rounded-full bg-primary transition-all duration-700 ease-out ${state.step >= i + 1 ? 'w-full' : 'w-0'}`} />
+          </div>
+        ))}
       </div>
-    </div>
+
+      <div className="flex min-h-[420px] flex-col">
+        <AnimatePresence mode="wait" custom={state.direction}>
+          <motion.div
+            key={state.step}
+            custom={state.direction}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            className="flex-1"
+          >
+            {state.step === 1 && renderRoleSelection()}
+            {state.step === 2 && renderPersonalDetails()}
+            {state.step === 3 && renderAcademicDetails()}
+            {state.step === 4 && state.selectedRole === UserRole.STUDENT && renderCourseRegistration()}
+            {state.step === (state.selectedRole === UserRole.STUDENT ? 5 : 4) && renderPreferences()}
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="mt-8 flex gap-3 border-t border-outline pt-6">
+          {state.step > 1 && (
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Go back to previous step"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-outline text-text transition hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <ChevronLeft size={24} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${authPrimary} group flex-1`}
+            onClick={handleNext}
+            disabled={(state.step === 1 && !state.selectedRole) || (state.pendingImage !== null) || completeOnboardingMutation.isPending}
+            aria-busy={completeOnboardingMutation.isPending}
+          >
+            {completeOnboardingMutation.isPending ? (
+              <>
+                <Loader size={20} className="animate-spin" />
+                <span>Finalizing...</span>
+              </>
+            ) : (
+              <>
+                <span>{state.step === totalSteps ? 'Complete profile' : 'Next step'}</span>
+                {state.step < totalSteps && (
+                  <ChevronRight size={20} className="transition-transform group-hover:translate-x-1" strokeWidth={3} aria-hidden="true" />
+                )}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </AuthShell>
   );
 };
