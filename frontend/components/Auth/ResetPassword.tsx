@@ -31,7 +31,7 @@ const PasswordResetSuccess: React.FC<PasswordResetSuccessProps> = ({ onBackToLog
   return (
     <AuthShell variant="students" title={<>Password <AuthTitleAccent>updated</AuthTitleAccent></>}>
       <SEO title="Password Reset Successful | Presently" />
-      <ConfettiAnimation count={40} duration={3000} colors={['var(--primary)', '#22c55e', '#ffffff']} />
+      <ConfettiAnimation count={40} duration={3000} />
 
       <div className="flex flex-col items-start gap-6">
         <motion.div
