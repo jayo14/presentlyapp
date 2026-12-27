@@ -236,13 +236,14 @@ const fieldTone = (error?: string) =>
   error ? 'border-error focus:border-error' : 'border-outline hover:border-text/30 focus:border-primary';
 const labelClass = 'mb-2 flex items-center justify-between text-[12px] font-extrabold uppercase tracking-[0.1em] text-textMuted';
 
-type StepKey = 'role' | 'profile' | 'institution' | 'courses' | 'permissions';
+type StepKey = 'role' | 'profile' | 'institution' | 'courses' | 'staff' | 'permissions';
 
 const STEP_LABELS: Record<StepKey, { label: string; hint: string }> = {
   role: { label: 'Your role', hint: 'Student or lecturer' },
   profile: { label: 'Your profile', hint: 'Photo and phone number' },
   institution: { label: 'Your institution', hint: 'Where you study or teach' },
   courses: { label: 'Your courses', hint: 'Add them to your dashboard' },
+  staff: { label: 'Your details', hint: 'Staff ID and a quick review' },
   permissions: { label: 'Your preferences', hint: 'Location, alerts and theme' },
 };
 
@@ -582,7 +583,7 @@ export const Onboarding: React.FC = () => {
   };
 
   // Calculate total steps based on role
-  const totalSteps = state.selectedRole === UserRole.STUDENT ? 5 : 4;
+  const totalSteps = 5;
 
   // Validation function
   const validateStep = (): boolean => {
@@ -630,11 +631,12 @@ export const Onboarding: React.FC = () => {
         }
       }
 
-      if (state.selectedRole === UserRole.LECTURER) {
-        if (!state.formData.staffId.trim()) {
-          dispatch({ type: 'SET_VALIDATION_ERROR', payload: { field: 'staffId', error: 'Staff ID is required' } });
-          return false;
-        }
+    }
+
+    if (state.step === 4 && state.selectedRole === UserRole.LECTURER) {
+      if (!state.formData.staffId.trim()) {
+        dispatch({ type: 'SET_VALIDATION_ERROR', payload: { field: 'staffId', error: 'Staff ID is required' } });
+        return false;
       }
     }
 
@@ -824,7 +826,7 @@ export const Onboarding: React.FC = () => {
   const isLecturer = state.selectedRole === UserRole.LECTURER;
   const stepKeys: StepKey[] = isStudent
     ? ['role', 'profile', 'institution', 'courses', 'permissions']
-    : ['role', 'profile', 'institution', 'permissions'];
+    : ['role', 'profile', 'institution', 'staff', 'permissions'];
   const currentKey = stepKeys[state.step - 1] ?? 'role';
   const firstName = user?.full_name?.trim().split(/\s+/)[0];
   const nextDisabled =
@@ -851,9 +853,13 @@ export const Onboarding: React.FC = () => {
       title: <>Pick your {accent('courses')}</>,
       subtitle: 'Choose the courses you are taking. You can skip this and register later.',
     },
+    staff: {
+      title: <>Confirm your {accent('details')}</>,
+      subtitle: 'Add your staff ID and check that everything looks right.',
+    },
     permissions: {
       title: <>Set up your {accent('app')}</>,
-      subtitle: 'Location is used to verify attendance. Choose what suits you.',
+      subtitle: isLecturer ? 'Choose what suits you.' : 'Location is used to verify attendance. Choose what suits you.',
     },
   };
 
@@ -1073,6 +1079,7 @@ export const Onboarding: React.FC = () => {
           </div>
         </section>
 
+        {(needsMatric || state.selectedRole === UserRole.CLASS_REP) && (
         <section className="space-y-5 border-t border-outline pt-8" aria-label="Your details">
           {needsMatric && (
             <div className="grid gap-5 sm:grid-cols-2">
@@ -1129,18 +1136,62 @@ export const Onboarding: React.FC = () => {
             />
           )}
 
-          {isLecturer && (
-            <TextField
-              id="staff-id"
-              name="staffId"
-              label="Staff ID"
-              placeholder="e.g. STF/001"
-              icon={<Hash size={18} />}
-              value={state.formData.staffId}
-              onChange={handleInputChange}
-              error={state.validationErrors.staffId}
-            />
-          )}
+        </section>
+        )}
+      </div>
+    );
+  };
+
+  const renderStaffDetails = () => {
+    const institution = state.institutions.find((i) => i.id === state.selectedInstitution);
+    const college = state.colleges.find((c) => c.id === state.selectedCollege);
+    const department = state.departments.find((d) => d.id === state.selectedDepartment);
+    const rows: { label: string; value?: string; step: number }[] = [
+      { label: 'Name', value: user?.full_name, step: 2 },
+      { label: 'Phone', value: state.formData.phoneNumber.trim() || undefined, step: 2 },
+      { label: 'Institution', value: institution ? institution.full_name : undefined, step: 3 },
+      { label: 'Faculty', value: college?.name, step: 3 },
+      { label: 'Department', value: department?.name, step: 3 },
+    ];
+
+    return (
+      <div className="space-y-8">
+        <TextField
+          id="staff-id"
+          name="staffId"
+          label="Staff ID"
+          placeholder="e.g. STF/001"
+          icon={<Hash size={18} />}
+          hint="Use the ID your institution gave you."
+          value={state.formData.staffId}
+          onChange={handleInputChange}
+          error={state.validationErrors.staffId}
+        />
+
+        <section aria-label="Your details so far" className="rounded-[1.5rem] border-2 border-outline bg-surface p-2">
+          <dl>
+            {rows.map((row, i) => (
+              <div
+                key={row.label}
+                className={`flex items-center justify-between gap-4 px-4 py-3.5 ${i > 0 ? 'border-t border-outline' : ''}`}
+              >
+                <div className="min-w-0">
+                  <dt className="text-[12px] font-extrabold uppercase tracking-[0.1em] text-textMuted">{row.label}</dt>
+                  <dd className={`truncate text-[15px] font-semibold ${row.value ? '' : 'text-textMuted'}`}>
+                    {row.value ?? 'Not added'}
+                  </dd>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'SET_STEP', payload: row.step, direction: -1 })}
+                  className="shrink-0 text-sm font-bold underline underline-offset-4 hover:text-textMuted"
+                  aria-label={`Edit ${row.label.toLowerCase()}`}
+                >
+                  Edit
+                </button>
+              </div>
+            ))}
+          </dl>
         </section>
       </div>
     );
@@ -1260,7 +1311,7 @@ export const Onboarding: React.FC = () => {
   const renderPreferences = () => (
     <div className="space-y-3" role="group" aria-label="App permissions">
       {[
-        { id: 'location', label: 'Location access', desc: 'Used to confirm you are in the room when you check in.', icon: MapPin, on: state.permissions.location },
+        { id: 'location', label: 'Location access', desc: isLecturer ? 'Used for location-based attendance.' : 'Used to confirm you are in the room when you check in.', icon: MapPin, on: state.permissions.location },
         { id: 'notifications', label: 'Notifications', desc: 'Get alerts for classes and attendance.', icon: Bell, on: state.permissions.notifications },
         { id: 'darkMode', label: 'Dark mode', desc: 'Easier on the eyes in low light.', icon: state.permissions.darkMode ? Moon : Sun, on: state.permissions.darkMode },
       ].map((item) => (
@@ -1309,6 +1360,7 @@ export const Onboarding: React.FC = () => {
     profile: renderPersonalDetails,
     institution: renderAcademicDetails,
     courses: renderCourseRegistration,
+    staff: renderStaffDetails,
     permissions: renderPreferences,
   };
 
@@ -1319,9 +1371,12 @@ export const Onboarding: React.FC = () => {
       <aside className="hidden p-4 lg:sticky lg:top-0 lg:block lg:h-screen">
         <div className="relative flex h-full flex-col overflow-hidden rounded-[2rem] bg-[#1B1811] text-white">
           <img
-            src="/images/landing/campus-students.jpg"
-            alt="Three smiling students with books walk out of a university building"
-            className="absolute inset-0 h-full w-full origin-bottom scale-[1.2] object-cover object-[48%_60%] opacity-60"
+            key={isLecturer ? 'lecturer' : 'student'}
+            src={isLecturer ? '/images/landing/lecturer-hall.jpg' : '/images/landing/campus-students.jpg'}
+            alt={isLecturer ? 'A lecturer leans over a desk in a lecture hall to help a student with their notes' : 'Three smiling students with books walk out of a university building'}
+            className={`absolute inset-0 h-full w-full animate-in fade-in duration-500 object-cover opacity-60 ${
+              isLecturer ? 'object-[62%_45%]' : 'origin-bottom scale-[1.2] object-[48%_60%]'
+            }`}
           />
           <div className="relative flex h-full flex-col p-8">
             <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
@@ -1332,12 +1387,12 @@ export const Onboarding: React.FC = () => {
               <h2 className={`${fontDisplay} text-[40px] font-semibold leading-[1.05] tracking-[-0.02em]`}>
                 Let’s get you <em className="font-normal italic">set up</em>
               </h2>
-              <p className="mt-3 max-w-[300px] text-[15px] text-white/80">A few quick steps and you are ready for your first class.</p>
+              <p className="mt-3 max-w-[300px] text-[15px] text-white/80">{isLecturer ? 'A few quick steps and you can start your first session.' : 'A few quick steps and you are ready for your first class.'}</p>
             </div>
             <div className={`${glassPanel} mt-auto rounded-3xl p-6`}>
               <StepRail keys={stepKeys} current={state.step} />
             </div>
-            <p className="mt-4 text-[11px] text-white/60">Photo: Keira Burton / Pexels</p>
+            <p className="mt-4 text-[11px] text-white/60">Photo: {isLecturer ? 'Yan Krukov' : 'Keira Burton'} / Pexels</p>
           </div>
         </div>
       </aside>
