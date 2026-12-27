@@ -200,10 +200,10 @@ export const AttendanceCheckIn: React.FC<AttendanceCheckInProps> = ({
                 <div className="flex flex-col gap-4 pt-4">
                   <button 
                     onClick={handleCheckIn}
-                    disabled={sessionCode.length < 6 || status === 'locating' || status === 'verifying'}
+                    disabled={sessionCode.length < 6}
                     className="w-full h-24 bg-text dark:bg-primary text-background dark:text-background font-black text-xl rounded-[2rem] shadow-2xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-30 disabled:grayscale disabled:scale-100"
                   >
-                    {status === 'error' ? 'Retry Synchronisation' : status === 'locating' || status === 'verifying' ? 'Synchronising...' : 'Initiate Sync'}
+                    {status === 'error' ? 'Retry Synchronisation' : 'Initiate Sync'}
                     <ChevronRight size={24} strokeWidth={3} />
                   </button>
                   <button 
