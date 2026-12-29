@@ -1,27 +1,46 @@
 # Presently backend → Pxxl
 
-## Why the first deploy failed
-Pxxl deployed the repo root and detected Hono (Node) from root files. Presently backend is Django in `backend/`. Deploy **only /backend** as its own project.
+Deploy **only `backend/`** — never the repo root (Pxxl detects Hono/Node there
+and the build fails). The stack is declared as a blueprint in
+`backend/pxxl.toml`: web service (`presentlyapp`, root `backend`), private
+Celery worker (`presentlyapp-worker`), PostgreSQL 17 and Redis.
 
-## Dashboard steps
-1. Deploy → GitHub → presentlyapp → tick **/backend only** (not frontend/mobile).
-2. Framework: Django/Python (not Hono). Port 8000 / auto-detect.
-3. Build: `pip install -r requirements.txt && python manage.py collectstatic --noinput`
-4. Start: `sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5`
-   (entrypoint runs collectstatic + migrate, then execs gunicorn)
-5. Health check: HTTP `/health`
-6. Python 3.12.
+## Deploy
 
-## Env fixes before deploy
-- `ALLOWED_HOSTS` add `presentlyapp.pxxl.pro` (keep getpresently.com.ng etc.)
-- `CSRF_TRUSTED_ORIGINS` add `https://presentlyapp.pxxl.pro`
-- `DEBUG=False`
-- Do NOT copy `PORT=10000` from Render.
-- `FIREBASE_SERVICE_ACCOUNT_JSON` must be ONE variable with the whole JSON on one line (escaped \n in private_key). The import split it into ~40 junk variables — delete those fragments, re-add as single-line JSON, or base64-encode.
-- DATABASE_URL / REDIS_URL: point at Pxxl Postgres/Redis or keep external; migrate data with pg_dump/pg_restore if moving DB.
-- Celery worker: add as second service (worker, no public route) start `celery -A presently worker --loglevel=info` if needed.
+```bash
+pxxl blueprint plan    # preview, changes nothing
+pxxl blueprint apply   # creates services + databases, starts first deploy
+```
 
-## After deploy
-Test https://presentlyapp.pxxl.pro/health then switch DNS/api domain. Keep Render running until verified.
+The Pxxl GitHub App must have access to `jayo14/presentlyapp`. Services deploy
+from `main`; pushes to `main` redeploy automatically.
 
-Health check path: /health
+## Environment
+
+Set in the blueprint: `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
+`CORS_ALLOW_ALL_ORIGINS=False`, `FRONTEND_URL`, `BACKEND_URL`, `ADMIN_URL`,
+plus `DATABASE_URL` / `REDIS_URL` wired from the blueprint databases.
+
+Set in Pxxl only, never in git: `SECRET_KEY` (required — Django refuses to
+boot in production without it) and the optional integration keys
+(`RESEND_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON` as one single-line or
+base64 value, `PAYSTACK_SECRET_KEY`, `CLOUDINARY_*`, `GEMINI_API_KEY`,
+`GOOGLE_CLIENT_ID/SECRET`, `GOOGLE_MAPS_API_KEY`). Do not copy `PORT` from
+Render; Pxxl injects it (web port 8000).
+
+## Verify
+
+Health check path: `/health`
+
+```bash
+curl https://presentlyapp.pxxl.pro/health
+curl https://presentlyapp.pxxl.pro/api/health/
+curl https://presentlyapp.pxxl.pro/api/warmup/
+curl https://presentlyapp.pxxl.pro/api/blog/posts/
+curl https://presentlyapp.pxxl.pro/api/institutions/
+```
+
+Auth-guarded routes (e.g. `/api/auth/me/`) should return 401 without a token,
+not 500. The entrypoint runs collectstatic + migrate before gunicorn starts,
+so a fresh database is migrated on first boot. To carry production data over,
+restore a `pg_dump` into the Pxxl Postgres and redeploy.
