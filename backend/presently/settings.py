@@ -66,6 +66,7 @@ PRODUCTION_HOSTS = [
     # Legacy Render hostnames, still used by the mobile app and keep-alive until DNS cutover is complete
     'presentlyapp-alpha.onrender.com',
     'presentlyapp-2.onrender.com',
+    'presentlyapp.pxxl.pro',
 ]
 _render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if _render_host:
