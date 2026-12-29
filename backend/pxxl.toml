@@ -3,7 +3,7 @@
 [build]
 baseDirectory = "backend"
 buildCommand = "pip install -r requirements.txt && python manage.py collectstatic --noinput"
-startCommand = "./entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
+startCommand = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
 
 [services.worker]
 startCommand = "celery -A presently worker --loglevel=info"

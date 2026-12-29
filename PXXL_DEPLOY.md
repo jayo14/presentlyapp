@@ -7,7 +7,7 @@ Pxxl deployed the repo root and detected Hono (Node) from root files. Presently 
 1. Deploy → GitHub → presentlyapp → tick **/backend only** (not frontend/mobile).
 2. Framework: Django/Python (not Hono). Port 8000 / auto-detect.
 3. Build: `pip install -r requirements.txt && python manage.py collectstatic --noinput`
-4. Start: `./entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5`
+4. Start: `sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5`
    (entrypoint runs collectstatic + migrate, then execs gunicorn)
 5. Health check: HTTP `/health`
 6. Python 3.12.
