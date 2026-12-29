@@ -11,6 +11,12 @@ python manage.py collectstatic --noinput
 echo "Running database migrations..."
 python manage.py migrate --noinput
 
-# Start the application
+# Start the application. On Pxxl the Dockerfile CMD wins over the project
+# start command, so the worker service selects Celery via SERVICE_ROLE.
+if [ "$SERVICE_ROLE" = "worker" ]; then
+    echo "Starting celery worker..."
+    exec celery -A presently worker --loglevel=info
+fi
+
 echo "Starting application..."
 exec "$@"
