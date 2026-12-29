@@ -8,8 +8,7 @@
 # column when missing, backfills it by matching the old text value
 # against department name/abbreviation/code, then drops the text column.
 
-from django.db import migrations, models
-import django.db.models.deletion
+from django.db import migrations
 
 
 def fix_department_column(apps, schema_editor):
@@ -22,14 +21,7 @@ def fix_department_column(apps, schema_editor):
 
     if 'department_id' not in columns:
         User = apps.get_model('institutions', 'User')
-        field = models.ForeignKey(
-            blank=True,
-            null=True,
-            on_delete=django.db.models.deletion.SET_NULL,
-            related_name='students',
-            to='institutions.department',
-        )
-        field.set_attributes_from_name('department')
+        field = User._meta.get_field('department').clone()
         schema_editor.add_field(User, field)
 
     if 'department' in columns:
