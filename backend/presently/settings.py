@@ -160,12 +160,19 @@ WSGI_APPLICATION = 'presently.wsgi.application'
 
 
 
+def _redis_url():
+    url = os.environ.get('REDIS_URL', '')
+    if url.startswith('rediss://') and 'ssl_cert_reqs' not in url:
+        url += ('&' if '?' in url else '?') + 'ssl_cert_reqs=CERT_NONE'
+    return url
+
+
 # Redis Cache Configuration
 if os.environ.get('REDIS_URL'):
     CACHES = {
         "default": {
             "BACKEND": "django_redis.cache.RedisCache",
-            "LOCATION": os.environ.get('REDIS_URL'),
+            "LOCATION": _redis_url(),
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
                 "IGNORE_EXCEPTIONS": True,
@@ -503,8 +510,8 @@ GOOGLE_AUTH_CALLBACK_URL = f"{FRONTEND_URL}/auth/callback"
 # Celery Configuration for async tasks
 # In development without Redis, use threading for async task execution
 if os.environ.get('REDIS_URL'):
-    CELERY_BROKER_URL = os.environ.get('REDIS_URL')
-    CELERY_RESULT_BACKEND = os.environ.get('REDIS_URL')
+    CELERY_BROKER_URL = _redis_url()
+    CELERY_RESULT_BACKEND = _redis_url()
 else:
     # For local development without Redis, use threading backend
     # This allows tasks to run asynchronously without blocking the main request
