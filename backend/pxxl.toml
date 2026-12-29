@@ -1,9 +1,47 @@
-# Presently backend on Pxxl — translated from render.yaml
-# Deploy this folder as its own project (base directory: backend), NOT the repo root.
 [build]
 baseDirectory = "backend"
-buildCommand = "pip install -r requirements.txt && python manage.py collectstatic --noinput"
+installCommand = "pip install -r requirements.txt"
+buildCommand = "python manage.py collectstatic --noinput"
 startCommand = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
 
-[services.worker]
-startCommand = "celery -A presently worker --loglevel=info"
+[blueprint]
+name = "presentlyapp"
+
+[blueprint.env]
+DEBUG = "False"
+ALLOWED_HOSTS = "presentlyapp.pxxl.pro,api.getpresently.com.ng,getpresently.com.ng,www.getpresently.com.ng"
+CSRF_TRUSTED_ORIGINS = "https://presentlyapp.pxxl.pro,https://api.getpresently.com.ng"
+CORS_ALLOW_ALL_ORIGINS = "False"
+FRONTEND_URL = "https://getpresently.com.ng"
+BACKEND_URL = "https://presentlyapp.pxxl.pro"
+ADMIN_URL = "django-admin/"
+
+[blueprint.databases.main]
+engine = "postgres"
+version = "17"
+backups = true
+
+[blueprint.databases.cache]
+engine = "redis"
+
+[blueprint.services.web]
+name = "presentlyapp"
+repo = "github.com/jayo14/presentlyapp"
+branch = "main"
+root = "backend"
+install = "pip install -r requirements.txt"
+build = "python manage.py collectstatic --noinput"
+start = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
+port = 8000
+suffix = "pxxl.pro"
+env = { DATABASE_URL = "${{ main.DATABASE_URL }}", REDIS_URL = "${{ cache.DATABASE_URL }}" }
+
+[blueprint.services.worker]
+name = "presentlyapp-worker"
+repo = "github.com/jayo14/presentlyapp"
+branch = "main"
+root = "backend"
+install = "pip install -r requirements.txt"
+start = "celery -A presently worker --loglevel=info"
+private = true
+env = { DATABASE_URL = "${{ main.DATABASE_URL }}", REDIS_URL = "${{ cache.DATABASE_URL }}" }
