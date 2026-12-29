@@ -3,7 +3,8 @@
 Deploy **only `backend/`** — never the repo root (Pxxl detects Hono/Node there
 and the build fails). The stack is declared as a blueprint in
 `backend/pxxl.toml`: web service (`presentlyapp`, root `backend`), private
-Celery worker (`presentlyapp-worker`), PostgreSQL 17 and Redis.
+Celery worker (`presentlyapp-worker`) and Redis. PostgreSQL is Supabase
+(external), not a Pxxl database.
 
 ## Deploy
 
@@ -19,9 +20,12 @@ from `main`; pushes to `main` redeploy automatically.
 
 Set in the blueprint: `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
 `CORS_ALLOW_ALL_ORIGINS=False`, `FRONTEND_URL`, `BACKEND_URL`, `ADMIN_URL`,
-plus `DATABASE_URL` / `REDIS_URL` wired from the blueprint databases.
+plus `REDIS_URL` wired from the blueprint Redis database.
 
-Set in Pxxl only, never in git: `SECRET_KEY` (required — Django refuses to
+Set in Pxxl only, never in git: `DATABASE_URL` (Supabase **session pooler**
+URI, port 5432 — the direct `db.<ref>.supabase.co` host is IPv6-only and
+unreachable from Pxxl; do not put it in the blueprint or a re-apply will
+revert it), `SECRET_KEY` (required — Django refuses to
 boot in production without it) and the optional integration keys
 (`RESEND_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON` as one single-line or
 base64 value, `PAYSTACK_SECRET_KEY`, `CLOUDINARY_*`, `GEMINI_API_KEY`,
@@ -42,5 +46,4 @@ curl https://presentlyapp.pxxl.pro/api/institutions/
 
 Auth-guarded routes (e.g. `/api/auth/me/`) should return 401 without a token,
 not 500. The entrypoint runs collectstatic + migrate before gunicorn starts,
-so a fresh database is migrated on first boot. To carry production data over,
-restore a `pg_dump` into the Pxxl Postgres and redeploy.
+so pending migrations apply on boot against Supabase.
