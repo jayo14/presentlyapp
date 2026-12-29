@@ -16,10 +16,10 @@ FRONTEND_URL = "https://getpresently.com.ng"
 BACKEND_URL = "https://presentlyapp.pxxl.pro"
 ADMIN_URL = "django-admin/"
 
-[blueprint.databases.main]
-engine = "postgres"
-version = "17"
-backups = true
+# PostgreSQL is Supabase (external). DATABASE_URL is set manually in Pxxl
+# env on both services to the Supabase session-pooler URI (port 5432);
+# the direct db.<ref>.supabase.co host is IPv6-only and unreachable here.
+# Do not add DATABASE_URL back to this blueprint.
 
 [blueprint.databases.cache]
 engine = "redis"
@@ -34,7 +34,7 @@ build = "python manage.py collectstatic --noinput"
 start = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
 port = 8000
 suffix = "pxxl.pro"
-env = { DATABASE_URL = "${{ main.DATABASE_URL }}", REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "web" }
+env = { REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "web" }
 
 [blueprint.services.worker]
 name = "presentlyapp-worker"
@@ -44,4 +44,4 @@ root = "backend"
 install = "pip install -r requirements.txt"
 start = "celery -A presently worker --loglevel=info"
 private = true
-env = { DATABASE_URL = "${{ main.DATABASE_URL }}", REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "worker" }
+env = { REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "worker" }
