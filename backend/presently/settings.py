@@ -66,6 +66,7 @@ PRODUCTION_HOSTS = [
     # Legacy Render hostnames, still used by the mobile app and keep-alive until DNS cutover is complete
     'presentlyapp-alpha.onrender.com',
     'presentlyapp-2.onrender.com',
+    'presentlyapp.pxxl.pro',
 ]
 _render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if _render_host:
@@ -358,6 +359,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
     "https://api.getpresently.com.ng",
+    "https://presentlyapp.pxxl.pro",
     *_csv_env('CSRF_TRUSTED_ORIGINS', default=''),
 ]
 if DEBUG:
@@ -476,7 +478,7 @@ EMAIL_SUBJECT_PREFIX = '[Presently] '
 
 # Frontend URL for password reset links
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'https://getpresently.com.ng')
-BACKEND_URL = os.environ.get('BACKEND_URL', 'https://presentlyapp-alpha.onrender.com')
+BACKEND_URL = os.environ.get('BACKEND_URL', 'https://presentlyapp.pxxl.pro')
 SUPPORT_URL = os.environ.get('SUPPORT_URL', f'{FRONTEND_URL}/support')
 PRIVACY_URL = os.environ.get('PRIVACY_URL', f'{FRONTEND_URL}/privacy')
 INSTITUTION_URL = os.environ.get('INSTITUTION_URL', FRONTEND_URL)
