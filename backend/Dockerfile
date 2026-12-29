@@ -2,11 +2,7 @@
 FROM python:3.12-slim
 
 # Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    # Ensure standard encoding
-    LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8
 
 # Set work directory
 WORKDIR /app
@@ -56,4 +52,4 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 
 # Start Gunicorn
 # --access-logfile - and --error-logfile - redirect logs to stdout/stderr
-CMD ["gunicorn", "presently.wsgi:application", "--bind", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["sh", "-c", "gunicorn presently.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --worker-class gthread --timeout 30 --access-logfile - --error-logfile -"]
