@@ -161,10 +161,10 @@ WSGI_APPLICATION = 'presently.wsgi.application'
 
 
 
-def _redis_url():
+def _redis_url(cert_reqs='none'):
     url = os.environ.get('REDIS_URL', '')
     if url.startswith('rediss://') and 'ssl_cert_reqs' not in url:
-        url += ('&' if '?' in url else '?') + 'ssl_cert_reqs=CERT_NONE'
+        url += ('&' if '?' in url else '?') + f'ssl_cert_reqs={cert_reqs}'
     return url
 
 
@@ -511,8 +511,8 @@ GOOGLE_AUTH_CALLBACK_URL = f"{FRONTEND_URL}/auth/callback"
 # Celery Configuration for async tasks
 # In development without Redis, use threading for async task execution
 if os.environ.get('REDIS_URL'):
-    CELERY_BROKER_URL = _redis_url()
-    CELERY_RESULT_BACKEND = _redis_url()
+    CELERY_BROKER_URL = _redis_url('CERT_NONE')
+    CELERY_RESULT_BACKEND = _redis_url('CERT_NONE')
 else:
     # For local development without Redis, use threading backend
     # This allows tasks to run asynchronously without blocking the main request
