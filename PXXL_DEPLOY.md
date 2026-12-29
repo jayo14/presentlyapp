@@ -23,3 +23,5 @@ Pxxl deployed the repo root and detected Hono (Node) from root files. Presently 
 
 ## After deploy
 Test https://presentlyapp.pxxl.pro/health then switch DNS/api domain. Keep Render running until verified.
+
+Health check path: /health
