@@ -359,6 +359,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
     "https://api.getpresently.com.ng",
+    "https://presentlyapp.pxxl.pro",
     *_csv_env('CSRF_TRUSTED_ORIGINS', default=''),
 ]
 if DEBUG:
