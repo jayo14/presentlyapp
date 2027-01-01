@@ -4,7 +4,7 @@ This is the most common worry about location-checked attendance, and it is a fai
 
 ## Why the phone gets it wrong
 
-GPS works by listening to faint signals from satellites. Under an open sky, a phone is [typically accurate to within about 4.9 metres](https://www.gps.gov/systems/gps/performance/accuracy/), according to the United States government's GPS site. The same page lists what makes it worse: signals blocked by buildings, use indoors, and signals that bounce off walls.
+GPS works by listening to faint signals from satellites. Under an open sky, a phone is [typically accurate to within about 4.9 metres](https://archive.gps.gov/systems/gps/performance/accuracy/), according to the United States government's GPS site. The same page lists what makes it worse: signals blocked by buildings, use indoors, and signals that bounce off walls.
 
 A lecture theatre can have all three. The roof is thick, the walls are concrete, and the building next door is close. When the satellite signal is weak, a phone may also use nearby Wi-Fi and mobile masts to guess where it is, and that guess can be rougher.
 
