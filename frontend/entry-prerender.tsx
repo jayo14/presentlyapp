@@ -16,7 +16,19 @@ import PrivacyPolicy from './components/Legal/PrivacyPolicy';
 import TermsOfService from './components/Legal/TermsOfService';
 import { BlogListPage } from './components/blog/BlogListPage';
 import { BlogPostPage } from './components/blog/BlogPostPage';
+import { AlternativePage } from './components/compare/AlternativePage';
+import { ComparePage } from './components/compare/ComparePage';
+import { PaperRegisterPage } from './components/compare/PaperRegisterPage';
+import { ClassRepsPage } from './components/audience/ClassRepsPage';
+import { DepartmentsPage } from './components/audience/DepartmentsPage';
+import { LecturersPage } from './components/audience/LecturersPage';
+import { LOCAL_POSTS, loadLocalPost } from './data/blogPosts';
 import { NotFound } from './components/NotFound';
+
+export const getLocalPosts = async () => ({
+  list: LOCAL_POSTS,
+  posts: await Promise.all(LOCAL_POSTS.map(({ slug }) => loadLocalPost(slug))),
+});
 
 export function render(url: string, data: Record<string, unknown>) {
   setPrerenderData(data);
@@ -36,6 +48,12 @@ export function render(url: string, data: Record<string, unknown>) {
               <Route path="/volunteers" element={<VolunteersPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/alternatives/paper-register" element={<PaperRegisterPage />} />
+              <Route path="/alternatives/:slug" element={<AlternativePage />} />
+              <Route path="/compare/lecture-attendance-nigeria" element={<ComparePage />} />
+              <Route path="/for-lecturers" element={<LecturersPage />} />
+              <Route path="/for-departments" element={<DepartmentsPage />} />
+              <Route path="/for-class-reps" element={<ClassRepsPage />} />
               <Route path="/blog" element={<BlogListPage />} />
               <Route path="/blog/:slug" element={<BlogPostPage />} />
               <Route path="*" element={<NotFound onBack={() => undefined} />} />

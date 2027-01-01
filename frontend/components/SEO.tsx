@@ -41,6 +41,9 @@ const BREADCRUMB_NAMES: Record<string, string> = {
   about: 'About',
   blog: 'Blog',
   volunteers: 'Volunteers',
+  'for-lecturers': 'For lecturers',
+  'for-departments': 'For departments',
+  'for-class-reps': 'For class reps',
   privacy: 'Privacy Policy',
   terms: 'Terms of Service',
 };

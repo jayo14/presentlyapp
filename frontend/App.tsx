@@ -22,7 +22,7 @@ import { RestrictedAccountModal } from './components/Auth/RestrictedAccountModal
 
 import { ServiceWorkerUpdateNotifier } from './components/ServiceWorkerUpdateNotifier';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
-import { AboutPage, BlogListPage, BlogPostPage, DocumentationPage, FeaturesPage, HowItWorksPage, LandingPage, PricingPage, VolunteersPage } from './publicPages';
+import { AboutPage, AlternativePage, BlogListPage, BlogPostPage, ClassRepsPage, ComparePage, DepartmentsPage, DocumentationPage, FeaturesPage, HowItWorksPage, LandingPage, LecturersPage, PaperRegisterPage, PricingPage, VolunteersPage } from './publicPages';
 
 // Lazy load less critical components
 import { LoadingScreen } from './components/LoadingScreen';
@@ -87,6 +87,9 @@ const PUBLIC_ROUTE_PREFIXES = [
   '/features',
   '/how-it-works',
   '/about',
+  '/alternatives',
+  '/compare',
+  '/for-',
   '/blog',
   '/login',
   '/register',
@@ -351,6 +354,12 @@ const AppContent: React.FC = () => {
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/alternatives/paper-register" element={<PaperRegisterPage />} />
+          <Route path="/alternatives/:slug" element={<AlternativePage />} />
+          <Route path="/compare/lecture-attendance-nigeria" element={<ComparePage />} />
+          <Route path="/for-lecturers" element={<LecturersPage />} />
+          <Route path="/for-departments" element={<DepartmentsPage />} />
+          <Route path="/for-class-reps" element={<ClassRepsPage />} />
           <Route path="/blog" element={<BlogListPage />} />
           <Route path="/blog/page/:page" element={<BlogListPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
