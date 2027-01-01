@@ -1,33 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  HelpCircle,
-  CheckCircle2,
-  Book,
-  Shield,
-  Zap,
-  Search,
-  ChevronRight,
-  MessageCircle,
-  X,
-  GraduationCap,
-  ServerCog,
-  LifeBuoy,
-  Workflow,
-  Lock,
-} from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
+import { inlineLink, mainAction } from './PublicPage';
 import { SEO } from './SEO';
-
-type SearchEntry = {
-  id: string;
-  targetId: string;
-  sectionId: string;
-  title: string;
-  detail: string;
-  kind: 'quick-start' | 'guide' | 'faq' | 'troubleshooting' | 'security' | 'integration' | 'resource';
-};
+import { StartFree, StartFreeButton, bandLink } from './marketing/blocks';
 
 const quickStartTracks = [
   {
@@ -69,7 +47,7 @@ const guideSections = [
     id: 'guide-lecturer',
     title: 'For lecturers',
     items: [
-      { id: 'guide-lecturer-1', text: 'Widen the allowed distance for a large or difficult hall' },
+      { id: 'guide-lecturer-1', text: 'Ask your administrator to widen the boundary of a difficult hall' },
       { id: 'guide-lecturer-2', text: 'Mark a student by name and matric number' },
       { id: 'guide-lecturer-3', text: 'Download attendance as PDF, Excel or CSV' },
       { id: 'guide-lecturer-4', text: 'Filter the report for students below 75%' },
@@ -126,7 +104,7 @@ export const faqItems = [
   {
     id: 'faq-export',
     q: 'Which formats can we export?',
-    a: 'Course attendance can be downloaded as PDF, Excel or CSV.',
+    a: 'PDF, Excel or CSV, as part of Lecturer Pro and department plans. Late and flagged check-ins count as absent in the file, so mark the students you accept first.',
   },
 ];
 
@@ -135,25 +113,21 @@ const troubleshootingItems = [
     id: 'trouble-location',
     title: 'Location not found',
     description: 'Turn on precise location, close any fake GPS app, move near a window and try again inside the hall.',
-    icon: Zap,
   },
   {
     id: 'trouble-session',
     title: 'Session not showing',
     description: 'Make sure you are registered for the course and that the lecturer’s session is still open.',
-    icon: Search,
   },
   {
     id: 'trouble-device',
     title: 'Using a new phone',
     description: 'A first check-in from a new device gets a lower score. Ask your lecturer if it is flagged.',
-    icon: Shield,
   },
   {
     id: 'trouble-support',
     title: 'Still stuck?',
     description: 'Email support@getpresently.com.ng with a screenshot and the course code.',
-    icon: MessageCircle,
   },
 ];
 
@@ -164,162 +138,70 @@ const securityStandards = [
   { id: 'security-4', title: 'What can it not stop?', detail: 'A modified phone can send false signals. Treat the register as strong evidence, not proof.' },
 ];
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SECTIONS = [
+  ['quick-start', 'Getting started'],
+  ['user-guides', 'Common tasks'],
+  ['troubleshooting', 'Fix a problem'],
+  ['faq', 'Common questions'],
+  ['security', 'Security and privacy'],
+  ['resource-support', 'Contact us'],
+] as const;
+
+const ENTRIES = [
+  ...quickStartTracks.flatMap(({ id, title, intro, steps }) => [
+    { id, title, detail: intro },
+    ...steps.map((step) => ({ id: step.id, title: step.text, detail: title })),
+  ]),
+  ...guideSections.flatMap(({ title, items }) => items.map((item) => ({ id: item.id, title: item.text, detail: title }))),
+  ...troubleshootingItems.map(({ id, title, description }) => ({ id, title, detail: description })),
+  ...faqItems.map(({ id, q, a }) => ({ id, title: q, detail: a })),
+  ...securityStandards.map(({ id, title, detail }) => ({ id, title, detail })),
+  { id: 'resource-support', title: 'Contact us', detail: 'Email the Presently team.' },
+];
+
+const heading = 'font-headline text-3xl font-bold leading-tight text-text md:text-4xl';
+const found = 'scroll-mt-32 rounded-lg transition-colors duration-500 motion-reduce:transition-none';
 
 export const DocumentationPage: React.FC = () => {
-  const targetRefs = useRef<Record<string, HTMLElement | null>>({});
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [highlightedTargetId, setHighlightedTargetId] = useState<string>('');
-  const [highlightedTerm, setHighlightedTerm] = useState<string>('');
-
-  const searchEntries = useMemo<SearchEntry[]>(
-    () => [
-      { id: 'hero-title', targetId: 'hero-title', sectionId: 'hero', title: 'Presently documentation', detail: 'Setup, check-in and troubleshooting.', kind: 'resource' },
-      { id: 'hero-subtitle', targetId: 'hero-subtitle', sectionId: 'hero', title: 'Setup guides', detail: 'For lecturers, students and administrators.', kind: 'resource' },
-      ...quickStartTracks.flatMap((track) => [
-        {
-          id: `search-${track.id}`,
-          targetId: track.id,
-          sectionId: 'quick-start',
-          title: track.title,
-          detail: track.intro,
-          kind: 'quick-start' as const,
-        },
-        ...track.steps.map((step) => ({
-          id: `search-${step.id}`,
-          targetId: step.id,
-          sectionId: 'quick-start',
-          title: step.text,
-          detail: track.title,
-          kind: 'quick-start' as const,
-        })),
-      ]),
-      ...guideSections.flatMap((guide) => [
-        {
-          id: `search-${guide.id}`,
-          targetId: guide.id,
-          sectionId: 'user-guides',
-          title: guide.title,
-          detail: 'Common tasks by role.',
-          kind: 'guide' as const,
-        },
-        ...guide.items.map((item) => ({
-          id: `search-${item.id}`,
-          targetId: item.id,
-          sectionId: 'user-guides',
-          title: item.text,
-          detail: guide.title,
-          kind: 'guide' as const,
-        })),
-      ]),
-      ...faqItems.map((faq) => ({
-        id: `search-${faq.id}`,
-        targetId: faq.id,
-        sectionId: 'faq',
-        title: faq.q,
-        detail: faq.a,
-        kind: 'faq' as const,
-      })),
-      ...troubleshootingItems.map((item) => ({
-        id: `search-${item.id}`,
-        targetId: item.id,
-        sectionId: 'troubleshooting',
-        title: item.title,
-        detail: item.description,
-        kind: 'troubleshooting' as const,
-      })),
-      ...securityStandards.map((item) => ({
-        id: `search-${item.id}`,
-        targetId: item.id,
-        sectionId: 'security',
-        title: item.title,
-        detail: item.detail,
-        kind: 'security' as const,
-      })),
-      { id: 'search-resource-support', targetId: 'resource-support', sectionId: 'resources', title: 'Contact Support', detail: 'Email the Presently team.', kind: 'resource' },
-    ],
-    []
-  );
+  const [target, setTarget] = useState('');
 
   const results = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) {
-      return searchEntries.slice(0, 8);
-    }
-
-    return searchEntries
-      .map((entry) => {
-        const haystack = `${entry.title} ${entry.detail}`.toLowerCase();
-        const score = haystack.includes(normalized)
-          ? (entry.title.toLowerCase().includes(normalized) ? 3 : 1)
-          : 0;
-        return { entry, score };
-      })
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map((item) => item.entry)
-      .slice(0, 10);
-  }, [query, searchEntries]);
-
-  const registerTargetRef = (id: string) => (element: HTMLElement | null) => {
-    targetRefs.current[id] = element;
-  };
-
-  const isExpanded = isSearchFocused || query.length > 0;
-
-  const getMarkedCopy = (text: string, targetId: string) => {
-    const shouldMark = highlightedTargetId === targetId && highlightedTerm.trim();
-    if (!shouldMark) return text;
-
-    const matcher = new RegExp(`(${escapeRegExp(highlightedTerm)})`, 'ig');
-    const parts = text.split(matcher);
-
-    return (
-      <>
-        {parts.map((part, index) =>
-          part.toLowerCase() === highlightedTerm.toLowerCase() ? (
-            <mark key={`${targetId}-${index}`} className="bg-primary/35 text-text px-1 rounded">
-              {part}
-            </mark>
-          ) : (
-            <React.Fragment key={`${targetId}-${index}`}>{part}</React.Fragment>
-          )
-        )}
-      </>
-    );
-  };
-
-  const getTargetClass = (targetId: string) =>
-    highlightedTargetId === targetId ? 'ring-2 ring-primary/50 bg-primary/5 transition-all' : '';
-
-  const handleSearchSelect = (entry: SearchEntry) => {
-    const target = targetRefs.current[entry.targetId];
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    setHighlightedTargetId(entry.targetId);
-    setHighlightedTerm(query.trim() || entry.title);
-    setIsSearchFocused(false);
-  };
+    const term = query.trim().toLowerCase();
+    if (!term) return [];
+    const inTitle = ENTRIES.filter(({ title }) => title.toLowerCase().includes(term));
+    const inDetail = ENTRIES.filter((entry) => !inTitle.includes(entry) && entry.detail.toLowerCase().includes(term));
+    return [...inTitle, ...inDetail].slice(0, 8);
+  }, [query]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsSearchFocused(true);
-        window.setTimeout(() => searchInputRef.current?.focus(), 0);
+        inputRef.current?.focus();
       }
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const goTo = (id: string) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    if (element instanceof HTMLDetailsElement) element.open = true;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTarget(id);
+    setQuery('');
+    element.setAttribute('tabindex', '-1');
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+  };
+
+  const mark = (id: string) => `${found} ${target === id ? 'bg-sungold/40' : ''}`;
+
   return (
-    <div className="min-h-screen bg-surface text-textMuted font-sans selection:bg-primary selection:text-black">
+    <div className="min-h-screen bg-background text-text">
       <SEO
         title="Attendance Setup Guides and Help"
         description="Set up Presently, run a lecture check-in and fix common problems such as weak GPS, dead phones or a missing session. For lecturers and students."
@@ -328,206 +210,144 @@ export const DocumentationPage: React.FC = () => {
       />
       <LandingHeader />
 
-      <div className="pt-32 pb-44 px-6 max-w-7xl mx-auto">
-        <section id="hero" ref={registerTargetRef('hero')} className="mb-14">
-          <h1 id="hero-title" ref={registerTargetRef('hero-title')} className={`font-headline text-4xl md:text-6xl font-bold mb-5 tracking-tight scroll-mt-40 rounded-xl ${getTargetClass('hero-title')}`}>
-            {getMarkedCopy('How to set up and use Presently', 'hero-title')}
-          </h1>
-          <p id="hero-subtitle" ref={registerTargetRef('hero-subtitle')} className={`text-lg md:text-xl text-textMuted max-w-3xl leading-relaxed scroll-mt-40 rounded-xl ${getTargetClass('hero-subtitle')}`}>
-            {getMarkedCopy('Lecturers open a session, students check in from their phones, and the register is ready to export. These guides cover setup, daily use and common check-in problems.', 'hero-subtitle')}
-          </p>
-        </section>
+      <div className="mx-auto max-w-5xl px-6 pb-24 pt-32">
+        <h1 className="max-w-4xl font-headline text-5xl font-bold leading-[1.02] text-balance md:text-7xl">How to set up and use Presently</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-textMuted">
+          Short guides for lecturers, students and administrators, and help when a check-in goes wrong.
+        </p>
 
-        <section id="resources" ref={registerTargetRef('resources')} className="scroll-mt-40 bg-surface/50 border border-outline rounded-2xl p-6 mb-14 flex flex-col lg:flex-row gap-4 lg:items-center justify-between">
-          <div className="flex items-start gap-4 text-textMuted">
-            <div className="bg-surfaceHigh p-2.5 rounded-lg"><HelpCircle size={20} /></div>
-            <div>
-              <p className="text-text font-semibold mb-1">Need help quickly?</p>
-              <p>Use <span className="font-semibold text-text">Find</span> at the bottom of the page, or email us.</p>
-            </div>
+        <form role="search" className="relative z-20 mt-8 max-w-2xl" onSubmit={(event) => { event.preventDefault(); if (results[0]) goTo(results[0].id); }}>
+          <div className="flex h-14 items-center gap-3 rounded-full border border-outline bg-surface px-6 focus-within:outline focus-within:outline-2 focus-within:outline-text">
+            <Search size={20} aria-hidden="true" className="shrink-0 text-textMuted" />
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Escape') setQuery(''); }}
+              placeholder="Try GPS, late or export"
+              aria-label="Search the documentation"
+              className="w-full min-w-0 bg-transparent text-base text-text placeholder:text-textMuted focus:outline-none"
+            />
           </div>
-          <div className="flex flex-wrap gap-3">
-            <div id="resource-support" ref={registerTargetRef('resource-support')} className={`rounded-full ${getTargetClass('resource-support')}`}>
-              <a href="mailto:support@getpresently.com.ng" className="inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-black">
-                {getMarkedCopy('Contact Support', 'resource-support')}
-              </a>
+          {query.trim() && (
+            <div className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-3xl bg-surface p-2 shadow-[0_16px_40px_rgba(27,24,17,0.16)]">
+              {results.length ? (
+                <ul className="max-h-80 overflow-y-auto">
+                  {results.map(({ id, title, detail }) => (
+                    <li key={id}>
+                      <button type="button" onClick={() => goTo(id)} className="w-full rounded-2xl px-4 py-3 text-left hover:bg-background focus-visible:bg-background focus-visible:outline-none">
+                        <span className="block font-semibold text-text">{title}</span>
+                        <span className="mt-0.5 block text-sm text-textMuted">{detail}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p role="status" className="px-4 py-3 text-textMuted">Nothing found. Try another word, or email us.</p>
+              )}
             </div>
-          </div>
-        </section>
+          )}
+        </form>
 
-        <div className="space-y-24">
-          <section id="quick-start" ref={registerTargetRef('quick-start')} className="scroll-mt-40">
-            <h2 className="font-headline text-3xl font-bold mb-8 flex items-center gap-3">
-              <Workflow size={24} className="text-primary" />
-              Getting started
-            </h2>
-            <div className="grid lg:grid-cols-3 gap-6">
-              {quickStartTracks.map((track, index) => (
-                <article key={track.id} ref={registerTargetRef(track.id)} className={`rounded-3xl border border-outline bg-surface/40 p-7 ${getTargetClass(track.id)}`}>
-                  <div className="flex items-center gap-3 mb-4">
-                    {index === 0 && <GraduationCap size={20} className="text-primary" />}
-                    {index === 1 && <Book size={20} className="text-primary" />}
-                    {index === 2 && <ServerCog size={20} className="text-primary" />}
-                    <h3 className="font-headline text-xl font-bold text-text">{getMarkedCopy(track.title, track.id)}</h3>
-                  </div>
-                  <p className="text-sm text-textMuted mb-5">{getMarkedCopy(track.intro, track.id)}</p>
-                  <ul className="space-y-3">
-                    {track.steps.map((step) => (
-                      <li key={step.id} ref={registerTargetRef(step.id)} className={`text-sm flex gap-2 items-start rounded-lg p-2 ${getTargetClass(step.id)}`}>
-                        <CheckCircle2 size={15} className="text-primary mt-0.5" />
-                        <span>{getMarkedCopy(step.text, step.id)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
+        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-16">
+          <nav aria-label="On this page" className="lg:sticky lg:top-28 lg:self-start">
+            <ul className="flex flex-wrap gap-2 lg:block">
+              {SECTIONS.map(([id, label]) => (
+                <li key={id}>
+                  <a href={`#${id}`} className="flex items-center rounded-full border border-outline px-4 text-sm font-medium text-text hover:border-text lg:rounded-none lg:border-0 lg:px-0 lg:text-base lg:text-textMuted lg:underline-offset-4 lg:hover:text-text lg:hover:underline">{label}</a>
+                </li>
               ))}
-            </div>
-          </section>
+            </ul>
+          </nav>
 
-          <section id="user-guides" ref={registerTargetRef('user-guides')} className="scroll-mt-40">
-            <h2 className="font-headline text-3xl font-bold mb-8 flex items-center gap-3">
-              <Book size={24} className="text-primary" />
-              Common tasks
-            </h2>
-            <div className="grid md:grid-cols-3 gap-6">
-              {guideSections.map((guide) => (
-                <article key={guide.id} ref={registerTargetRef(guide.id)} className={`p-8 bg-surface/30 border border-white/10 rounded-3xl ${getTargetClass(guide.id)}`}>
-                  <h3 className="font-headline text-xl font-bold mb-4 flex items-center justify-between text-text">
-                    {getMarkedCopy(guide.title, guide.id)}
-                    <ChevronRight size={18} className="text-textMuted" />
-                  </h3>
-                  <ul className="space-y-3 text-sm text-textMuted">
-                    {guide.items.map((item) => (
-                      <li key={item.id} ref={registerTargetRef(item.id)} className={`flex gap-2 items-start rounded-lg p-2 ${getTargetClass(item.id)}`}>
-                        <CheckCircle2 size={15} className="text-primary mt-0.5" />
-                        <span>{getMarkedCopy(item.text, item.id)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section id="faq" ref={registerTargetRef('faq')} className="scroll-mt-40 bg-background -mx-6 px-6 py-20 border-y border-white/5">
-            <div className="max-w-5xl mx-auto">
-              <h2 className="font-headline text-3xl md:text-4xl font-bold mb-10 text-center">Frequently Asked Questions</h2>
-              <div className="grid md:grid-cols-2 gap-5">
-                {faqItems.map((item) => (
-                  <article key={item.id} ref={registerTargetRef(item.id)} className={`bg-surface/10 border border-white/10 p-6 rounded-2xl ${getTargetClass(item.id)}`}>
-                    <h3 className="font-headline font-bold text-base mb-3 flex items-start gap-2 text-text">
-                      <HelpCircle size={16} className="text-primary mt-1" />
-                      <span>{getMarkedCopy(item.q, item.id)}</span>
-                    </h3>
-                    <p className="text-sm leading-relaxed">{getMarkedCopy(item.a, item.id)}</p>
+          <div className="min-w-0 space-y-20">
+            <section id="quick-start" className="scroll-mt-28">
+              <h2 className={heading}>Getting started</h2>
+              <div className="mt-8 space-y-5">
+                {quickStartTracks.map((track, index) => (
+                  <article key={track.id} id={track.id} className={`scroll-mt-28 rounded-[2rem] p-7 md:p-10 ${['bg-sungold text-[#1B1811]', 'bg-surface text-text', 'bg-[#1B1811] text-[#FBF9F4]'][index]}`}>
+                    <h3 className="font-headline text-2xl font-bold md:text-3xl">{track.title}</h3>
+                    <p className="mt-2">{track.intro}</p>
+                    <ol className="mt-7 grid gap-x-10 gap-y-6 md:grid-cols-2">
+                      {track.steps.map((step, i) => (
+                        <li key={step.id} id={step.id} className={`flex gap-4 scroll-mt-32 ${target === step.id ? 'rounded-lg outline outline-2 outline-offset-8 outline-current' : ''}`}>
+                          <span aria-hidden="true" className="font-headline text-3xl font-extrabold leading-none">{i + 1}</span>
+                          <span className="leading-relaxed">{step.text}</span>
+                        </li>
+                      ))}
+                    </ol>
                   </article>
                 ))}
               </div>
-            </div>
-          </section>
+              <p className="mt-6 text-textMuted">Want the detail? See <Link to="/how-it-works" className={inlineLink}>what happens during a check-in</Link>.</p>
+            </section>
 
-          <section id="troubleshooting" ref={registerTargetRef('troubleshooting')} className="scroll-mt-40">
-            <h2 className="font-headline text-3xl font-bold mb-8 flex items-center gap-3">
-              <LifeBuoy size={24} className="text-primary" />
-              Troubleshooting
-            </h2>
-            <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6">
-              {troubleshootingItems.map((item) => (
-                <article key={item.id} ref={registerTargetRef(item.id)} className={`p-6 bg-surface/50 border border-white/10 rounded-2xl ${getTargetClass(item.id)}`}>
-                  <item.icon size={24} className="text-primary mb-4" />
-                  <h3 className="font-headline font-bold mb-2 text-text">{getMarkedCopy(item.title, item.id)}</h3>
-                  <p className="text-sm">{getMarkedCopy(item.description, item.id)}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section id="security" ref={registerTargetRef('security')} className="scroll-mt-40">
-            <h2 className="font-headline text-3xl font-bold mb-8 flex items-center gap-3">
-              <Lock size={24} className="text-primary" />
-              Security and privacy
-            </h2>
-            <div className="grid md:grid-cols-2 gap-5">
-              {securityStandards.map((item) => (
-                <article key={item.id} ref={registerTargetRef(item.id)} className={`rounded-2xl border border-outline bg-surface/30 p-6 ${getTargetClass(item.id)}`}>
-                  <h3 className="font-semibold text-text mb-2">{getMarkedCopy(item.title, item.id)}</h3>
-                  <p className="text-sm">{getMarkedCopy(item.detail, item.id)}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-        </div>
-      </div>
-
-      <div className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] transition-all duration-300 ${isExpanded ? 'w-[min(94vw,760px)]' : 'w-36'}`}>
-        <div className="relative">
-          {(isSearchFocused || query) && (
-            <div className="absolute bottom-full mb-3 w-full rounded-2xl border border-outline bg-surface/95 backdrop-blur-xl shadow-2xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-outline text-xs text-textMuted">
-                {query ? `Results for "${query}"` : 'Search all documentation'}
+            <section id="user-guides" className="scroll-mt-28">
+              <h2 className={heading}>Common tasks</h2>
+              <div className="mt-6 divide-y divide-outline border-y border-outline">
+                {guideSections.map((guide) => (
+                  <div key={guide.id} id={guide.id} className="grid scroll-mt-28 gap-4 py-7 md:grid-cols-[1fr_2fr]">
+                    <h3 className="font-headline text-xl font-bold">{guide.title}</h3>
+                    <ul className="space-y-3 leading-relaxed text-textMuted">
+                      {guide.items.map((item) => <li key={item.id} id={item.id} className={mark(item.id)}>{item.text}</li>)}
+                    </ul>
+                  </div>
+                ))}
               </div>
-              <div className="max-h-72 overflow-y-auto">
-                {results.length > 0 ? (
-                  results.map((result) => (
-                    <button
-                      key={result.id}
-                      type="button"
-                      onClick={() => handleSearchSelect(result)}
-                      className="w-full px-4 py-3 text-left hover:bg-surfaceHigh/60 transition-colors border-b border-outline/40 last:border-b-0"
-                    >
-                      <p className="text-sm font-semibold text-text">{result.title}</p>
-                      <p className="text-xs text-textMuted mt-0.5">{result.detail}</p>
-                    </button>
-                  ))
-                ) : (
-                  <p className="px-4 py-4 text-sm text-textMuted">No matches found. Try terms like "attendance", "GPS", "analytics", or "security".</p>
-                )}
-              </div>
-            </div>
-          )}
+            </section>
 
-          <div className="rounded-full border border-primary/30 bg-surface/95 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.35)] px-2.5 h-12 flex items-center">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSearchFocused(true);
-                searchInputRef.current?.focus();
-              }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 text-primary shrink-0"
-              aria-label="Focus find search input"
-            >
-              <Search size={14} />
-              <span className="text-xs font-semibold tracking-wide">Find</span>
-            </button>
-            <input
-              ref={searchInputRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => window.setTimeout(() => setIsSearchFocused(false), 120)}
-              className={`bg-transparent outline-none text-sm text-text placeholder:text-textMuted transition-all duration-300 ${
-                isExpanded ? 'w-full opacity-100 ml-2 pr-2' : 'w-0 opacity-0 pointer-events-none ml-0 pr-0'
-              }`}
-              placeholder="Search everything in documentation... (Ctrl/Cmd + K)"
-              aria-label="Find documentation content"
-            />
-            {query && isExpanded && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="w-8 h-8 rounded-full hover:bg-surfaceHigh/80 text-textMuted hover:text-text flex items-center justify-center shrink-0"
-                aria-label="Clear find query"
-              >
-                <X size={14} />
-              </button>
-            )}
+            <section id="troubleshooting" className="scroll-mt-28">
+              <h2 className={heading}>Fix a problem</h2>
+              <dl className="mt-6 grid gap-x-12 gap-y-8 md:grid-cols-2">
+                {troubleshootingItems.map((item) => (
+                  <div key={item.id} id={item.id} className={mark(item.id)}>
+                    <dt className="font-headline text-xl font-bold">{item.title}</dt>
+                    <dd className="mt-2 leading-relaxed text-textMuted">{item.description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section id="faq" className="scroll-mt-28">
+              <h2 className={heading}>Common questions</h2>
+              <div className="mt-6 divide-y divide-outline border-y border-outline">
+                {faqItems.map((item) => (
+                  <details key={item.id} id={item.id} className={`group ${mark(item.id)}`}>
+                    <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-text [&::-webkit-details-marker]:hidden">
+                      <h3 className="font-headline text-lg font-semibold">{item.q}</h3>
+                      <Plus size={20} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" />
+                    </summary>
+                    <p className="pb-6 pr-8 leading-relaxed text-textMuted">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+
+            <section id="security" className="scroll-mt-28">
+              <h2 className={heading}>Security and privacy</h2>
+              <dl className="mt-6 grid gap-x-12 gap-y-8 md:grid-cols-2">
+                {securityStandards.map((item) => (
+                  <div key={item.id} id={item.id} className={mark(item.id)}>
+                    <dt className="font-headline text-xl font-bold">{item.title}</dt>
+                    <dd className="mt-2 leading-relaxed text-textMuted">{item.detail}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section id="resource-support" className="scroll-mt-28">
+              <h2 className={heading}>Contact us</h2>
+              <p className="mt-4 max-w-xl leading-relaxed text-textMuted">Send the course code and a screenshot of what you see. It helps us find the problem faster.</p>
+              <a href="mailto:support@getpresently.com.ng" className={`${mainAction} mt-6 max-w-full`}>Email support</a>
+            </section>
           </div>
         </div>
-      </div>
 
-      <div className="mx-auto -mt-24 mb-24 max-w-7xl px-6">
-        <Link to="/how-it-works" className="inline-flex items-center font-semibold text-text underline decoration-sungold decoration-2 underline-offset-4">See what happens during a check-in</Link>
+        <StartFree title="Set up your first session." text="One course is free, with unlimited students and sessions. Students never pay.">
+          <StartFreeButton />
+          <Link to="/for-lecturers" className={bandLink}>See how it works for lecturers</Link>
+        </StartFree>
       </div>
       <LandingFooter />
     </div>
