@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { isPrivatePath } from './seo/seoConfig';
 
 export interface ServerWarmupBannerProps {
   backendUrl?: string;
@@ -97,7 +98,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
     };
   }, [backendUrl, timeoutThresholdMs, autoHideMs]);
 
-  if (pathname === '/' || status === 'idle' || status === 'hidden') {
+  if (!isPrivatePath(pathname) || status === 'idle' || status === 'hidden') {
     return null;
   }
 
