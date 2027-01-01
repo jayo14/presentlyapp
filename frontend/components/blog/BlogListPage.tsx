@@ -2,25 +2,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 
-import { getAllCategories, getAllPosts, getAllTags } from '../../src/lib/blog';
+import { LOCAL_POSTS } from '../../data/blogPosts';
+import { getAllCategories, getAllPosts, getAllTags, getLocalPosts } from '../../src/lib/blog';
 import { getPrerenderData } from '../../src/lib/prerenderData';
 import type { Category, Post, Tag } from '../../src/types/blog';
 import { BlogSEO } from './BlogSEO';
 import { NewsletterSignup } from './NewsletterSignup';
 import { PostCard } from './PostCard';
 import { TagBadge } from './TagBadge';
+import { StartFree, StartFreeButton, bandLink } from '../marketing/blocks';
 import { LandingHeader } from '../LandingHeader';
 import { LandingFooter } from '../LandingFooter';
 
+const merge = <T extends { slug: string }>(items: T[]): T[] =>
+  items.filter((item, i) => items.findIndex((other) => other.slug === item.slug) === i);
+
+const LOCAL_CATEGORIES = merge(LOCAL_POSTS.flatMap((post) => post.category ?? []));
+const LOCAL_TAGS = merge(LOCAL_POSTS.flatMap((post) => post.tags));
+
 export const BlogListPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [posts, setPosts] = useState<Post[]>(() => getPrerenderData<Post[]>('blog:list') ?? []);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [posts, setPosts] = useState<Post[]>(() => getPrerenderData<Post[]>('blog:list') ?? getLocalPosts());
+  const [categories, setCategories] = useState<Category[]>(LOCAL_CATEGORIES);
+  const [tags, setTags] = useState<Tag[]>(LOCAL_TAGS);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [canLoadMore, setCanLoadMore] = useState(true);
+  const [canLoadMore, setCanLoadMore] = useState(false);
 
   const categoryFilter = searchParams.get('category') || '';
   const tagFilter = searchParams.get('tag') || '';
@@ -30,9 +38,9 @@ export const BlogListPage: React.FC = () => {
     let mounted = true;
     Promise.all([getAllCategories(), getAllTags()]).then(([cats, tgs]) => {
       if (!mounted) return;
-      setCategories(cats);
-      setTags(tgs);
-    });
+      setCategories(merge([...LOCAL_CATEGORIES, ...cats]));
+      setTags(merge([...LOCAL_TAGS, ...tgs]));
+    }).catch(() => undefined);
 
     return () => {
       mounted = false;
@@ -41,12 +49,12 @@ export const BlogListPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(!getPrerenderData('blog:list') || Boolean(categoryFilter || tagFilter || searchFilter));
+    setLoading(Boolean(categoryFilter || tagFilter || searchFilter));
     setCurrentPage(1);
     getAllPosts({ category: categoryFilter || undefined, tag: tagFilter || undefined, search: searchFilter || undefined, page: 1 }).then((items) => {
       if (!mounted) return;
       setPosts(items);
-      setCanLoadMore(items.length >= 10);
+      setCanLoadMore(items.filter((item) => item.source === 'api').length >= 10);
       setLoading(false);
     });
 
@@ -111,7 +119,7 @@ export const BlogListPage: React.FC = () => {
               The <span className="text-primary italic">Presently</span> Blog
             </h1>
             <p className="mt-8 text-lg md:text-xl text-textMuted leading-relaxed max-w-2xl mx-auto">
-              Deep dives into attendance tech, university modernization, and the future of education in Nigeria.
+              Practical guides to lecture attendance for Nigerian university lecturers.
             </p>
 
             <div className="mt-12 flex flex-col sm:flex-row max-w-2xl mx-auto items-stretch gap-3">
@@ -260,6 +268,11 @@ export const BlogListPage: React.FC = () => {
             </div>
           )}
         </section>
+
+        <StartFree title="Try Presently in one course." text="One course is free, with unlimited students and sessions. Students never pay.">
+          <StartFreeButton />
+          <Link to="/compare/lecture-attendance-nigeria" className={bandLink}>Compare attendance tools</Link>
+        </StartFree>
 
         <section className="mt-12">
           <NewsletterSignup source="blog-list" />

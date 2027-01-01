@@ -1,4 +1,5 @@
 import apiClient from '../../services/api/client';
+import { LOCAL_POSTS, loadLocalPost } from '../../data/blogPosts';
 import type { Category, Post, Tag, NewsletterSubscriber, PaginatedResponse } from '../types/blog';
 
 interface GetAllPostsOptions {
@@ -10,6 +11,17 @@ interface GetAllPostsOptions {
   ordering?: string;
 }
 
+const isLocal = (slug: string) => LOCAL_POSTS.some((post) => post.slug === slug);
+
+export function getLocalPosts({ category, tag, search }: GetAllPostsOptions = {}): Post[] {
+  const words = search?.trim().toLowerCase();
+  return LOCAL_POSTS.filter((post) =>
+    (!category || post.category?.slug === category) &&
+    (!tag || post.tags.some((item) => item.slug === tag)) &&
+    (!words || `${post.title} ${post.excerpt}`.toLowerCase().includes(words)),
+  );
+}
+
 export async function getAllPosts(options: GetAllPostsOptions = {}): Promise<Post[]> {
   const { category, tag, search, page = 1 } = options;
   const params: Record<string, string | number> = { page };
@@ -17,10 +29,15 @@ export async function getAllPosts(options: GetAllPostsOptions = {}): Promise<Pos
   if (tag) params.tag = tag;
   if (search) params.search = search;
 
-  const response = await apiClient.get('/blog/posts/', { params });
-  const data = response.data;
-  const results: Post[] = Array.isArray(data) ? data : data.results ?? [];
-  return results.map((post) => ({ ...post, source: 'api' as const }));
+  const local = page === 1 ? getLocalPosts(options) : [];
+  try {
+    const response = await apiClient.get('/blog/posts/', { params });
+    const data = response.data;
+    const results: Post[] = Array.isArray(data) ? data : data.results ?? [];
+    return [...local, ...results.filter((post) => !isLocal(post.slug)).map((post) => ({ ...post, source: 'api' as const }))];
+  } catch {
+    return local;
+  }
 }
 
 export async function getAllCategories(): Promise<Category[]> {
@@ -36,6 +53,7 @@ export async function getAllTags(): Promise<Tag[]> {
 }
 
 export async function getPostBySlug(slug: string): Promise<Post | null> {
+  if (isLocal(slug)) return loadLocalPost(slug);
   try {
     const response = await apiClient.get(`/blog/posts/${slug}/`);
     const post: Post = response.data;
@@ -46,6 +64,11 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
 }
 
 export async function getRelatedPosts(currentSlug: string, tags: string[]): Promise<Post[]> {
+  if (isLocal(currentSlug)) {
+    const others = LOCAL_POSTS.filter((post) => post.slug !== currentSlug);
+    const sharesTag = (post: Post) => post.tags.some((tag) => tags.includes(tag.slug));
+    return [...others.filter(sharesTag), ...others.filter((post) => !sharesTag(post))].slice(0, 3);
+  }
   if (!tags.length) return [];
   try {
     const posts = await getAllPosts({ tag: tags[0] });

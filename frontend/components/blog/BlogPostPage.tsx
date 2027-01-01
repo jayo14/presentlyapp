@@ -18,6 +18,8 @@ import { RelatedPosts } from './RelatedPosts';
 import { TableOfContents } from './TableOfContents';
 import { TagBadge } from './TagBadge';
 import { ShareButtons } from './ShareButtons';
+import { StartFree, StartFreeButton, bandLink } from '../marketing/blocks';
+import { inlineLink } from '../PublicPage';
 import { LandingHeader } from '../LandingHeader';
 import { LandingFooter } from '../LandingFooter';
 
@@ -108,6 +110,7 @@ export const BlogPostPage: React.FC = () => {
       description: post.excerpt,
       ...(post.cover_image ? { image: post.cover_image } : {}),
       ...(post.published_at ? { datePublished: post.published_at } : {}),
+      ...(post.updated_at ? { dateModified: post.updated_at } : {}),
       author: { '@type': 'Person', name: post.author_name },
       publisher: { '@id': `${SITE_URL}/#organization` },
       mainEntityOfPage: { '@id': `${url}#webpage` },
@@ -267,7 +270,7 @@ export const BlogPostPage: React.FC = () => {
                         {...props}
                         target={isExternal ? '_blank' : undefined}
                         rel={isExternal ? 'noopener noreferrer' : undefined}
-                        className="font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary break-words"
+                        className={`${inlineLink} break-words`}
                       >
                         {children}
                       </a>
@@ -298,7 +301,7 @@ export const BlogPostPage: React.FC = () => {
                   ),
                   table: ({ children, ...props }: any) => (
                     <div className="my-6 sm:my-8 overflow-x-auto rounded-lg sm:rounded-2xl border border-outline/10">
-                      <table className="w-full border-collapse bg-surface/30 text-xs sm:text-sm" {...props}>
+                      <table className="w-full border-collapse bg-surface/30 text-sm" {...props}>
                         {children}
                       </table>
                     </div>
@@ -309,7 +312,7 @@ export const BlogPostPage: React.FC = () => {
                     </thead>
                   ),
                   th: ({ children, ...props }: any) => (
-                    <th className="border-b border-outline/10 px-3 sm:px-4 py-2 sm:py-3 text-left font-black uppercase tracking-wide text-[8px] sm:text-xs text-text break-words" {...props}>
+                    <th className="border-b border-outline/10 px-3 sm:px-4 py-2 sm:py-3 text-left font-bold text-sm text-text break-words" {...props}>
                       {children}
                     </th>
                   ),
@@ -406,6 +409,11 @@ export const BlogPostPage: React.FC = () => {
                   <TagBadge key={tag.slug} tag={tag} />
                 ))}
               </div>
+
+              <StartFree title="Try it in one course." text="Presently is free for one course, with unlimited students and sessions. Students never pay.">
+                <StartFreeButton />
+                <Link to="/for-lecturers" className={bandLink}>See how it works for lecturers</Link>
+              </StartFree>
 
               <div className="mt-8 sm:hidden">
                 <ShareButtons slug={post.slug} title={post.title} />
