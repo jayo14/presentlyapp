@@ -73,7 +73,7 @@ export const ComparisonTable: React.FC<{ caption: string; left: string; right: s
 );
 
 export const SampleRegister: React.FC = () => (
-  <figure className="flex flex-col items-center bg-sungold px-4 py-10 md:py-16">
+  <figure className="flex flex-col items-center bg-sungold px-[9%] py-10 md:py-16">
     <div className="w-full max-w-[460px] rounded-[28px] bg-white p-5 text-[#1B1811] md:p-7">
       <p className="text-sm text-[#6B6657]">CSC 301, LT-02</p>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">

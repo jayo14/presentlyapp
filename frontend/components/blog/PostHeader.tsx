@@ -12,7 +12,7 @@ export const PostHeader: React.FC<{ post: Post }> = ({ post }) => (
       <p className="mt-6 text-[#6B6657]">{postMeta(post)}</p>
     </PageHero>
     <WideReveal className="mt-10 md:mt-12">
-      <PostCover post={post} large className="h-72 md:h-[480px]" />
+      <PostCover post={post} large className={`h-72 md:h-[480px] ${post.cover_image ? '' : '!px-[11%]'}`} />
     </WideReveal>
   </>
 );
