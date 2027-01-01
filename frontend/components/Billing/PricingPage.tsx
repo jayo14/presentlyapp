@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Loader2,
-  ArrowLeft,
   Sparkles,
   GraduationCap,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { useCurrentPlan, useCheckout } from '../../hooks/useBilling';
+import { authApi } from '../../services/api/auth';
+import { LandingFooter } from '../LandingFooter';
+import { LandingHeader } from '../LandingHeader';
+import { DataTable, mainAction, textLink } from '../PublicPage';
 import { SEO } from '../SEO';
 
 const FREE_FEATURES = [
@@ -33,9 +36,14 @@ export default function PricingPage() {
   const { data: currentPlan, isLoading: planLoading } = useCurrentPlan();
   const checkout = useCheckout();
 
+  const signedIn = authApi.isAuthenticated();
   const isPro = currentPlan?.plan?.code === 'lecturer_pro_monthly';
 
   const handleUpgrade = async () => {
+    if (!signedIn) {
+      navigate('/register');
+      return;
+    }
     try {
       const result = await checkout.mutateAsync('lecturer_pro_monthly');
       window.location.href = result.authorization_url;
@@ -47,25 +55,20 @@ export default function PricingPage() {
   return (
     <div className="min-h-screen bg-background">
       <SEO
-        title="Pricing Plans for Lecturers & Institutions"
-        description="Predictable pricing for Nigerian academics: Free Starter tier for individual lecturers, ₦3,000/mo Lecturer Pro, and custom institutional campus plans."
+        title="Attendance Software Pricing in Naira"
+        description="Presently is free for one course. Lecturer Pro costs ₦3,000 a month or ₦30,000 a year for unlimited courses. Compare plans for lecturers and campuses."
         canonicalPath="/pricing"
+        software
       />
-      <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-8 flex items-center gap-2 text-sm text-textMuted hover:text-text transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
+      <LandingHeader />
+      <div className="mx-auto max-w-5xl px-4 pb-24 pt-32 sm:px-6 lg:px-8">
 
         <div className="text-center">
           <h1 className="font-headline text-4xl font-bold tracking-tight text-text sm:text-5xl">
-            Choose your plan
+            How much does Presently cost?
           </h1>
-          <p className="mt-4 text-lg text-textMuted">
-            Start with the Free plan and upgrade anytime as your needs grow.
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-textMuted">
+            Presently is free for one course, with unlimited students and sessions. Lecturer Pro costs ₦3,000 a month or ₦30,000 a year and removes the course limit. Departments and universities can ask for a campus plan.
           </p>
         </div>
 
@@ -86,7 +89,9 @@ export default function PricingPage() {
                 </li>
               ))}
             </ul>
-            {!isPro ? (
+            {!signedIn ? (
+              <Link to="/register" className={`${mainAction} mt-8 justify-center`}>Start free</Link>
+            ) : !isPro ? (
               <Button
                 disabled
                 className="mt-8 w-full cursor-not-allowed opacity-50"
@@ -160,7 +165,25 @@ export default function PricingPage() {
             )}
           </div>
         </div>
+
+        <section className="mt-20">
+          <h2 className="font-headline text-2xl font-bold text-text sm:text-3xl">What is the difference between the plans?</h2>
+          <DataTable
+            caption="Presently plans compared"
+            head={['', 'Free', 'Lecturer Pro', 'Campus']}
+            rows={[
+              ['Price', '₦0', '₦3,000 a month or ₦30,000 a year', 'Agreed with your institution'],
+              ['Courses', '1', 'Unlimited', 'Agreed with your institution'],
+              ['Students and sessions', 'Unlimited', 'Unlimited', 'Agreed with your institution'],
+              ['Best for', 'Trying it with one class', 'Lecturers with several courses', 'Departments and universities'],
+            ]}
+          />
+          <p className="mt-8 text-textMuted">
+            Planning for a department? <a className={textLink} href="mailto:support@getpresently.com.ng?subject=Campus%20demo%20request">Request a campus demo</a> or <Link className={textLink} to="/features">see all attendance features</Link>.
+          </p>
+        </section>
       </div>
+      <LandingFooter />
     </div>
   );
 }
