@@ -71,10 +71,15 @@ export default {
         'pulse-glow': {
           '0%, 100%': { opacity: '0.4', transform: 'scale(1)' },
           '50%': { opacity: '0.6', transform: 'scale(1.1)' },
-        }
+        },
+        'auth-photo': {
+          from: { transform: 'scale(1.06)' },
+          to: { transform: 'scale(1)' },
+        },
       },
       animation: {
         'pulse-glow': 'pulse-glow 8s ease-in-out infinite',
+        'auth-photo': 'auth-photo 1.6s cubic-bezier(0.16, 1, 0.3, 1)',
       }
     },
   },
