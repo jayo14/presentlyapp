@@ -1,4 +1,5 @@
 from typing import Any, Dict, List
+from urllib.parse import urlencode
 
 from django.conf import settings
 
@@ -19,13 +20,14 @@ class EmailNotificationService:
 
     @staticmethod
     def send_email_verification_otp(user_id: str, user_email: str, user_name: str, otp_code: str) -> bool:
+        code_page = f"{settings.FRONTEND_URL}/otp-verification?{urlencode({'email': user_email})}"
         send_verify_email(
             to=user_email,
             first_name=user_name.split(" ")[0],
             otp_code=otp_code,
             expiry_minutes=10,
-            verify_url=f"{settings.FRONTEND_URL}/verify-email",
-            resend_url=f"{settings.FRONTEND_URL}/resend-otp",
+            verify_url=code_page,
+            resend_url=code_page,
         )
         return True
 
