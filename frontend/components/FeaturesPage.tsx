@@ -70,6 +70,7 @@ export const FeaturesPage: React.FC = () => (
         <Link to="/register" className={mainAction}>Start free with one course</Link>
         <Link to="/how-it-works" className={textLink}>See how a check-in works</Link>
         <Link to="/pricing" className={textLink}>Compare plans and prices</Link>
+        <Link to="/compare/lecture-attendance-nigeria" className={textLink}>Compare attendance tools</Link>
       </div>
     </PublicPage>
   </>

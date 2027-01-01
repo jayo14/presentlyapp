@@ -28,7 +28,7 @@ export const LandingFooter: React.FC = () => {
           maxWidth: 1440,
           margin: '0 auto',
         }}
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8"
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 lg:gap-8"
       >
         <div className="lg:col-span-2">
           <Logo className="mb-4" />
@@ -64,6 +64,16 @@ export const LandingFooter: React.FC = () => {
             <li><Link to="/features" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Features</Link></li>
             <li><Link to="/how-it-works" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">How it works</Link></li>
             <li><Link to="/pricing" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Pricing</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Who it is for</h2>
+          <ul className="space-y-3">
+            <li><Link to="/for-lecturers" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">For lecturers</Link></li>
+            <li><Link to="/for-departments" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">For departments</Link></li>
+            <li><Link to="/for-class-reps" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">For class reps</Link></li>
+            <li><Link to="/compare/lecture-attendance-nigeria" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Compare tools</Link></li>
           </ul>
         </div>
 
