@@ -820,6 +820,7 @@ class Attendance(models.Model):
         ('LATE', 'Late'),
         ('EXCUSED', 'Excused'),
         ('FLAGGED', 'Flagged'),
+        ('ABSENT', 'Absent'),
     ]
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PRESENT')
     
