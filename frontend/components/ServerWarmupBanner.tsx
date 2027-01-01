@@ -41,7 +41,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
       if (!completed && isMounted) {
         isSlow = true;
         setStatus('warming');
-        setMessage('⚡ Waking up cloud backend server (Render free tier may take ~30s on first load)...');
+        setMessage('Connecting to Presently. This can take up to 30 seconds.');
       }
     }, timeoutThresholdMs);
 
@@ -60,7 +60,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
           if (isSlow) {
             // Cold-start occurred & was shown: transition banner to ready and auto-hide
             setStatus('ready');
-            setMessage('✅ Backend server active and ready!');
+            setMessage('Connected.');
             hideTimer = setTimeout(() => {
               if (isMounted) setStatus('hidden');
             }, autoHideMs);
@@ -70,7 +70,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
           }
         } else {
           if (isSlow) {
-            setMessage('⚠️ Backend check returned an unexpected status. Retrying in background...');
+            setMessage('Presently is slow to respond. Please try again shortly.');
             hideTimer = setTimeout(() => {
               if (isMounted) setStatus('hidden');
             }, autoHideMs);
@@ -83,7 +83,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
         if (err.name === 'AbortError') return;
 
         if (isMounted && isSlow) {
-          setMessage('⚡ Backend server still waking up...');
+          setMessage('Still connecting. Please try again shortly.');
           hideTimer = setTimeout(() => {
             if (isMounted) setStatus('hidden');
           }, autoHideMs);
