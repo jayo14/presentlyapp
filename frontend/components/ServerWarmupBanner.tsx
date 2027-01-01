@@ -106,7 +106,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
     <div
       aria-live="polite"
       role="status"
-      className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 max-w-md transition-all duration-300 ease-in-out"
+      className="pointer-events-none fixed left-1/2 top-3 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-slate-200 bg-white/95 px-4 py-2 shadow-xl backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 transition-all duration-300 ease-in-out"
     >
       {status === 'warming' && (
         <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-500 border-t-transparent shrink-0" />
@@ -119,7 +119,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
       </p>
       <button
         onClick={() => setStatus('hidden')}
-        className="ml-auto text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 text-xs shrink-0"
+        className="pointer-events-auto ml-auto text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 text-xs shrink-0"
         aria-label="Dismiss banner"
       >
         ✕
