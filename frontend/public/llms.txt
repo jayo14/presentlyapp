@@ -1,25 +1,32 @@
 # Presently
 
-Location-aware lecture attendance management built for Nigerian universities. Lecturers open a geofenced session, students check in from their phone, and the server scores each check-in for authenticity using GPS, device, and network signals. Reduces proxy attendance and streamlines exam clearance without expensive hardware.
+> Presently is lecture attendance software for Nigerian universities. A lecturer opens a session for a course and venue, students check in from their own phones, and the server compares each phone's location with the venue before adding the student to the register. It needs no fingerprint scanner or other classroom hardware.
 
-## Core Features
+Key facts:
 
-- GPS-verified check-in with venue boundary enforcement
-- Anti-proxy security with device fingerprint and session integrity checks
-- Real-time notifications for students and lecturers
-- Compliance-ready attendance reports and exam eligibility
-- Department-wide analytics and clearance lists
+- Students join a session by QR code, 8-character code or link.
+- Check-ins can be accepted, marked late, flagged for the lecturer or refused.
+- A good check-in more than 15 minutes after the session opens is recorded as late.
+- Lecturers can mark a student by hand. Class reps can too while the session is open, but not for themselves.
+- Course attendance exports as PDF, Excel or CSV.
+- Presently makes proxy attendance harder but cannot rule it out, because some signals come from the student's phone.
+- Prices: free for one course. Lecturer Pro is ₦3,000 a month or ₦30,000 a year for unlimited courses. Campus plans are agreed with the institution.
 
-## Pages
+## Product
 
-- https://www.getpresently.com.ng/ — Homepage: GPS-verified attendance platform for Nigerian universities
-- https://www.getpresently.com.ng/features — Feature overview: GPS check-in, anti-proxy security, real-time alerts, compliance reports
-- https://www.getpresently.com.ng/how-it-works — Four-step workflow: lecturer creates session, students receive alerts, GPS check-in verification, reports and compliance
-- https://www.getpresently.com.ng/pricing — Pricing plans: Free Starter, ₦30,000/mo Lecturer Pro, ₦200,000 Department plan
-- https://www.getpresently.com.ng/documentation — Product documentation: onboarding, lecturer workflows, student check-in, reporting guides, FAQ, troubleshooting
-- https://www.getpresently.com.ng/blog — Blog: attendance tech, EdTech, and building for Nigerian universities
-- https://www.getpresently.com.ng/volunteers — Volunteer application: join Presently to build academic integrity infrastructure
-- https://www.getpresently.com.ng/privacy — Privacy policy
-- https://www.getpresently.com.ng/terms — Terms of service
-- https://www.getpresently.com.ng/check-in/:sessionCode — Public check-in page for students attending a specific session
-- https://www.getpresently.com.ng/accept-invite — Accept staff invitation to join an institution
+- [Home](https://www.getpresently.com.ng/): What Presently does, with common questions
+- [Features](https://www.getpresently.com.ng/features): How it reduces proxy attendance, tracks the 75% rule and exports reports
+- [How it works](https://www.getpresently.com.ng/how-it-works): The steps of a check-in and every possible result
+- [Pricing](https://www.getpresently.com.ng/pricing): Free, Lecturer Pro and Campus plans compared in naira
+
+## Help and company
+
+- [Documentation](https://www.getpresently.com.ng/documentation): Setup for lecturers, students and administrators, and troubleshooting
+- [About](https://www.getpresently.com.ng/about): Who started Presently and how to contact the team
+- [Blog](https://www.getpresently.com.ng/blog): Articles on attendance in Nigerian universities
+
+## Optional
+
+- [Volunteers](https://www.getpresently.com.ng/volunteers): Open volunteer roles
+- [Privacy policy](https://www.getpresently.com.ng/privacy): What data is collected and why
+- [Terms of service](https://www.getpresently.com.ng/terms): Rules for using Presently

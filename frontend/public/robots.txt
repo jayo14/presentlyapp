@@ -1,46 +1,23 @@
-# SEO: Crawl rules for search engines and AI retrieval bots.
-# Training crawlers (model trainers) are disallowed by default.
-# Toggle Allow for GPTBot, ClaudeBot, Google-Extended if you want your content used for AI training.
-
-# --- Search engine crawlers (indexing & retrieval) ---
+# Search engines, and AI assistants that fetch pages to answer a question.
+# Public pages are open. Private app areas are not useful in search.
+User-agent: *
 User-agent: Googlebot
-Allow: /
-Disallow: /dashboard/
-Disallow: /api/
-Disallow: /auth/
-Disallow: /billing/
-Disallow: /onboarding
-Disallow: /unauthorized
-
 User-agent: Bingbot
-Allow: /
-Disallow: /dashboard/
-Disallow: /api/
-Disallow: /auth/
-Disallow: /billing/
-Disallow: /onboarding
-Disallow: /unauthorized
-
-# --- AI search / retrieval bots (citation-ready answers) ---
+User-agent: Applebot
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
 User-agent: PerplexityBot
-Allow: /
-
 User-agent: Perplexity-User
-Allow: /
-
 User-agent: Claude-SearchBot
+User-agent: Claude-User
 Allow: /
+Disallow: /dashboard
+Disallow: /api/
+Disallow: /onboarding
 
-User-agent: Applebot-Extended
-Allow: /
-
-# --- AI model-training crawlers (disallowed by default) ---
+# AI model training. Blocked for now. To allow one, change its Disallow to Allow.
+# Google-Extended and Applebot-Extended only control training use.
+# Blocking them does not affect Google Search, AI Overviews or Siri results.
 User-agent: GPTBot
 Disallow: /
 
@@ -50,14 +27,7 @@ Disallow: /
 User-agent: Google-Extended
 Disallow: /
 
-# --- All other bots ---
-User-agent: *
+User-agent: Applebot-Extended
 Allow: /
-Disallow: /dashboard/
-Disallow: /api/
-Disallow: /auth/
-Disallow: /billing/
-Disallow: /onboarding
-Disallow: /unauthorized
 
 Sitemap: https://www.getpresently.com.ng/sitemap.xml
