@@ -1,5 +1,6 @@
 import json
 from django.shortcuts import get_object_or_404
+from billing.services import check_course_limit
 from utils.net import get_client_ip
 from utils.tenancy import TenantWriteMixin, admin_institution_id, course_institution_ids, guard_tenant_write, scope_courses, scope_for_admin, student_may_enroll
 from utils.uploads import InvalidImage, validate_image_upload
@@ -1749,17 +1750,27 @@ class CourseViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         """Auto-assign the lecturer if the user is a lecturer"""
         self.tenant_guard(serializer)
         if self.request.user.role == UserRole.LECTURER:
-            course = serializer.save(lecturer=self.request.user)
             from .models import CourseMembership
-            CourseMembership.objects.get_or_create(
-                course=course,
-                user=self.request.user,
-                role=CourseMembership.Role.LECTURER,
-                defaults={'is_active': True, 'assigned_by': self.request.user},
-            )
+            with transaction.atomic():
+                check_course_limit(self.request.user)
+                course = serializer.save(lecturer=self.request.user)
+                CourseMembership.objects.get_or_create(
+                    course=course,
+                    user=self.request.user,
+                    role=CourseMembership.Role.LECTURER,
+                    defaults={'is_active': True, 'assigned_by': self.request.user},
+                )
         else:
             serializer.save()
     
+    def perform_update(self, serializer):
+        user = self.request.user
+        reactivating = not serializer.instance.is_active and serializer.validated_data.get('is_active')
+        with transaction.atomic():
+            if user.role == UserRole.LECTURER and reactivating:
+                check_course_limit(user)
+            super().perform_update(serializer)
+
     @action(detail=True, methods=['get'])
     def enrolled_students(self, request, pk=None):
         """Get list of students enrolled in this course"""

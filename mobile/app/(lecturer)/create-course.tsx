@@ -67,8 +67,9 @@ export default function CreateCourseScreen() {
         pathname: '/(lecturer)/courses/create-success',
         params: { id: String(course.id), code: course.code, departments: selected.map((d) => d.name).join(', ') },
       });
-    } catch {
-      setError('Could not create the course. Check the details and try again.');
+    } catch (err: any) {
+      const limited = err?.response?.status === 402 && err.response.data?.error;
+      setError(limited || 'Could not create the course. Check the details and try again.');
     } finally {
       setBusy(false);
     }

@@ -15,18 +15,19 @@ from institutions.rbac import user_has_permission
 
 from .models import (
     Plan, BillingOwner, BillingOwnerType, Subscription,
-    SubscriptionStatus, Payment, PaymentStatus, DepartmentSeat,
+    SubscriptionStatus, DepartmentSeat,
 )
 from .serializers import (
     CheckoutRequestSerializer, CurrentPlanSerializer,
     DepartmentSeatSerializer,
 )
-from .services import get_active_subscription_for_user, transition_billing_owner
-from .paystack import initialize_transaction, verify_webhook_signature
-from .tasks import (
-    handle_charge_success_task, handle_subscription_disable_task,
-    handle_invoice_failed_task,
+from .services import (
+    get_active_subscription_for_user, record_successful_charge,
+    set_status_by_paystack_code, transition_billing_owner,
 )
+from .paystack import initialize_transaction, verify_webhook_signature
+
+CHECKOUT_CALLBACK_URL = f'{settings.FRONTEND_URL.rstrip("/")}/billing/callback'
 
 
 def _user_can_manage_department_billing(user, department):
@@ -50,7 +51,10 @@ def checkout_view(request):
     plan_code = serializer.validated_data['plan_code']
 
     try:
-        plan = Plan.objects.get(code=plan_code, is_active=True)
+        plan = Plan.objects.get(
+            code=plan_code, is_active=True, price_kobo__gt=0,
+            billing_owner_type=BillingOwnerType.SELF,
+        )
     except Plan.DoesNotExist:
         return Response({'error': 'Invalid plan code.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -62,7 +66,6 @@ def checkout_view(request):
             owner_user=user,
         )
 
-    callback_url = request.build_absolute_uri('/api/billing/checkout/callback/')
     metadata = {
         'plan_code': plan.code,
         'billing_owner_id': str(billing_owner.id),
@@ -73,7 +76,7 @@ def checkout_view(request):
         paystack_resp = initialize_transaction(
             email=user.email,
             amount_kobo=plan.price_kobo,
-            callback_url=callback_url,
+            callback_url=CHECKOUT_CALLBACK_URL,
             metadata=metadata,
         )
     except Exception as e:
@@ -103,11 +106,11 @@ def webhook_view(request):
     event_type = event.get('event')
 
     if event_type == 'charge.success':
-        handle_charge_success_task.delay(event)
+        record_successful_charge(event)
     elif event_type == 'subscription.disable':
-        handle_subscription_disable_task.delay(event)
+        set_status_by_paystack_code(event, SubscriptionStatus.CANCELED)
     elif event_type == 'invoice.payment_failed':
-        handle_invoice_failed_task.delay(event)
+        set_status_by_paystack_code(event, SubscriptionStatus.PAST_DUE)
 
     return Response({'status': 'ok'})
 
@@ -158,7 +161,7 @@ def department_subscribe_view(request, department_id):
 
     try:
         plan = Plan.objects.get(
-            code=plan_code, is_active=True,
+            code=plan_code, is_active=True, price_kobo__gt=0,
             billing_owner_type=BillingOwnerType.DEPARTMENT,
         )
     except Plan.DoesNotExist:
@@ -170,18 +173,6 @@ def department_subscribe_view(request, department_id):
             owner_department=department,
         )
 
-        now = timezone.now()
-        sub, _ = Subscription.objects.get_or_create(
-            billing_owner=billing_owner,
-            plan=plan,
-            status=SubscriptionStatus.ACTIVE,
-            defaults={
-                'current_period_start': now,
-                'current_period_end': now + timezone.timedelta(days=365),
-            },
-        )
-
-    callback_url = request.build_absolute_uri('/api/billing/checkout/callback/')
     metadata = {
         'plan_code': plan.code,
         'billing_owner_id': str(billing_owner.id),
@@ -192,7 +183,7 @@ def department_subscribe_view(request, department_id):
         paystack_resp = initialize_transaction(
             email=request.user.email,
             amount_kobo=plan.price_kobo,
-            callback_url=callback_url,
+            callback_url=CHECKOUT_CALLBACK_URL,
             metadata=metadata,
         )
     except Exception as e:
@@ -204,7 +195,6 @@ def department_subscribe_view(request, department_id):
     return Response({
         'authorization_url': paystack_resp['data']['authorization_url'],
         'reference': paystack_resp['data']['reference'],
-        'subscription_id': sub.id,
     })
 
 
