@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Lock, Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
-import { toast } from 'sonner';
 import { SEO } from '../SEO';
 import { staffApi } from '../../services/api/staff';
+import { AuthShell, Notice, PasswordField, Waiting, primary, textLink } from './AuthShell';
 
 type PageState = 'form' | 'loading' | 'success' | 'error';
 
@@ -16,8 +15,7 @@ export const AcceptInvitePage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [tried, setTried] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -35,20 +33,13 @@ export const AcceptInvitePage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (password.length < 8) {
-      toast.error('Password too short', { description: 'Password must be at least 8 characters.' });
-      return;
-    }
-    if (password !== confirmPassword) {
-      toast.error('Passwords do not match', { description: 'Please make sure both passwords are identical.' });
-      return;
-    }
+    setTried(true);
+    if (password.length < 8 || password !== confirmPassword) return;
 
     try {
       setPageState('loading');
       await staffApi.acceptInvitation({ token, password });
       setPageState('success');
-      toast.success('Invitation accepted!', { description: 'Your staff account is ready. Redirecting…' });
       setTimeout(() => navigate('/dashboard', { replace: true }), 2000);
     } catch (err: any) {
       const msg =
@@ -61,111 +52,31 @@ export const AcceptInvitePage: React.FC = () => {
     }
   };
 
+  const copy = {
+    form: { title: 'Join your team', intro: 'Set a password to open your Presently staff account.' },
+    loading: { title: 'One moment', intro: undefined },
+    success: { title: 'You are in', intro: undefined },
+    error: { title: 'This invitation did not work', intro: undefined },
+  }[pageState];
+
   return (
-    <div className="min-h-screen bg-background text-text flex flex-col items-center justify-center p-4">
+    <AuthShell title={copy.title} intro={copy.intro} photo="lecturer">
       <SEO title="Accept Staff Invitation | Presently" description="Accept your staff invitation and set a password to get started." />
-
-      <div className="w-full max-w-md">
-        {/* Logo / brand */}
-        <div className="mb-8 text-center">
-          <span className="font-headline text-3xl font-bold text-primary">Presently</span>
-          <p className="text-textMuted mt-1 text-sm">Staff Invitation</p>
-        </div>
-
-        <div className="skeuo-card p-6 md:p-8 shadow-2xl">
-          {pageState === 'loading' && (
-            <div className="flex flex-col items-center gap-4 py-8">
-              <Loader2 className="w-10 h-10 animate-spin text-primary" />
-              <p className="text-textMuted">Setting up your account…</p>
-            </div>
-          )}
-
-          {pageState === 'success' && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <CheckCircle2 className="w-12 h-12 text-green-500" />
-              <h2 className="font-headline text-2xl font-bold text-text">You're all set!</h2>
-              <p className="text-textMuted text-sm">Your staff account has been activated. Redirecting you to the dashboard…</p>
-            </div>
-          )}
-
-          {pageState === 'error' && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <XCircle className="w-12 h-12 text-red-500" />
-              <h2 className="font-headline text-2xl font-bold text-text">Invalid Invitation</h2>
-              <p className="text-sm text-red-500">{errorMessage}</p>
-              <p className="text-textMuted text-xs">Please contact your administrator for a new invitation link.</p>
-            </div>
-          )}
-
-          {pageState === 'form' && (
-            <>
-              <div className="mb-6 text-center">
-                <h1 className="font-headline text-2xl font-bold text-text mb-2">Accept Staff Invitation</h1>
-                <p className="text-textMuted text-sm">Set a password to activate your staff account.</p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-                {/* Password */}
-                <div>
-                  <label className="block text-sm font-bold text-text/80 mb-2 tracking-wide">Password</label>
-                  <div className="relative">
-                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted z-10" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-14 pl-11 pr-11 bg-surfaceLow border border-outline rounded-2xl text-text placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors z-10"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password */}
-                <div>
-                  <label className="block text-sm font-bold text-text/80 mb-2 tracking-wide">Confirm Password</label>
-                  <div className="relative">
-                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted z-10" />
-                    <input
-                      type={showConfirm ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      required
-                      minLength={8}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full h-14 pl-11 pr-11 bg-surfaceLow border border-outline rounded-2xl text-text placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm(!showConfirm)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors z-10"
-                      aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="skeuo-button-gold w-full h-14 text-lg font-bold flex items-center justify-center gap-2 mt-2"
-                >
-                  Activate Account
-                </button>
-              </form>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      {pageState === 'loading' && <Waiting>Setting up your account</Waiting>}
+      {pageState === 'success' && <Waiting>Taking you to your dashboard</Waiting>}
+      {pageState === 'error' && (
+        <>
+          <Notice>{errorMessage}</Notice>
+          <p className="text-lg leading-relaxed text-[#4A4637]">Ask your administrator to send a new one, or <a href="mailto:support@getpresently.com.ng" className={textLink}>email support</a>.</p>
+        </>
+      )}
+      {pageState === 'form' && (
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <PasswordField label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="Use at least 8 characters." error={tried && password.length < 8 ? 'Use at least 8 characters.' : undefined} />
+          <PasswordField label="Repeat password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} error={tried && password !== confirmPassword ? 'The two passwords do not match.' : undefined} />
+          <button type="submit" className={primary}>Open my account</button>
+        </form>
+      )}
+    </AuthShell>
   );
 };

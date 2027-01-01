@@ -3,11 +3,13 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { authApi } from '../../services/api/auth';
 import { toast } from 'sonner';
 import { getGoogleAuthRedirectUri } from '../../utils/authRedirect';
+import { SEO } from '../SEO';
+import { AuthShell, Notice, Waiting, primary } from './AuthShell';
 
 export const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [message, setMessage] = useState('Processing authentication...');
+  const [message, setMessage] = useState('Checking your Google account');
   const [errorMessage, setErrorMessage] = useState('');
   const processingStarted = useRef(false);
 
@@ -17,9 +19,7 @@ export const AuthCallback: React.FC = () => {
     const error = searchParams.get('error');
 
     if (error) {
-      setMessage(`Authentication error: ${error}`);
-      setErrorMessage(error);
-      toast.error('Authentication Failed', { description: error });
+      setErrorMessage(error === 'access_denied' ? 'Google sign-in was cancelled.' : `Google returned an error: ${error}`);
       setTimeout(() => navigate('/login', { replace: true }), 3000);
       return;
     }
@@ -28,21 +28,21 @@ export const AuthCallback: React.FC = () => {
       processingStarted.current = true;
       handleCallback(code);
     } else if (!code && !processingStarted.current) {
-      setMessage('No authentication code found. Redirecting...');
+      setMessage('Taking you back to sign in');
       setTimeout(() => navigate('/login', { replace: true }), 2000);
     }
   }, [location, navigate]);
 
   const handleCallback = async (code: string) => {
     try {
-      setMessage('Exchanging code for tokens...');
+      setMessage('Checking your Google account');
       
       const redirectUri = getGoogleAuthRedirectUri();
       
       // Set a timeout for the API call
       const timeoutPromise = new Promise((_, reject) => 
         setTimeout(
-          () => reject(new Error('Backend request timeout after 30 seconds. Please check if backend is running and configured correctly.')),
+          () => reject(new Error('This is taking too long. Please try again.')),
           30000
         )
       );
@@ -52,7 +52,7 @@ export const AuthCallback: React.FC = () => {
       const response = await Promise.race([callbackPromise, timeoutPromise]) as any;
 
       if (response && response.success) {
-        setMessage('Authentication successful! Redirecting...');
+        setMessage('Taking you to your account');
         toast.success('Login Successful', { description: 'Welcome back!' });
 
         // Check if user needs onboarding
@@ -91,44 +91,24 @@ export const AuthCallback: React.FC = () => {
                        err.message || 
                        'Failed to complete Google authentication';
       
-      setMessage(`Authentication failed: ${apiError}`);
       setErrorMessage(apiError);
-      toast.error('Login Failed', {
-        description: apiError,
-        duration: 5000
-      });
       
       console.error('[Google OAuth] Login failed, user can click Return to Login button');
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center px-4 text-text">
-      <div className="max-w-md w-full text-center">
-        <div className="inline-flex items-center justify-center">
-          <div className="relative w-16 h-16">
-            <div className="absolute inset-0 rounded-full border-2 border-[#FFD700] border-t-transparent animate-spin"></div>
-          </div>
-        </div>
-        <p className="mt-6 text-lg font-medium">{message}</p>
-        {errorMessage && (
-          <div className="mt-4 p-3 bg-red-900/30 border border-red-700 rounded text-red-300 text-sm">
-            <p className="font-semibold">Error Details:</p>
-            <p className="mt-1 break-words">{errorMessage}</p>
-            <p className="mt-3 text-xs text-textMuted">Check browser console for full logs</p>
-          </div>
-        )}
-        <p className="mt-2 text-sm text-textMuted">This should only take a moment...</p>
-        {errorMessage && (
-          <button
-            onClick={() => navigate('/login', { replace: true })}
-            className="mt-6 px-4 py-2 bg-[#FFD700] text-black rounded-lg font-medium hover:bg-yellow-400 transition"
-          >
-            Return to Login
-          </button>
-        )}
-      </div>
-    </div>
+    <AuthShell title={errorMessage ? 'We could not sign you in' : 'Signing you in'}>
+      <SEO title="Signing In | Presently" />
+      {errorMessage ? (
+        <>
+          <Notice>{errorMessage}</Notice>
+          <button type="button" onClick={() => navigate('/login', { replace: true })} className={primary}>Back to sign in</button>
+        </>
+      ) : (
+        <Waiting>{message}</Waiting>
+      )}
+    </AuthShell>
   );
 };
 
