@@ -1,23 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Share2, Settings, Bell, HelpCircle, LogOut, ChevronRight, Loader,
-  BookOpen, Calendar, PlusCircle, Edit, User, Mail, Phone, MapPin, Award, TrendingUp,
-  Clock, CheckCircle, Camera, FileText, Upload, Building2
+  Settings, Bell, HelpCircle, LogOut, ChevronRight, Loader, BookOpen, Calendar, Mail, Phone,
+  Building2, Layers, GraduationCap, Camera, FileText, Upload, Hash, Clock, TrendingUp, Award, Users,
 } from 'lucide-react';
 import { dashboardApi } from '../../services/api/dashboard';
-import { useNavigate } from 'react-router-dom';
 import { useCurrentUser, useLogout } from '../../hooks/useAuth';
 import { useAvatarUpload } from '../../hooks/useAvatarUpload';
 import { UserRole } from '../../types';
-import { Button } from '../Button';
-import { ResponsiveContainer } from '../layouts/ResponsiveContainer';
 import { SEO } from '../SEO';
-import { authApi } from '../../services/api/auth';
 import { toast } from 'sonner';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../services/api/queryClient';
 import { studentApi } from '../../services/api/student';
-import { Users } from 'lucide-react';
 
 interface ProfilePageProps {
   userRole?: UserRole;
@@ -25,93 +20,107 @@ interface ProfilePageProps {
   onLogout?: () => void;
 }
 
+const fontDisplay = "font-['Fraunces']";
+const card = 'rounded-[1.75rem] border border-outline bg-surface';
+const eyebrow = 'text-[12px] font-extrabold uppercase tracking-[0.1em] text-textMuted';
+
+const roleLabel = (role: UserRole) => {
+  switch (role) {
+    case UserRole.LECTURER:
+      return 'Lecturer';
+    case UserRole.STUDENT:
+      return 'Student';
+    default:
+      return String(role).replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  }
+};
+
+interface DetailRowProps {
+  icon: React.ElementType;
+  label: string;
+  value?: string | null;
+}
+
+const DetailRow: React.FC<DetailRowProps> = ({ icon: Icon, label, value }) => (
+  <div className="flex items-center gap-4 py-4">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-black/[0.05] dark:bg-white/[0.08]" aria-hidden="true">
+      <Icon size={19} />
+    </span>
+    <div className="min-w-0 flex-1">
+      <dt className={eyebrow}>{label}</dt>
+      <dd className={`truncate text-[15px] font-semibold ${value ? '' : 'text-textMuted'}`}>{value || 'Not added'}</dd>
+    </div>
+  </div>
+);
+
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   userRole: propUserRole,
   userName: propUserName,
-  onLogout: propOnLogout
+  onLogout: propOnLogout,
 }) => {
-  const navigate = useNavigate();
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const signatureInputRef = React.useRef<HTMLInputElement>(null);
   const { data: user, isLoading } = useCurrentUser();
   const logoutMutation = useLogout();
   const queryClient = useQueryClient();
   const { uploadAvatar, isUploading: uploadingAvatar } = useAvatarUpload();
-  const [showShareMenu, setShowShareMenu] = useState(false);
-  const signatureInputRef = React.useRef<HTMLInputElement>(null);
-  const [uploadingSignature, setUploadingSignature] = useState(false);
+  const [uploadingSignature, setUploadingSignature] = React.useState(false);
 
   const userName = user?.full_name || propUserName || 'User';
-  const userAvatar = user?.avatar_url;
-  const userEmail = user?.email || 'user@getpresently.com.ng';
-  const userInitials = userName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('') || 'U';
+  const userInitials =
+    userName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || 'U';
   const userRole = user?.role || propUserRole || UserRole.STUDENT;
-  const userRoleDisplay = userRole === UserRole.LECTURER
-    ? `Senior Lecturer - ${user?.department_name || 'Academic'}`
-    : user?.department_name || user?.department || 'Computer Science';
+  const isLecturer = userRole === UserRole.LECTURER;
+  const isStudent = userRole === UserRole.STUDENT;
 
-  const { data: studentSummary } = useQuery({
+  const { data: studentSummary, isLoading: studentLoading } = useQuery({
     queryKey: ['studentSummary', user?.id],
     queryFn: () => studentApi.getDashboard(),
-    enabled: userRole === UserRole.STUDENT && !!user?.id,
+    enabled: isStudent && !!user?.id,
   });
 
-  const { data: lecturerSummary } = useQuery({
+  const { data: lecturerSummary, isLoading: lecturerLoading } = useQuery({
     queryKey: ['lecturerSummary', user?.id],
     queryFn: () => dashboardApi.getLecturerSummary(),
-    enabled: userRole === UserRole.LECTURER && !!user?.id,
+    enabled: isLecturer && !!user?.id,
   });
 
-  const stats = userRole === UserRole.STUDENT ? {
-    activeCourses: studentSummary?.enrolled_courses?.length || user?.active_courses_count || 0,
-    totalSessions: studentSummary?.attendance_stats?.total_sessions || user?.total_sessions_count || 0,
-    attendanceRate: Math.round(studentSummary?.attendance_stats?.average_attendance || user?.attendance_rate || 0),
-    completedCourses: user?.completed_courses_count || 0
-  } : {
-    activeCourses: lecturerSummary?.data?.stats?.total_courses || user?.active_courses_count || 0,
-    totalSessions: lecturerSummary?.data?.stats?.active_sessions || user?.total_sessions_count || 0,
-    attendanceRate: lecturerSummary?.data?.stats?.todays_sessions || user?.attendance_rate || 0,
-    completedCourses: lecturerSummary?.data?.stats?.total_students || user?.completed_courses_count || 0
-  };
+  const statsLoading = (isStudent && studentLoading) || (isLecturer && lecturerLoading);
+  const lecturerStats = lecturerSummary?.data?.stats;
 
-  const statCards = userRole === UserRole.LECTURER 
+  const statCards = isLecturer
     ? [
-        { icon: BookOpen, val: stats.activeCourses, label: 'Courses', color: 'primary' },
-        { icon: Calendar, val: stats.totalSessions, label: 'Active Sessions', color: 'blue-500' },
-        { icon: Clock, val: stats.attendanceRate, label: "Today's Sessions", color: 'green-500' },
-        { icon: Users, val: stats.completedCourses, label: 'Total Students', color: 'purple-500' }
+        { icon: BookOpen, val: lecturerStats?.total_courses || user?.active_courses_count || 0, label: 'Courses' },
+        { icon: Calendar, val: lecturerStats?.active_sessions ?? 0, label: 'Active sessions' },
+        { icon: Clock, val: lecturerStats?.todays_sessions ?? 0, label: "Today's sessions" },
+        { icon: Users, val: lecturerStats?.total_students ?? 0, label: 'Students' },
       ]
     : [
-        { icon: BookOpen, val: stats.activeCourses, label: 'Active Courses', color: 'primary' },
-        { icon: Calendar, val: stats.totalSessions, label: 'Total Sessions', color: 'blue-500' },
-        { icon: TrendingUp, val: `${stats.attendanceRate}%`, label: 'Attendance', color: 'green-500' },
-        { icon: Award, val: stats.completedCourses, label: 'Completed', color: 'purple-500' }
+        { icon: BookOpen, val: studentSummary?.enrolled_courses?.length || user?.active_courses_count || 0, label: 'Active courses' },
+        { icon: Calendar, val: studentSummary?.attendance_stats?.total_sessions || user?.total_sessions_count || 0, label: 'Sessions' },
+        {
+          icon: TrendingUp,
+          val: `${Math.round(studentSummary?.attendance_stats?.average_attendance || user?.attendance_rate || 0)}%`,
+          label: 'Attendance',
+        },
+        { icon: Award, val: user?.completed_courses_count ?? 0, label: 'Completed' },
       ];
 
-  const handleAvatarUpdate = async () => {
-    await uploadAvatar();
-  };
+  const memberSince = user?.created_at
+    ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : null;
+  const affiliation = [user?.department_name, user?.college_name].filter(Boolean).join(' · ');
+  const phone = user?.phone || user?.phone_number;
 
   const handleLogout = () => {
     if (propOnLogout) {
       propOnLogout();
     } else {
       logoutMutation.mutate();
-    }
-  };
-
-  const handleShare = () => {
-    setShowShareMenu(!showShareMenu);
-    if (navigator.share) {
-      navigator.share({
-        title: 'My Presently Profile',
-        text: `Check out ${userName}'s profile on Presently`,
-        url: window.location.href,
-      }).catch(() => { });
     }
   };
 
@@ -129,325 +138,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       toast.error('Failed to upload signature');
     } finally {
       setUploadingSignature(false);
+      event.target.value = '';
     }
   };
 
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary" />
+      <div className="mx-auto flex h-64 max-w-3xl items-center justify-center">
+        <Loader className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  const mobileLayout = (
-    <div className="min-h-screen bg-surfaceLow pb-24">
-      {/* <div className="flex items-center justify-between p-4 border-b border-outline bg-surface/50 backdrop-blur-md sticky top-0 z-20">
-        <button 
-          onClick={() => navigate(-1)}
-          className="p-2 hover:bg-surfaceLow rounded-lg transition-colors"
-        >
-          <ArrowLeft size={24} className="text-text" />
-        </button>
-        <h1 className="font-headline text-xl font-bold text-text">Profile</h1>
-        <button 
-          onClick={handleShare}
-          className="p-2 hover:bg-surfaceLow rounded-full transition-colors"
-        >
-          <Share2 size={24} className="text-textMuted" />
-        </button>
-      </div> */}
-
-      <div className="flex flex-col items-center pt-8 pb-6 px-4">
-        <div className="relative w-32 h-32 rounded-full overflow-hidden border-2 border-primary mb-4 shadow-lg group">
-          {uploadingAvatar && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
-              <Loader className="w-8 h-8 animate-spin text-text" />
-            </div>
-          )}
-          {userAvatar ? (
-            <img
-              src={userAvatar}
-              alt="Profile"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-surface flex items-center justify-center text-text text-3xl font-bold">
-              {userInitials}
-            </div>
-          )}
-          <button
-            onClick={handleAvatarUpdate}
-            disabled={uploadingAvatar}
-            className="absolute bottom-1 right-3 bg-primary text-background p-2 rounded-full shadow-lg hover:bg-primary/90 transition-all hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed z-10"
-            aria-label="Update profile picture"
-          >
-            <Camera size={16} />
-          </button>
-        </div>
-
-        <h2 className="font-headline text-2xl font-bold text-text mb-2 text-center">
-          {userName}
-        </h2>
-        <p className="text-textMuted text-sm text-center">
-          {userRoleDisplay}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 px-4 mb-8">
-        {statCards.map((item, i) => (
-          <div key={i} className="bg-surface border border-outline rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-            <div className={`p-1.5 bg-${item.color}/10 rounded-lg w-fit mb-2`}>
-              <item.icon size={18} className={`text-${item.color}`} />
-            </div>
-            <span className="text-text text-3xl font-bold block mb-1">{item.val}</span>
-            <span className="text-textMuted text-xs">{item.label}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="px-4 mb-8">
-        <h3 className="font-headline text-text text-lg font-semibold mb-4">Contact Information</h3>
-        <div className="bg-surface rounded-2xl border border-outline p-4 space-y-3 shadow-sm">
-          {[
-            { icon: Mail, label: 'Email', val: userEmail },
-            { icon: Phone, label: 'Phone', val: user?.phone, hide: !user?.phone },
-            { icon: MapPin, label: 'Department', val: user?.department_name, hide: !user?.department_name },
-            { icon: Building2, label: 'College', val: user?.college_name, hide: !user?.college_name }
-          ].filter(i => !i.hide).map((item, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <item.icon size={18} className="text-primary" />
-              </div>
-              <div className="flex-1">
-                <p className="text-xs text-textMuted">{item.label}</p>
-                <p className="text-sm text-text font-medium">{item.val}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="px-4 mb-8">
-        <h3 className="font-headline text-text text-lg font-semibold mb-4">Account</h3>
-        <div className="space-y-3">
-          {[
-            { id: 'settings', icon: Settings, label: 'Settings', path: '/dashboard/settings' },
-            { id: 'notifications', icon: Bell, label: 'Notifications', path: '/dashboard/notifications' },
-            { id: 'help', icon: HelpCircle, label: 'Help & Support', path: 'mailto:support@getpresently.com.ng', isEmail: true }
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => item.isEmail ? window.location.href = item.path : navigate(item.path)}
-              className="w-full bg-surface border border-outline rounded-2xl p-4 flex items-center hover:bg-surfaceLow transition-colors shadow-sm"
-            >
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mr-4">
-                <item.icon size={22} className="text-primary" />
-              </div>
-              <span className="flex-1 text-text font-medium text-base text-left">
-                {item.label}
-              </span>
-              <ChevronRight size={20} className="text-textMuted" />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {userRole === UserRole.LECTURER && (
-        <div className="px-4 mb-8">
-          <h3 className="font-headline text-text text-lg font-semibold mb-4">Digital Signature</h3>
-          <div className="bg-surface rounded-2xl border border-outline p-6 flex flex-col items-center gap-4 shadow-sm">
-            <div className="w-full h-32 bg-surfaceLow border-outline border-dashed border rounded-xl flex items-center justify-center relative overflow-hidden group">
-              {user?.signature_url ? (
-                <img src={user.signature_url} alt="Digital Signature" className="max-h-full object-contain dark:invert transition-all" />
-              ) : (
-                <div className="text-center">
-                  <FileText size={32} className="text-textMuted mx-auto mb-2" />
-                  <p className="text-xs text-textMuted">No signature uploaded</p>
-                </div>
-              )}
-              {uploadingSignature && (
-                <div className="absolute inset-0 bg-surface/60 backdrop-blur-sm flex items-center justify-center z-10">
-                  <Loader className="w-8 h-8 animate-spin text-primary" />
-                </div>
-              )}
-            </div>
-            <input type="file" ref={signatureInputRef} className="hidden" accept="image/*" onChange={handleSignatureUpload} />
-            <Button variant="secondary" className="w-full" onClick={() => signatureInputRef.current?.click()} disabled={uploadingSignature}>
-              <Upload size={18} className="mr-2" />
-              {user?.signature_url ? 'Update Signature' : 'Upload Signature'}
-            </Button>
-            <p className="text-[10px] text-textMuted text-center px-4">
-              Used for validating and signing attendance reports.
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="px-4">
-        <button
-          onClick={handleLogout}
-          disabled={logoutMutation.isPending}
-          className="w-full bg-red-500/10 border border-red-500/20 rounded-2xl py-4 flex items-center justify-center hover:bg-red-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm"
-        >
-          <LogOut size={20} className="text-red-500 mr-2 group-hover:scale-110 transition-transform" />
-          <span className="text-red-500 font-semibold text-base">
-            {logoutMutation.isPending ? 'Logging out...' : 'Logout'}
-          </span>
-        </button>
-      </div>
-    </div>
-  );
-
-  const desktopLayout = (
-    <div className="max-w-3xl mx-auto min-h-screen pb-24 md:pb-8 animate-in fade-in duration-500 px-4 md:px-0">
-      {/* <div className="flex items-center justify-between mb-8 pt-4">
-        <button onClick={() => navigate(-1)} className="p-2 hover:bg-surface rounded-lg transition-colors text-text">
-          <ArrowLeft size={24} />
-        </button>
-        <h1 className="font-headline text-2xl font-bold text-text">Profile</h1>
-        <button onClick={handleShare} className="p-2 hover:bg-surface rounded-full transition-colors text-textMuted">
-          <Share2 size={24} />
-        </button>
-      </div> */}
-
-      <div className="relative mb-12 flex flex-col items-center">
-        <div className="relative w-40 h-40 rounded-full overflow-hidden border-4 border-primary shadow-xl group">
-          {uploadingAvatar && (
-            <div className="absolute inset-0 bg-surface/60 backdrop-blur-sm flex items-center justify-center z-10">
-              <Loader className="w-10 h-10 animate-spin text-primary" />
-            </div>
-          )}
-          {userAvatar ? (
-            <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-surface flex items-center justify-center text-text text-4xl font-bold">
-              {userInitials}
-            </div>
-          )}
-          <button
-            onClick={handleAvatarUpdate}
-            disabled={uploadingAvatar}
-            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white"
-          >
-            <Camera size={32} />
-          </button>
-        </div>
-
-        <div className="text-center mt-6">
-          <h2 className="font-headline text-3xl font-bold text-text mb-2">{userName}</h2>
-          <p className="text-textMuted text-lg mb-3">{userRoleDisplay}</p>
-          <span className="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary uppercase tracking-wider">
-            {userRole.replace('_', ' ')}
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
-        {statCards.map((item, i) => (
-          <div key={i} className="bg-surface border border-outline rounded-2xl p-6 flex flex-col items-center shadow-sm hover:shadow-md transition-all hover:scale-[1.02]">
-            <div className={`bg-${item.color}/10 p-2.5 rounded-xl mb-3`}>
-              <item.icon size={24} className={`text-${item.color}`} />
-            </div>
-            <span className="text-text text-3xl font-bold mb-1">{item.val}</span>
-            <span className="text-textMuted text-sm text-center font-medium">{item.label}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-        <div className="bg-surface border border-outline rounded-3xl p-8 shadow-sm h-full">
-          <h3 className="font-headline text-text text-xl font-bold mb-6">Information</h3>
-          <div className="space-y-6">
-            {[
-              { icon: Mail, label: 'Email Address', val: userEmail },
-              { icon: Phone, label: 'Phone Number', val: user?.phone, hide: !user?.phone },
-              { icon: MapPin, label: 'Main Department', val: user?.department_name, hide: !user?.department_name },
-              { icon: Building2, label: 'Current College', val: user?.college_name, hide: !user?.college_name }
-            ].filter(i => !i.hide).map((item, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <item.icon size={20} className="text-primary" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-textMuted uppercase tracking-tight">{item.label}</p>
-                  <p className="text-text font-semibold">{item.val}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-surface border border-outline rounded-3xl p-8 shadow-sm h-full flex flex-col">
-          <h3 className="font-headline text-text text-xl font-bold mb-6">Account</h3>
-          <div className="space-y-4 flex-1">
-            {[
-              { id: 'settings', icon: Settings, label: 'Settings', path: '/dashboard/settings' },
-              { id: 'notifs', icon: Bell, label: 'Notifications', path: '/dashboard/notifications', badge: 3 },
-              { id: 'help', icon: HelpCircle, label: 'Support', path: 'mailto:support@getpresently.com.ng', isEmail: true }
-            ].map((action) => (
-              <button
-                key={action.id}
-                onClick={() => action.isEmail ? window.location.href = action.path : navigate(action.path)}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl hover:bg-surfaceLow transition-all border border-transparent hover:border-outline group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-surfaceLow flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <action.icon size={18} className="text-primary" />
-                </div>
-                <span className="text-text font-bold flex-1 text-left">{action.label}</span>
-                {action.badge && (
-                  <span className="bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full mr-2">
-                    {action.badge}
-                  </span>
-                )}
-                <ChevronRight size={16} className="text-textMuted group-hover:text-primary" />
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={handleLogout}
-            disabled={logoutMutation.isPending}
-            className="mt-8 w-full py-4 rounded-2xl border border-red-500/20 bg-red-500/5 text-red-500 font-bold hover:bg-red-500/10 transition-all flex items-center justify-center gap-2 group"
-          >
-            <LogOut size={18} className="group-hover:translate-x-1 transition-transform" />
-            Logout Account
-          </button>
-        </div>
-      </div>
-
-      {userRole === UserRole.LECTURER && (
-        <div className="bg-surface border border-outline rounded-3xl p-8 shadow-sm mb-12">
-          <div className="flex flex-col md:flex-row gap-8 items-center">
-            <div className="flex-1">
-              <h3 className="font-headline text-text text-xl font-bold mb-3">Digital Signature</h3>
-              <p className="text-textMuted text-sm mb-6 max-w-sm">
-                Used to authenticate attendance records. Recommended: PNG with transparent background.
-              </p>
-              <Button variant="outline" onClick={() => signatureInputRef.current?.click()} disabled={uploadingSignature}>
-                <Upload size={18} className="mr-2" />
-                Change Signature
-              </Button>
-            </div>
-            <div className="w-full md:w-80 h-40 bg-surfaceLow border-outline border-dashed border-2 rounded-2xl flex items-center justify-center relative overflow-hidden">
-              {user?.signature_url ? (
-                <img src={user.signature_url} alt="Signature Preview" className="max-h-[80%] object-contain dark:invert transition-all" />
-              ) : (
-                <div className="text-center opacity-40">
-                  <FileText size={40} className="mx-auto mb-2" />
-                  <p className="text-xs font-bold">No Signature</p>
-                </div>
-              )}
-              {uploadingSignature && (
-                <div className="absolute inset-0 bg-surface/80 backdrop-blur-md flex items-center justify-center z-10 transition-all">
-                  <Loader className="w-8 h-8 animate-spin text-primary" />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const links = [
+    { id: 'settings', icon: Settings, label: 'Settings', to: '/dashboard/settings' },
+    { id: 'notifications', icon: Bell, label: 'Notifications', to: '/dashboard/notifications' },
+  ];
 
   return (
     <>
@@ -455,9 +161,161 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         title={`${userName} | Profile | Presently`}
         description={`View ${userName}'s profile, courses, and attendance statistics on Presently`}
       />
-      <ResponsiveContainer mobileChildren={mobileLayout}>
-        {desktopLayout}
-      </ResponsiveContainer>
+      <div className="mx-auto w-full max-w-[1080px] animate-in fade-in px-4 pb-28 pt-4 duration-500 md:px-6 md:pb-10">
+        <div className="h-28 rounded-[2rem] bg-primary sm:h-40" aria-hidden="true" />
+
+        <header className="-mt-14 flex flex-col gap-5 px-2 sm:-mt-16 sm:px-8 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <div className="relative h-28 w-28 shrink-0 sm:h-36 sm:w-36">
+              <div className="h-full w-full overflow-hidden rounded-full bg-surface ring-8 ring-background">
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt={`${userName}'s profile photo`} className="h-full w-full object-cover" />
+                ) : (
+                  <div className={`${fontDisplay} flex h-full w-full items-center justify-center text-4xl font-semibold`}>
+                    {userInitials}
+                  </div>
+                )}
+                {uploadingAvatar && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50">
+                    <Loader className="h-8 w-8 animate-spin text-white" />
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => uploadAvatar()}
+                disabled={uploadingAvatar}
+                aria-label="Update profile picture"
+                className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full bg-text text-background shadow-lg ring-4 ring-background transition hover:scale-105 disabled:opacity-50"
+              >
+                <Camera size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="min-w-0 sm:pt-[4.75rem]">
+              <h1 className={`${fontDisplay} text-[34px] font-semibold leading-[1.05] tracking-[-0.02em] sm:text-[44px]`}>{userName}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-text px-3 py-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-background">
+                  {roleLabel(userRole)}
+                </span>
+                {affiliation && <span className="text-[14px] font-medium text-textMuted">{affiliation}</span>}
+              </div>
+            </div>
+          </div>
+
+          <Link
+            to="/dashboard/settings"
+            className="inline-flex h-12 items-center justify-center gap-2 self-start rounded-full border border-outline px-6 text-[15px] font-bold transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08] md:mt-[4.75rem]"
+          >
+            <Settings size={17} aria-hidden="true" />
+            Edit in settings
+          </Link>
+        </header>
+
+        <section aria-label="Statistics" className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {statCards.map((item) => (
+            <div key={item.label} className={`${card} p-5`}>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
+                <item.icon size={19} />
+              </span>
+              <p className={`${fontDisplay} mt-5 text-[40px] font-semibold leading-none tracking-[-0.02em]`}>
+                {statsLoading ? <span className="inline-block h-9 w-14 animate-pulse rounded-lg bg-black/[0.08] dark:bg-white/[0.12]" aria-label="Loading" /> : item.val}
+              </p>
+              <p className="mt-2 text-[13px] font-semibold text-textMuted">{item.label}</p>
+            </div>
+          ))}
+        </section>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <section aria-labelledby="details-heading" className={`${card} p-6 sm:p-8`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 id="details-heading" className={`${fontDisplay} text-[26px] font-semibold tracking-[-0.01em]`}>Details</h2>
+              {memberSince && <p className="text-[13px] text-textMuted">Member since {memberSince}</p>}
+            </div>
+            <dl className="mt-2 divide-y divide-outline">
+              <DetailRow icon={Mail} label="Email" value={user?.email} />
+              <DetailRow icon={Phone} label="Phone" value={phone} />
+              <DetailRow icon={Building2} label="Institution" value={user?.institution_name} />
+              <DetailRow icon={Layers} label="Faculty" value={user?.college_name} />
+              <DetailRow icon={GraduationCap} label="Department" value={user?.department_name} />
+              {isStudent && <DetailRow icon={Hash} label="Matriculation number" value={user?.matric_number} />}
+              {isStudent && <DetailRow icon={Award} label="Level" value={user?.level} />}
+              {isLecturer && <DetailRow icon={Hash} label="Staff ID" value={user?.staff_id} />}
+            </dl>
+          </section>
+
+          <div className="space-y-6">
+            <section aria-label="Shortcuts" className={`${card} p-3`}>
+              {links.map((item) => (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  className="group flex items-center gap-4 rounded-2xl p-3 transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground" aria-hidden="true">
+                    <item.icon size={19} />
+                  </span>
+                  <span className="flex-1 text-[15px] font-bold">{item.label}</span>
+                  <ChevronRight size={18} className="text-textMuted transition group-hover:translate-x-0.5" aria-hidden="true" />
+                </Link>
+              ))}
+              <a
+                href="mailto:support@getpresently.com.ng"
+                className="group flex items-center gap-4 rounded-2xl p-3 transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground" aria-hidden="true">
+                  <HelpCircle size={19} />
+                </span>
+                <span className="flex-1 text-[15px] font-bold">Help and support</span>
+                <ChevronRight size={18} className="text-textMuted transition group-hover:translate-x-0.5" aria-hidden="true" />
+              </a>
+            </section>
+
+            {isLecturer && (
+              <section aria-labelledby="signature-heading" className={`${card} p-6`}>
+                <h2 id="signature-heading" className={`${fontDisplay} text-[22px] font-semibold tracking-[-0.01em]`}>Digital signature</h2>
+                <p className="mt-1 text-[13px] text-textMuted">Used for validating and signing attendance reports.</p>
+                <div className="relative mt-4 flex h-32 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-outline bg-black/[0.03] dark:bg-white/[0.05]">
+                  {user?.signature_url ? (
+                    <img src={user.signature_url} alt="Your digital signature" className="max-h-[80%] object-contain dark:invert" />
+                  ) : (
+                    <div className="text-center text-textMuted">
+                      <FileText size={30} className="mx-auto mb-1.5" aria-hidden="true" />
+                      <p className="text-[13px] font-semibold">No signature uploaded</p>
+                    </div>
+                  )}
+                  {uploadingSignature && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-surface/70 backdrop-blur-sm">
+                      <Loader className="h-7 w-7 animate-spin text-primary" />
+                    </div>
+                  )}
+                </div>
+                <input type="file" ref={signatureInputRef} className="hidden" accept="image/*" onChange={handleSignatureUpload} aria-label="Upload signature image" />
+                <button
+                  type="button"
+                  onClick={() => signatureInputRef.current?.click()}
+                  disabled={uploadingSignature}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-outline text-[15px] font-bold transition hover:bg-black/[0.05] disabled:opacity-50 dark:hover:bg-white/[0.08]"
+                >
+                  <Upload size={17} aria-hidden="true" />
+                  {user?.signature_url ? 'Change signature' : 'Upload signature'}
+                </button>
+                <p className="mt-3 text-center text-[12px] text-textMuted">A PNG with a transparent background works best.</p>
+              </section>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={logoutMutation.isPending}
+              className="group inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border border-red-500/30 text-[15px] font-bold text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+            >
+              <LogOut size={18} className="transition group-hover:translate-x-0.5" aria-hidden="true" />
+              {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
+            </button>
+          </div>
+        </div>
+      </div>
     </>
   );
 };

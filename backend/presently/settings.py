@@ -47,6 +47,7 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r'^health/?$', r'^api/health/?$']
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
@@ -66,6 +67,7 @@ PRODUCTION_HOSTS = [
     # Legacy Render hostnames, still used by the mobile app and keep-alive until DNS cutover is complete
     'presentlyapp-alpha.onrender.com',
     'presentlyapp-2.onrender.com',
+    'presentlyapp.pxxl.pro',
 ]
 _render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if _render_host:
@@ -159,12 +161,19 @@ WSGI_APPLICATION = 'presently.wsgi.application'
 
 
 
+def _redis_url(cert_reqs='none'):
+    url = os.environ.get('REDIS_URL', '')
+    if url.startswith('rediss://') and 'ssl_cert_reqs' not in url:
+        url += ('&' if '?' in url else '?') + f'ssl_cert_reqs={cert_reqs}'
+    return url
+
+
 # Redis Cache Configuration
 if os.environ.get('REDIS_URL'):
     CACHES = {
         "default": {
             "BACKEND": "django_redis.cache.RedisCache",
-            "LOCATION": os.environ.get('REDIS_URL'),
+            "LOCATION": _redis_url(),
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
                 "IGNORE_EXCEPTIONS": True,
@@ -358,6 +367,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://getpresently.com.ng",
     "https://www.getpresently.com.ng",
     "https://api.getpresently.com.ng",
+    "https://presentlyapp.pxxl.pro",
     *_csv_env('CSRF_TRUSTED_ORIGINS', default=''),
 ]
 if DEBUG:
@@ -476,7 +486,7 @@ EMAIL_SUBJECT_PREFIX = '[Presently] '
 
 # Frontend URL for password reset links
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'https://getpresently.com.ng')
-BACKEND_URL = os.environ.get('BACKEND_URL', 'https://presentlyapp-alpha.onrender.com')
+BACKEND_URL = os.environ.get('BACKEND_URL', 'https://presentlyapp.pxxl.pro')
 SUPPORT_URL = os.environ.get('SUPPORT_URL', f'{FRONTEND_URL}/support')
 PRIVACY_URL = os.environ.get('PRIVACY_URL', f'{FRONTEND_URL}/privacy')
 INSTITUTION_URL = os.environ.get('INSTITUTION_URL', FRONTEND_URL)
@@ -501,8 +511,8 @@ GOOGLE_AUTH_CALLBACK_URL = f"{FRONTEND_URL}/auth/callback"
 # Celery Configuration for async tasks
 # In development without Redis, use threading for async task execution
 if os.environ.get('REDIS_URL'):
-    CELERY_BROKER_URL = os.environ.get('REDIS_URL')
-    CELERY_RESULT_BACKEND = os.environ.get('REDIS_URL')
+    CELERY_BROKER_URL = _redis_url('CERT_NONE')
+    CELERY_RESULT_BACKEND = _redis_url('CERT_NONE')
 else:
     # For local development without Redis, use threading backend
     # This allows tasks to run asynchronously without blocking the main request

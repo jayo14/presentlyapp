@@ -1,0 +1,47 @@
+[build]
+baseDirectory = "backend"
+installCommand = "pip install -r requirements.txt"
+buildCommand = "python manage.py collectstatic --noinput"
+startCommand = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
+
+[blueprint]
+name = "presentlyapp"
+
+[blueprint.env]
+DEBUG = "False"
+ALLOWED_HOSTS = "presentlyapp.pxxl.pro,api.getpresently.com.ng,getpresently.com.ng,www.getpresently.com.ng"
+CSRF_TRUSTED_ORIGINS = "https://presentlyapp.pxxl.pro,https://api.getpresently.com.ng"
+CORS_ALLOW_ALL_ORIGINS = "False"
+FRONTEND_URL = "https://getpresently.com.ng"
+BACKEND_URL = "https://presentlyapp.pxxl.pro"
+ADMIN_URL = "django-admin/"
+
+# PostgreSQL is Supabase (external). DATABASE_URL is set manually in Pxxl
+# env on both services to the Supabase session-pooler URI (port 5432);
+# the direct db.<ref>.supabase.co host is IPv6-only and unreachable here.
+# Do not add DATABASE_URL back to this blueprint.
+
+[blueprint.databases.cache]
+engine = "redis"
+
+[blueprint.services.web]
+name = "presentlyapp"
+repo = "github.com/jayo14/presentlyapp"
+branch = "main"
+root = "backend"
+install = "pip install -r requirements.txt"
+build = "python manage.py collectstatic --noinput"
+start = "sh entrypoint.sh gunicorn presently.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 200 --worker-tmp-dir /dev/shm --keep-alive 5"
+port = 8000
+suffix = "pxxl.pro"
+env = { REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "web" }
+
+[blueprint.services.worker]
+name = "presentlyapp-worker"
+repo = "github.com/jayo14/presentlyapp"
+branch = "main"
+root = "backend"
+install = "pip install -r requirements.txt"
+start = "celery -A presently worker --loglevel=info"
+private = true
+env = { REDIS_URL = "${{ cache.DATABASE_URL }}", SERVICE_ROLE = "worker" }

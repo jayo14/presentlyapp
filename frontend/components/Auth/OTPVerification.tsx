@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SEO } from '../SEO';
 import { useVerifyEmailOTP, useResendEmailVerification } from '../../hooks/useAuth';
-import { Haptics } from '@capacitor/haptics';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { AuthShell, Field, Notice, primary, textLink } from './AuthShell';
 
 export const OTPVerification: React.FC = () => {
@@ -37,7 +37,7 @@ export const OTPVerification: React.FC = () => {
     setOtp(newOtp);
 
     try {
-      if (typeof Haptics !== 'undefined') Haptics.impact({ style: 'light' });
+      if (typeof Haptics !== 'undefined') Haptics.impact({ style: ImpactStyle.Light });
     } catch {
       // Haptics not available
     }

@@ -88,8 +88,9 @@ export const CreateSessionPage: React.FC = () => {
         if (user?.institution && !selectedInstitution) {
             setSelectedInstitution(user.institution);
             if (user.college) setSelectedCollege(user.college);
-            if (user.department) {
-                setSelectedDepartments([user.department]);
+            const departmentId = Number(user.department);
+            if (user.department && Number.isFinite(departmentId)) {
+                setSelectedDepartments([departmentId]);
                 setIsHierarchyExpanded(false);
             }
         }

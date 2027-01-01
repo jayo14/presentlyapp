@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => {
           drop_console: true,
           drop_debugger: true,
           passes: 3,
-          ecma: 2022,
+          ecma: 2020,
         },
         mangle: true,
         format: {

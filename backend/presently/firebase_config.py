@@ -1,3 +1,4 @@
+import base64
 import os
 import json
 import logging
@@ -16,6 +17,11 @@ _INVALID_JSON_ESCAPE_RE = re.compile(r'\\(?!["\\/bfnrtu])')
 def _sanitize_service_account_json(raw_json: str) -> str:
     """Normalize common env-var formatting artifacts before JSON parsing."""
     cleaned = (raw_json or '').strip()
+    if cleaned and not cleaned.startswith('{'):
+        try:
+            cleaned = base64.b64decode(cleaned).decode()
+        except Exception:
+            pass
 
     # Remove surrounding quotes that may be injected by host dashboards.
     if (cleaned.startswith('"') and cleaned.endswith('"')) or (

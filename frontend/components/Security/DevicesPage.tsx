@@ -273,7 +273,7 @@ export const DevicesPage: React.FC = () => {
                   >
                     <div className="flex items-start gap-6">
                       <div className="w-20 h-20 rounded-3xl bg-primary/5 flex items-center justify-center text-primary group-hover:scale-110 group-hover:bg-primary/10 transition-all duration-500 border border-outline group-hover:border-primary/20">
-                        {React.cloneElement(getDeviceIcon(device.device_name) as React.ReactElement, { size: 36 })}
+                        {React.cloneElement(getDeviceIcon(device.device_name) as React.ReactElement<{ size?: number }>, { size: 36 })}
                       </div>
 
                       <div className="flex-1">

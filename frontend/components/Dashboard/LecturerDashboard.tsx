@@ -16,7 +16,6 @@ import {
   CircleNotch,
   ChartBar
 } from '@phosphor-icons/react';
-import { Session } from '../../types';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
 import { courseApi, sessionApi, AttendanceSession } from '../../services/api/attendance';
 import { venueApi } from '../../services/api/venues';
@@ -51,7 +50,7 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({ userName, 
   // Preserved State Hooks
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
-  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [selectedSession, setSelectedSession] = useState<AttendanceSession | null>(null);
   const { modalProps: deleteModalProps } = useModalAccessibility(isDeleteModalOpen, () => setIsDeleteModalOpen(false));
   const [courseAnalytics, setCourseAnalytics] = useState<CourseAttendanceAnalytics | null>(null);
   const [error, setError] = useState<string | null>(null);

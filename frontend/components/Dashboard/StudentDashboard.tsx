@@ -281,10 +281,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ userName, vi
                             <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-start text-xs">
                                 <div className="flex items-center gap-1.5 line-clamp-1">
-                                {['present', 'late', 'flagged'].includes(activity.status.toLowerCase()) ? (
+                                {['present', 'late', 'flagged'].includes((activity.status ?? '').toLowerCase()) ? (
                                     <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border ${
-                                    activity.status.toLowerCase() === 'present' ? 'text-emerald-500 bg-emerald-500/5 border-emerald-500/10' :
-                                    activity.status.toLowerCase() === 'late' ? 'text-amber-500 bg-amber-500/5 border-amber-500/10' :
+                                    (activity.status ?? '').toLowerCase() === 'present' ? 'text-emerald-500 bg-emerald-500/5 border-emerald-500/10' :
+                                    (activity.status ?? '').toLowerCase() === 'late' ? 'text-amber-500 bg-amber-500/5 border-amber-500/10' :
                                     'text-blue-500 bg-blue-500/5 border-blue-500/10'
                                     }`}>
                                     {activity.status}
@@ -329,7 +329,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ userName, vi
       <CourseRegistrationDialog
         isOpen={isRegistrationOpen}
         onClose={() => setIsRegistrationOpen(false)}
-        onSuccess={refetch}
+        onSuccess={() => { void refetch(); }}
       />
     </>
   );
