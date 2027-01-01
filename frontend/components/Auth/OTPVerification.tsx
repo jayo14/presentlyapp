@@ -1,19 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, ClipboardPaste, Loader2 } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SEO } from '../SEO';
 import { useVerifyEmailOTP, useResendEmailVerification } from '../../hooks/useAuth';
 import { Haptics } from '@capacitor/haptics';
+import { AuthShell, Field, Notice, primary, textLink } from './AuthShell';
 
 export const OTPVerification: React.FC = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const email = searchParams.get('email') || '';
-  const phone = searchParams.get('phone') || '';
+  const [emailEntry, setEmailEntry] = useState('');
 
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [countdown, setCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
+  const [tried, setTried] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const verifyMutation = useVerifyEmailOTP();
@@ -91,7 +92,9 @@ export const OTPVerification: React.FC = () => {
     }
   };
 
-  const handleVerify = () => {
+  const handleVerify = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
     const otpCode = otp.join('');
     if (otpCode.length === 6 && email) {
       verifyMutation.mutate({ email, otp: otpCode });
@@ -111,121 +114,63 @@ export const OTPVerification: React.FC = () => {
 
   const isOtpComplete = otp.every(d => d !== '');
 
-  const formatPhoneDisplay = (phoneNum: string) => {
-    if (!phoneNum) return '';
-    const cleaned = phoneNum.replace(/\D/g, '');
-    const last2 = cleaned.slice(-2);
-    return `+1 (555) *** ***${last2}`;
-  };
+  const aside = <Link to="/login" className={textLink}>Back to sign in</Link>;
 
-  const formatCountdown = () => {
-    const minutes = Math.floor(countdown / 60);
-    const seconds = countdown % 60;
-    return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}`;
-  };
+  if (!email) {
+    return (
+      <AuthShell title="Verify your email" intro="Enter the email you signed up with, then the code we sent you." aside={aside}>
+        <SEO title="OTP Verification | Presently" />
+        <form onSubmit={(e) => { e.preventDefault(); setSearchParams({ email: emailEntry.trim() }, { replace: true }); }} className="space-y-5">
+          <Field label="Email" type="email" autoComplete="email" required value={emailEntry} onChange={(e) => setEmailEntry(e.target.value)} />
+          <button type="submit" className={primary}>Continue</button>
+        </form>
+      </AuthShell>
+    );
+  }
+
+  const incomplete = tried && !isOtpComplete;
 
   return (
-    <div className="min-h-screen bg-background text-text flex flex-col items-center justify-center p-4 relative">
+    <AuthShell title="Enter your code" intro={<>We sent 6 digits to <strong className="break-words text-[#1B1811]">{email}</strong>.</>} aside={aside}>
       <SEO title="OTP Verification | Presently" />
-
-      <button
-        onClick={() => navigate(-1)}
-        className="absolute top-6 left-6 text-textMuted hover:text-text transition-colors"
-        aria-label="Go back"
-      >
-        <ArrowLeft size={20} />
-      </button>
-
-      <div className="w-full max-w-md skeuo-card p-6 md:p-8 shadow-xl">
-        {/* Header */}
-        <div className="mb-10 text-center">
-          <h1 className="font-headline text-4xl font-bold text-text mb-4">
-            Verify your {email ? 'email' : 'phone number'}
-          </h1>
-          <p className="text-textMuted mb-2">Enter the 6-digit code we sent to</p>
-          <p className="text-primary font-medium">{email || formatPhoneDisplay(phone)}</p>
-        </div>
-
-        {/* OTP Inputs */}
-        <div className="flex flex-wrap gap-2 justify-center mb-4" onPaste={handlePaste}>
-          {otp.map((digit, index) => (
-            <input
-              key={index}
-              ref={(el) => (inputRefs.current[index] = el)}
-              type="text"
-              inputMode="numeric"
-              maxLength={1}
-              value={digit}
-              onChange={(e) => handleChange(index, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(index, e)}
-              className={[
-                'w-11 h-12 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-bold',
-                'bg-surfaceLow border text-text rounded-xl',
-                'transition-all focus:outline-none focus:ring-2 focus:ring-primary',
-                digit ? 'border-primary' : 'border-outline focus:border-primary',
-              ].join(' ')}
-              aria-label={`OTP digit ${index + 1}`}
-            />
-          ))}
-        </div>
-
-        <div className="flex justify-center mb-8">
-          <button
-            type="button"
-            onClick={handlePasteFromClipboard}
-            className="skeuo-button h-10 px-4 inline-flex items-center gap-2"
-          >
-            <ClipboardPaste size={16} />
-            Paste code
-          </button>
-        </div>
-
-        {/* Timer */}
-        <div className="flex items-center justify-center gap-4 mb-8">
-          {!canResend ? (
-            <div className="flex items-center gap-2 text-textMuted text-sm">
-              <div className="w-8 h-8 rounded-full border-outline border shadow-sm flex items-center justify-center text-xs font-bold text-primary">
-                {formatCountdown()}
-              </div>
-              <span>Resend code in {formatCountdown()}s</span>
-            </div>
-          ) : (
-            <button
-              onClick={handleResend}
-              disabled={resendMutation.isPending}
-              className="text-primary font-medium hover:underline disabled:opacity-50 flex items-center gap-2"
-            >
-              {resendMutation.isPending && <Loader2 size={16} className="animate-spin" />}
-              Resend Code
-            </button>
-          )}
-        </div>
-
-        {/* Error Display */}
-        {verifyMutation.isError && (
-          <div className="p-3 bg-red-100 dark:bg-red-950/40 border border-red-500 rounded-lg mb-4">
-            <p className="text-sm text-red-700 dark:text-red-300 text-center">
-              Invalid code. Please try again.
-            </p>
+      {verifyMutation.isError && <Notice>That code did not work. Check the digits or ask for a new one.</Notice>}
+      {resendMutation.isError && <Notice>We could not send a new code. Please try again.</Notice>}
+      <form onSubmit={handleVerify}>
+        <fieldset>
+          <legend className="sr-only">6-digit code</legend>
+          <div className="grid grid-cols-6 gap-2 sm:gap-3" onPaste={handlePaste}>
+            {otp.map((digit, index) => (
+              <input
+                key={index}
+                ref={(el) => { inputRefs.current[index] = el; }}
+                type="text"
+                inputMode="numeric"
+                autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                maxLength={1}
+                value={digit}
+                onChange={(e) => handleChange(index, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(index, e)}
+                className={`h-16 w-full !min-w-0 rounded-2xl border bg-white text-center text-2xl font-bold text-[#1B1811] outline-none transition-shadow focus:border-[#1B1811] focus:ring-4 focus:ring-[#F9C406]/40 ${incomplete && !digit ? 'border-[#B91C1C]' : digit ? 'border-[#1B1811]' : 'border-[#8C8570]'}`}
+                aria-label={`OTP digit ${index + 1}`}
+              />
+            ))}
           </div>
-        )}
-
-        {/* Verify Button */}
-        <button
-          onClick={handleVerify}
-          disabled={!isOtpComplete || verifyMutation.isPending}
-          className="skeuo-button-gold w-full h-14 text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          {verifyMutation.isPending ? (
-            <>
-              <Loader2 size={20} className="animate-spin" />
-              <span>Verifying...</span>
-            </>
-          ) : (
-            'Verify Code'
-          )}
+        </fieldset>
+        {incomplete && <p role="alert" className="mt-3 text-sm text-[#B91C1C]">Enter all 6 digits.</p>}
+        <button type="submit" disabled={verifyMutation.isPending} className={`${primary} mt-6`}>
+          {verifyMutation.isPending ? <><Loader2 size={20} className="animate-spin" />Checking</> : 'Verify email'}
         </button>
+      </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[15px] text-[#4A4637]">
+        <button type="button" onClick={handlePasteFromClipboard} className={textLink}>Paste code</button>
+        {canResend ? (
+          <button type="button" onClick={handleResend} disabled={resendMutation.isPending} className={textLink}>
+            {resendMutation.isPending ? 'Sending' : 'Send a new code'}
+          </button>
+        ) : (
+          <span>New code in {countdown}s</span>
+        )}
       </div>
-    </div>
+    </AuthShell>
   );
 };

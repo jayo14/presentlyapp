@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Logo } from '../Logo';
-import { Mail, ArrowLeft, ExternalLink, HelpCircle, CheckCircle, Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ExternalLink, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCurrentUser, useSendVerificationOTP } from '../../hooks/useAuth';
 import { toast } from 'sonner';
+import { SEO } from '../SEO';
+import { AuthShell, primary, secondary, textLink } from './AuthShell';
 
 const VERIFICATION_POLL_INTERVAL = 10000;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -73,102 +74,25 @@ export const EmailVerificationSent: React.FC = () => {
     date ? date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-text flex items-center justify-center p-4 relative">
-      <button
-        onClick={() => navigate(-1)}
-        className="absolute top-8 left-8 flex items-center gap-2 text-textMuted hover:text-text transition-colors"
-        aria-label="Go back"
-      >
-        <ArrowLeft size={18} /> Back
-      </button>
-
-      <div className="w-full max-w-2xl">
-        <div className="mb-8 text-center flex flex-col items-center">
-          <Logo className="justify-center mb-8 text-2xl" />
-
-          <div className="mb-6 p-6 rounded-full bg-[#FFD700]/10">
-            <Mail size={48} color="#FFD700" />
-          </div>
-
-          <h2 className="font-headline text-2xl font-bold text-text mb-3">Verify your Email</h2>
-          <p className="text-[#a1a1aa] text-base leading-relaxed max-w-xl mb-4">
-            We've sent a verification link to your university email address.
-            Please click the link to confirm your account and access Presently.
-          </p>
-          <p className="text-[#FFD700] font-semibold text-lg">{user?.email}</p>
-        </div>
-
-        <div className="bg-[#18181b] border border-[#27272a] p-6 md:p-8 rounded-2xl shadow-lg">
-          <div className="flex flex-col gap-4">
-            {/* Primary Action */}
-            {emailProvider ? (
-              <button
-                onClick={() => window.open(emailProvider.url, '_blank')}
-                className="w-full h-12 bg-[#FFD700] text-[#09090b] rounded-full font-bold flex items-center justify-center gap-2 hover:bg-[#FFE44D] transition-all"
-              >
-                <Mail size={18} />
-                Open {emailProvider.name}
-                <ExternalLink size={16} />
-              </button>
-            ) : (
-              <div className="w-full h-12 bg-[#FFD700]/50 text-[#09090b] rounded-full font-bold flex items-center justify-center gap-2 cursor-not-allowed opacity-60">
-                <Mail size={18} />
-                Check Inbox
-              </div>
-            )}
-
-            {/* Resend */}
-            <button
-              onClick={handleResend}
-              disabled={resendCooldown > 0 || sendVerificationMutation.isPending}
-              className="w-full h-12 bg-[#27272a] border border-[#3f3f46] text-text rounded-full font-medium flex items-center justify-center gap-2 hover:bg-[#3f3f46] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {sendVerificationMutation.isPending ? (
-                <Loader2 size={18} className="animate-spin" />
-              ) : sendVerificationMutation.isSuccess && resendCooldown === 0 ? (
-                <>
-                  <CheckCircle size={18} />
-                  Email Sent!
-                </>
-              ) : resendCooldown > 0 ? (
-                `Resend Email (${resendCooldown}s)`
-              ) : (
-                'Resend Verification Email'
-              )}
-            </button>
-
-            {lastSentTime && (
-              <p className="text-[#a1a1aa] text-sm text-center">
-                Last sent: {formatLastSentTime(lastSentTime)}
-              </p>
-            )}
-
-            {isPolling && (
-              <div className="flex items-center justify-center gap-2 text-[#a1a1aa] text-sm pt-2">
-                <Loader2 size={16} className="animate-spin" />
-                <span>Checking verification status...</span>
-              </div>
-            )}
-
-            <div className="pt-4 border-t border-[#27272a]">
-              <div className="flex items-center justify-center gap-2 text-[#a1a1aa] text-sm">
-                <HelpCircle size={16} />
-                <span>Having trouble?</span>
-                <button
-                  onClick={() => (window.location.href = 'mailto:support@getpresently.com.ng')}
-                  className="text-[#FFD700] font-medium hover:underline"
-                >
-                  Contact Support
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p className="mt-6 text-center text-[#a1a1aa] text-sm">
-          Didn't receive the email? Check your spam folder or try resending.
-        </p>
+    <AuthShell
+      title="Check your email"
+      intro={<>We sent a 6-digit code to {user?.email ? <strong className="break-words text-[#1B1811]">{user.email}</strong> : 'your email address'}. Look in spam too.</>}
+      aside={<Link to="/login" className={textLink}>Back to sign in</Link>}
+    >
+      <SEO title="Verify Your Email | Presently" />
+      <div className="space-y-3">
+        <Link to={`/otp-verification${user?.email ? `?email=${encodeURIComponent(user.email)}` : ''}`} className={primary}>Enter the code</Link>
+        {emailProvider && (
+          <a href={emailProvider.url} target="_blank" rel="noopener noreferrer" className={secondary}>Open {emailProvider.name}<ExternalLink size={17} /></a>
+        )}
+        {user?.email && (
+          <button type="button" onClick={handleResend} disabled={resendCooldown > 0 || sendVerificationMutation.isPending} className={secondary}>
+            {sendVerificationMutation.isPending ? <><Loader2 size={18} className="animate-spin" />Sending</> : resendCooldown > 0 ? `Send again in ${resendCooldown}s` : 'Send again'}
+          </button>
+        )}
       </div>
-    </div>
+      {lastSentTime && <p className="mt-4 text-sm text-[#6B6657]">Last sent at {formatLastSentTime(lastSentTime)}</p>}
+      <p className="mt-6 text-[15px] text-[#4A4637]">Need help? <a href="mailto:support@getpresently.com.ng" className={textLink}>Email support</a></p>
+    </AuthShell>
   );
 };
