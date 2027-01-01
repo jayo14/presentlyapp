@@ -18,10 +18,10 @@ export const TagBadge: React.FC<TagBadgeProps> = ({ tag, active = false }) => {
     <Link
       to={target}
       className={[
-        'inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition-all duration-300',
+        'inline-flex items-center rounded-full border px-4 text-sm font-medium transition-colors',
         active
-          ? 'border-primary bg-primary text-on-primary-fixed shadow-lg shadow-primary/20'
-          : 'border-outline/20 text-textMuted hover:border-primary/50 hover:text-primary hover:bg-primary/5',
+          ? 'border-text bg-text text-background'
+          : 'border-outline text-textMuted hover:border-text hover:text-text',
       ].join(' ')}
     >
       {tag.name}

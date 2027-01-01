@@ -25,8 +25,8 @@ export const RelatedPosts: React.FC<RelatedPostsProps> = ({ currentSlug, tags })
   if (!posts.length) return null;
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {posts.map((post) => (
+    <div className="grid gap-5 md:grid-cols-2">
+      {posts.slice(0, 2).map((post) => (
         <PostCard key={post.slug} post={post} />
       ))}
     </div>

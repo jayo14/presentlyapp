@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import { subscribeToNewsletter } from '../../src/lib/blog';
+import { mainAction } from '../PublicPage';
 
 interface NewsletterSignupProps {
   source: string;
@@ -36,49 +37,28 @@ export const NewsletterSignup: React.FC<NewsletterSignupProps> = ({ source }) =>
   };
 
   return (
-    <div className="rounded-2xl sm:rounded-[2.5rem] lg:rounded-[3rem] border border-outline/10 bg-surface/30 backdrop-blur-2xl p-6 sm:p-12 md:p-16 lg:p-20 relative overflow-hidden group">
-      {/* Decorative Premium Blobs */}
-      <div className="pointer-events-none absolute -right-20 sm:-right-16 -top-20 sm:-top-16 h-[300px] sm:h-[400px] w-[300px] sm:w-[400px] rounded-full bg-primary/20 blur-[80px] sm:blur-[100px] transition-transform duration-1000 group-hover:scale-110" />
-      <div className="pointer-events-none absolute -left-20 sm:-left-16 -bottom-20 sm:-bottom-16 h-[300px] sm:h-[400px] w-[300px] sm:w-[400px] rounded-full bg-primary/10 blur-[80px] sm:blur-[100px] transition-transform duration-1000 group-hover:scale-110" />
-      
-      <div className="relative z-10 max-w-3xl mx-auto text-center">
-        <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] text-primary mb-6 sm:mb-8 border border-primary/20">
-          Exclusive Insights
-        </span>
-        <h3 className="font-headline text-3xl sm:text-5xl lg:text-6xl font-black text-text tracking-tight mb-6 sm:mb-8 leading-[1.1]">
-          Stay ahead of the <span className="text-primary italic">curve</span>
-        </h3>
-        <p className="text-base sm:text-lg lg:text-xl text-textMuted leading-relaxed mb-8 sm:mb-12 max-w-2xl mx-auto">
-          Weekly deep-dives on EdTech trends, university modernization, and building resilient digital systems in Nigeria.
-        </p>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:gap-4 sm:flex-row max-w-xl mx-auto items-stretch">
-          <div className="flex-1 relative">
-            <label htmlFor="newsletter-email" className="sr-only">
-              Enter your professional email to subscribe
-            </label>
-            <input
-              id="newsletter-email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Your professional email"
-              aria-label="Enter your professional email address to subscribe"
-              className="w-full h-12 sm:h-16 rounded-xl sm:rounded-2xl border border-outline/20 bg-surface/60 px-4 sm:px-6 text-sm sm:text-base text-text placeholder:text-textMuted transition-all focus:border-primary/50 focus:ring-4 focus:ring-primary/10 focus:outline-none backdrop-blur-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            aria-label="Subscribe to newsletter"
-            className="h-12 sm:h-16 rounded-xl sm:rounded-2xl bg-primary px-6 sm:px-10 text-sm sm:text-base font-black text-background hover:opacity-90 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 shadow-lg sm:shadow-2xl shadow-primary/30 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
-          >
-            {success ? "You're subscribed!" : loading ? 'Joining...' : 'Subscribe Now'}
+    <div className="grid items-end gap-6 border-t border-outline pt-12 md:grid-cols-2 md:gap-12">
+      <div>
+        <h2 className="font-headline text-2xl font-bold text-text md:text-3xl">Get new guides by email</h2>
+        <p className="mt-3 leading-relaxed text-textMuted">We will email you when there is a new guide for lecturers.</p>
+      </div>
+      <div>
+        <form onSubmit={handleSubmit} className="flex gap-3">
+          <label htmlFor="newsletter-email" className="sr-only">Email address</label>
+          <input
+            id="newsletter-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Your email"
+            className="h-12 w-full min-w-0 flex-1 rounded-full border border-outline bg-surface px-5 text-base text-text placeholder:text-textMuted focus:outline focus:outline-2 focus:outline-text"
+          />
+          <button type="submit" disabled={loading} className={`${mainAction} shrink-0 disabled:cursor-not-allowed disabled:opacity-70`}>
+            {loading ? 'Joining...' : 'Subscribe'}
           </button>
         </form>
-
-        {success && <p className="mt-6 sm:mt-8 text-xs sm:text-sm font-black text-primary animate-bounce">Verification link sent! Check your inbox 🎉</p>}
-        {error && <p className="mt-6 sm:mt-8 text-xs sm:text-sm font-black text-red-500">{error}</p>}
+        <p role="status" className="mt-3 text-sm text-text empty:hidden">{success ? 'You are subscribed.' : error}</p>
       </div>
     </div>
   );
