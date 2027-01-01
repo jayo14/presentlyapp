@@ -48,3 +48,13 @@ c187c3bf2d099cefe3f302ef125bf07626de4fec:backend/institutions/test_auth_rate_lim
 c187c3bf2d099cefe3f302ef125bf07626de4fec:backend/institutions/test_auth_rate_limit.py:generic-api-key:187
 e96ab376f6d6bf6488171d7d447b9093a5630031:backend/presently/settings.py:generic-api-key:288
 edd9c25858613f70c868fb4b4cdbd16a10499a9e:services/supabase/client.ts:jwt:33
+# Reviewed 2027-01-01: test passwords and a service worker cache name.
+3a415ccecb0331d1d76694c535856d81a265c92b:backend/institutions/test_security_hardening.py:generic-api-key:190
+3a415ccecb0331d1d76694c535856d81a265c92b:backend/institutions/test_security_hardening.py:generic-api-key:210
+3a415ccecb0331d1d76694c535856d81a265c92b:backend/institutions/test_security_hardening.py:generic-api-key:214
+885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:140
+885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:152
+885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:155
+885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:166
+885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:171
+c710bec8b993cb7322d2f9d9af26ce8133663391:frontend/public/service-worker.js:generic-api-key:3
