@@ -11,14 +11,13 @@ interface LandingHeaderProps {
 }
 
 export const LandingHeader: React.FC<LandingHeaderProps> = ({
-  onGetStarted = () => { },
-  onLogin = () => { }
+  onGetStarted,
+  onLogin,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeAnchor, setActiveAnchor] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
   const navigate = useNavigate();
-  const { pathname, hash } = useLocation();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -30,65 +29,23 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
   }, []);
 
   const navItems = [
-    { label: 'Solutions', to: '/#solutions', anchorId: 'solutions', match: { pathname: '/', hash: '#solutions' } },
-    { label: 'Pricing', to: '/#pricing', anchorId: 'pricing', match: { pathname: '/', hash: '#pricing' } },
-    { label: 'Blog', to: '/blog', match: { pathname: '/blog' } },
-    { label: 'Documentation', to: '/documentation', match: { pathname: '/documentation' } },
-    { label: 'Volunteers', to: '/volunteers', match: { pathname: '/volunteers' } },
+    { label: 'Features', to: '/features' },
+    { label: 'How it works', to: '/how-it-works' },
+    { label: 'Pricing', to: '/pricing' },
+    { label: 'Blog', to: '/blog' },
+    { label: 'Documentation', to: '/documentation' },
   ];
 
-  useEffect(() => {
-    if (pathname !== '/') {
-      setActiveAnchor('');
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visibleSections = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-
-        if (visibleSections.length > 0) {
-          setActiveAnchor(visibleSections[0].target.id);
-        }
-      },
-      {
-        rootMargin: '-40% 0px -45% 0px',
-        threshold: [0.2, 0.4, 0.6, 0.8],
-      }
-    );
-
-    const sectionIds = navItems
-      .filter((item) => item.anchorId)
-      .map((item) => item.anchorId as string);
-
-    sectionIds.forEach((id) => {
-      const section = document.getElementById(id);
-      if (section) observer.observe(section);
-    });
-
-    return () => observer.disconnect();
-  }, [pathname]);
-
-  const isActive = (item: (typeof navItems)[number]) => {
-    if (item.anchorId && pathname === '/') {
-      return activeAnchor === item.anchorId || hash === `#${item.anchorId}`;
-    }
-    if (item.match.hash) {
-      return pathname === item.match.pathname && hash === item.match.hash;
-    }
-    return pathname === item.match.pathname;
-  };
+  const isActive = (item: (typeof navItems)[number]) => pathname === item.to || pathname.startsWith(`${item.to}/`);
 
   const handleGetStarted = () => {
     setIsMenuOpen(false);
-    onGetStarted();
+    onGetStarted ? onGetStarted() : navigate('/register');
   };
 
   const handleLogin = () => {
     setIsMenuOpen(false);
-    onLogin();
+    onLogin ? onLogin() : navigate('/login');
   };
 
   const glassHeaderStyle: React.CSSProperties = {
@@ -125,9 +82,9 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
       style={glassHeaderStyle}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center">
-        <div className="cursor-pointer" onClick={() => navigate('/')}>
+        <Link to="/" aria-label="Presently home">
           <Logo className="h-7 w-auto sm:h-8" />
-        </div>
+        </Link>
 
         {/* Desktop Navigation */}
         <div className="hidden md:flex items-center gap-4 lg:gap-8 text-sm font-medium text-textMuted">

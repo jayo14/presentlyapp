@@ -1,5 +1,5 @@
 import React from 'react';
-import { Languages, Share2, Twitter, Linkedin, Github } from 'lucide-react';
+import { Languages, Share2, Twitter } from 'lucide-react';
 import { Logo } from './Logo';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,66 +42,45 @@ export const LandingFooter: React.FC = () => {
               marginBottom: '2rem',
             }}
           >
-            GPS-verified real-time attendance system optimizing institutional flow and precision.
+            Lecture attendance for Nigerian universities, checked against the venue.
           </p>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <a 
-              href="https://twitter.com" 
+              href="https://x.com/PresentlyNG" 
               target="_blank" 
               rel="noopener noreferrer"
-              aria-label="Follow us on Twitter"
-              title="Follow us on Twitter"
+              aria-label="Presently on X"
+              title="Presently on X"
               className="p-2 rounded-full border border-outline/20 text-[var(--on-surface-variant)] hover:text-primary hover:bg-surfaceHigh transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Twitter size={18} />
-            </a>
-            <a 
-              href="https://linkedin.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              aria-label="Connect with us on LinkedIn"
-              title="Connect with us on LinkedIn"
-              className="p-2 rounded-full border border-outline/20 text-[var(--on-surface-variant)] hover:text-primary hover:bg-surfaceHigh transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Linkedin size={18} />
-            </a>
-            <a 
-              href="https://github.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              aria-label="View our code on GitHub"
-              title="View our code on GitHub"
-              className="p-2 rounded-full border border-outline/20 text-[var(--on-surface-variant)] hover:text-primary hover:bg-surfaceHigh transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Github size={18} />
             </a>
           </div>
         </div>
 
         <div>
-          <h4 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Product</h4>
+          <h2 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Product</h2>
           <ul className="space-y-3">
-            <li><Link to="#solutions" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Solutions</Link></li>
-            <li><Link to="#pricing" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Pricing</Link></li>
-            <li><Link to="/#mobileapp" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Download App</Link></li>
+            <li><Link to="/features" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Features</Link></li>
+            <li><Link to="/how-it-works" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">How it works</Link></li>
+            <li><Link to="/pricing" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Pricing</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Resources</h4>
+          <h2 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Resources</h2>
           <ul className="space-y-3">
             <li><Link to="/documentation" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Documentation</Link></li>
             <li><Link to="/volunteers" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Volunteers</Link></li>
             <li><Link to="/blog" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Blog</Link></li>
-            <li><Link to="/documentation" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Help Center</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Company</h4>
+          <h2 className="font-headline font-medium mb-4" style={{ color: 'var(--on-surface)' }}>Company</h2>
           <ul className="space-y-3">
-            <li><Link to="/#campus" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">About Us</Link></li>
-            <li><Link to="/#pricing" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Contact</Link></li>
+            <li><Link to="/about" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">About</Link></li>
+            <li><Link to="/about#contact" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Contact</Link></li>
             <li><Link to="/privacy" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Privacy Policy</Link></li>
             <li><Link to="/terms" className="text-sm text-[var(--on-surface-variant)] hover:text-primary transition-colors">Terms of Service</Link></li>
           </ul>

@@ -20,41 +20,39 @@ export const Footer: React.FC = () => {
 
         {/* Product Column */}
         <div>
-          <h4 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
+          <h2 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
             Platform
-          </h4>
+          </h2>
           <ul className="space-y-2.5">
-            <li><a href="#product" className="hover:text-sungold transition-colors">Session Launcher</a></li>
-            <li><a href="#product" className="hover:text-sungold transition-colors">Student Mobile Pass</a></li>
-            <li><a href="#how-it-works" className="hover:text-sungold transition-colors">How It Works</a></li>
-            <li><a href="#pricing" className="hover:text-sungold transition-colors">Pricing Plans</a></li>
-            <li><a href="#faq" className="hover:text-sungold transition-colors">Campus FAQ</a></li>
+            <li><a href="/features" className="hover:text-sungold transition-colors">Features</a></li>
+            <li><a href="/how-it-works" className="hover:text-sungold transition-colors">How It Works</a></li>
+            <li><a href="/pricing" className="hover:text-sungold transition-colors">Pricing Plans</a></li>
+            <li><a href="/#faq" className="hover:text-sungold transition-colors">Campus FAQ</a></li>
           </ul>
         </div>
 
         {/* Academic Column */}
         <div>
-          <h4 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
+          <h2 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
             Institutions
-          </h4>
+          </h2>
           <ul className="space-y-2.5">
-            <li><a href="#lasustech-story" className="hover:text-sungold transition-colors">LASUSTECH Origins</a></li>
-            <li><a href="#institutions" className="hover:text-sungold transition-colors">Department Pilots</a></li>
-            <li><a href="#institutions" className="hover:text-sungold transition-colors">Exam 75% Clearance</a></li>
-            <li><a href="#demo-cta" className="hover:text-sungold transition-colors">Request Campus Demo</a></li>
+            <li><a href="/about" className="hover:text-sungold transition-colors">About Presently</a></li>
+            <li><a href="/features#exam-clearance" className="hover:text-sungold transition-colors">75% attendance rule</a></li>
+            <li><a href="mailto:support@getpresently.com.ng?subject=Campus%20demo%20request" className="hover:text-sungold transition-colors">Request Campus Demo</a></li>
             <li><a href="/login" className="hover:text-sungold transition-colors">Lecturer Sign In</a></li>
           </ul>
         </div>
 
         {/* Governance & Contact */}
         <div>
-          <h4 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
+          <h2 className="font-bold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider text-[11px] mb-4">
             Privacy & Trust
-          </h4>
+          </h2>
           <ul className="space-y-2.5">
             <li><a href="/privacy" className="hover:text-sungold transition-colors">Student Privacy Notice</a></li>
             <li><a href="/terms" className="hover:text-sungold transition-colors">Terms of Service</a></li>
-            <li><a href="#faq" className="hover:text-sungold transition-colors">Technical Limitations</a></li>
+            <li><a href="/features#proxy-attendance" className="hover:text-sungold transition-colors">Technical Limitations</a></li>
             <li><a href="mailto:support@getpresently.com.ng" className="hover:text-sungold transition-colors">support@getpresently.com.ng</a></li>
           </ul>
         </div>
