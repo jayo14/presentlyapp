@@ -10,7 +10,7 @@ Key facts:
 - Lecturers can mark a student by hand. Class reps can too while the session is open, but not for themselves.
 - Course attendance exports as PDF, Excel or CSV.
 - Presently makes proxy attendance harder but cannot rule it out, because some signals come from the student's phone.
-- Prices: free for one course. Lecturer Pro is ₦3,000 a month or ₦30,000 a year for unlimited courses. Campus plans are agreed with the institution.
+- Prices: free for one course. Lecturer Pro is ₦3,000 a month for unlimited courses. Department plans are ₦200,000 a year for 10 lecturers, ₦450,000 for 25 and ₦800,000 for 50. Students are never charged.
 
 ## Product
 
@@ -18,6 +18,20 @@ Key facts:
 - [Features](https://www.getpresently.com.ng/features): How it reduces proxy attendance, tracks the 75% rule and exports reports
 - [How it works](https://www.getpresently.com.ng/how-it-works): The steps of a check-in and every possible result
 - [Pricing](https://www.getpresently.com.ng/pricing): Free, Lecturer Pro and Campus plans compared in naira
+
+## Who it is for
+
+- [For lecturers](https://www.getpresently.com.ng/for-lecturers): How a session runs, prices and limits
+- [For departments](https://www.getpresently.com.ng/for-departments): Lecturer seats, prices and records
+- [For class reps](https://www.getpresently.com.ng/for-class-reps): What a rep can and cannot do
+
+## Comparisons
+
+- [Lecture attendance tools in Nigeria](https://www.getpresently.com.ng/compare/lecture-attendance-nigeria): What each option suits and who pays, written by Presently
+- [Paper register](https://www.getpresently.com.ng/alternatives/paper-register): Paper and Presently compared
+- [Attenova](https://www.getpresently.com.ng/alternatives/attenova): Attenova and Presently compared
+- [Zentor](https://www.getpresently.com.ng/alternatives/zentor): Zentor and Presently compared
+- [Ueno](https://www.getpresently.com.ng/alternatives/ueno): Ueno and Presently compared
 
 ## Help and company
 
