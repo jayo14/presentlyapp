@@ -7,6 +7,10 @@ Key facts:
 - Students join a session by QR code, 8-character code or link.
 - Check-ins can be accepted, marked late, flagged for the lecturer or refused.
 - A good check-in more than 15 minutes after the session opens is recorded as late.
+- Nobody has to install an app. Students never pay.
+- A lecturer can add a missing hall by standing in it, so one lecturer can start without a campus setup.
+- Flagged check-ins show a reason, and the lecturer marks each one present or absent. One phone used for two students is flagged.
+- A student with Presently already open can scan without signal. The check-in is sent within 24 hours of class and the lecturer approves it.
 - Lecturers can mark a student by hand. Class reps can too while the session is open, but not for themselves.
 - Course attendance exports as PDF, Excel or CSV.
 - Presently makes proxy attendance harder but cannot rule it out, because some signals come from the student's phone.

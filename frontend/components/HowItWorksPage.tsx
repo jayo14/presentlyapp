@@ -5,7 +5,7 @@ import { DataTable, PublicPage, Section, mainAction, textLink } from './PublicPa
 import { SEO } from './SEO';
 
 const STEPS: Array<[string, string]> = [
-  ['The lecturer opens a session', 'Choose the course, the venue and how long check-in stays open. Location checking is on by default, using the boundary your administrator set for that hall.'],
+  ['The lecturer opens a session', 'Choose the course, the venue and how long check-in stays open. Location checking is on by default, using the boundary saved for that hall. If the hall is missing, stand in it and add it.'],
   ['The class gets a code', 'Show the QR code, read out the 8-character code or share the link. Students can also get a notification when the session opens.'],
   ['Each student checks in', 'The student signs in on their phone and allows location access. Presently takes several readings and sends them to the server.'],
   ['The server decides', 'It confirms that the session is open and the student is registered for the course, then scores the location, device and network signals.'],

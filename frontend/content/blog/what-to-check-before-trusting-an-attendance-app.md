@@ -50,7 +50,7 @@ Ask:
 - Are manual entries kept apart from normal ones?
 - Does it work with no internet at all?
 
-**Our answer:** you can mark any student by hand, and a class rep can help while the session is open. Manual entries are stored as manual. Offline use is our weak point. A check-in made without signal can wait on the phone, but it only counts if it is sent before the session closes. Other tools are stronger here, and we say which in our [comparison](/compare/lecture-attendance-nigeria).
+**Our answer:** you can mark any student by hand, and a class rep can help while the session is open. Manual entries are stored as manual. A student with Presently already open can scan without signal. The check-in is sent when the signal returns, up to 24 hours after class, and you approve it before it counts. Some tools prepare a whole week of classes for offline use, which we do not.
 
 ## 5. What does it admit it cannot do?
 
@@ -69,7 +69,7 @@ If a provider says cheating is impossible, ask how they know. Each method has a 
 
 A tool that needs a signed agreement may still be the right one for a whole university. But for your own course, you want to find out this week.
 
-**Our answer:** a lecturer can open an account and run one course free. Your university and hall must already be listed. If they are not, we or your administrator have to add them first.
+**Our answer:** a lecturer can open an account and run one course free. Your university must be on Presently. If your hall is missing, you add it by standing in it.
 
 ## Try it before you announce it
 

@@ -13,7 +13,7 @@ const STEPS: Array<[string, string]> = [
 ];
 
 const FAQ: FaqItem[] = [
-  { q: 'Do I need permission from my university?', a: 'You do not need approval to open a lecturer account. Your university and lecture hall must already be listed, because only administrators can add halls. If yours is missing, email support@getpresently.com.ng. Also check whether your department has its own rule on attendance records.' },
+  { q: 'Do I need permission from my university?', a: 'You do not need approval to open a lecturer account. Your university must be on Presently, so email support@getpresently.com.ng if it is missing. If your hall is missing, stand in it and add it yourself. Also check whether your department has its own rule on attendance records.' },
   { q: 'Do my students have to pay?', a: 'No. Students are never charged. You or your school pay, and one course is free.' },
   { q: 'Do my students need to install anything?', a: 'No. The link opens in the phone’s browser. They do need a Presently account and must be registered for your course.' },
   { q: 'What happens when I have a second course?', a: 'The free plan is for one course. Lecturer Pro is ₦3,000 a month and covers unlimited courses, with analytics and exports.' },
@@ -49,7 +49,7 @@ export const LecturersPage: React.FC = () => (
 
       <Section
         title="When it is time for exams"
-        answer="Presently adds up each student’s attendance through the semester and shows who is below 75%. With Lecturer Pro you can export the course as PDF, Excel or CSV for the department. Late and flagged check-ins do not count as present in the export, so settle those first by marking the students you accept."
+        answer="Presently adds up each student’s attendance through the semester and shows who is below 75%. With Lecturer Pro you can export the course as PDF, Excel or CSV for the department. Late and flagged check-ins do not count as present in the export, so settle the flagged list first. Each flag comes with a reason."
       />
 
       <Section

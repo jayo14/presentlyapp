@@ -47,6 +47,8 @@ const guideSections = [
     id: 'guide-lecturer',
     title: 'For lecturers',
     items: [
+      { id: 'guide-lecturer-5', text: 'Add a missing hall: open New session, choose Add it, and save while you stand in the hall' },
+      { id: 'guide-lecturer-6', text: 'Settle flagged check-ins: open Reports, choose the session, then mark each student present or absent' },
       { id: 'guide-lecturer-1', text: 'Ask your administrator to widen the boundary of a difficult hall' },
       { id: 'guide-lecturer-2', text: 'Mark a student by name and matric number' },
       { id: 'guide-lecturer-3', text: 'Download attendance as PDF, Excel or CSV' },
@@ -94,7 +96,7 @@ export const faqItems = [
   {
     id: 'faq-proxy',
     q: 'How does Presently spot proxy check-ins?',
-    a: 'It looks at distance from the venue, sudden jumps in location, signs of a fake GPS app, and whether the student has used the device before.',
+    a: 'It looks at distance from the venue, sudden jumps in location, signs of a fake GPS app, whether the student has used the device before, and whether one phone is used for two students.',
   },
   {
     id: 'faq-late',
@@ -104,7 +106,7 @@ export const faqItems = [
   {
     id: 'faq-export',
     q: 'Which formats can we export?',
-    a: 'PDF, Excel or CSV, as part of Lecturer Pro and department plans. Late and flagged check-ins count as absent in the file, so mark the students you accept first.',
+    a: 'PDF, Excel or CSV, as part of Lecturer Pro and department plans. Late and flagged check-ins count as absent in the file, so settle flagged check-ins first.',
   },
 ];
 
