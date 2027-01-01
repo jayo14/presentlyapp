@@ -12,6 +12,7 @@ import requests
 import uuid
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -1437,6 +1438,9 @@ class DepartmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         return queryset
 
 
+LECTURER_VENUE_RADIUS = 80
+
+
 class VenueViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     tenant_force_institution = True
     """ViewSet for Venue CRUD"""
@@ -1448,12 +1452,28 @@ class VenueViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         if self.action in ['list', 'retrieve']:
             return [IsAuthenticated()]
         if self.action == 'create':
-            return [RequireRBACPermission('venues.create')]
+            return [RequireRBACPermission('venues.create', allow_lecturer=True)]
         if self.action in ['update', 'partial_update']:
             return [RequireRBACPermission('venues.edit')]
         if self.action == 'destroy':
             return [RequireRBACPermission('venues.delete')]
         return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role != UserRole.LECTURER or user.is_superuser or user_has_permission(user, 'venues.create'):
+            return super().perform_create(serializer)
+        data = serializer.validated_data
+        if not user.institution_id:
+            raise DRFValidationError({'error': 'Add your university to your profile first.'})
+        if data.get('latitude') is None or data.get('longitude') is None:
+            raise DRFValidationError({'error': 'Location is required. Stand in the hall and try again.'})
+        if Venue.objects.filter(institution_id=user.institution_id, name__iexact=data['name'].strip()).exists():
+            raise DRFValidationError({'error': 'A hall with this name is already listed. Choose it from the list.'})
+        serializer.save(
+            institution_id=user.institution_id, college=None, boundary=None,
+            gps_radius=LECTURER_VENUE_RADIUS, verification_radius=LECTURER_VENUE_RADIUS,
+        )
 
     def create(self, request, *args, **kwargs):
         payload_summary = _safe_payload_summary(request.data)
@@ -2488,6 +2508,30 @@ class AttendanceViewSet(viewsets.ModelViewSet):
             )
 
         return scope_courses(queryset, user, 'session__course__')
+
+    @action(detail=True, methods=['post'])
+    def review(self, request, pk=None):
+        """Lecturer or administrator settles a flagged check-in."""
+        user = request.user
+        decision = {'accept': 'PRESENT', 'reject': 'ABSENT'}.get(request.data.get('decision'))
+        if not decision:
+            return Response({'error': 'decision must be accept or reject'}, status=status.HTTP_400_BAD_REQUEST)
+        course = self.get_object().session.course
+        if not (user.is_superuser or user.role == UserRole.ADMIN or course.is_user_lecturer(user)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        with transaction.atomic():
+            attendance = Attendance.objects.select_for_update().get(pk=pk)
+            if attendance.status != 'FLAGGED':
+                return Response({'error': 'This check-in is not flagged.'}, status=status.HTTP_409_CONFLICT)
+            attendance.status = decision
+            attendance.verification_metadata = {
+                **(attendance.verification_metadata or {}),
+                'reviewed_by': str(user.id),
+                'reviewed_at': timezone.now().isoformat(),
+                'decision': request.data['decision'],
+            }
+            attendance.save(update_fields=['status', 'verification_metadata'])
+        return Response({'success': True, 'attendance': AttendanceSerializer(attendance).data})
 
 
 @api_view(['GET'])

@@ -50,7 +50,7 @@ Three hundred phones in one hall can slow down the mobile network. A few habits 
 - Write the 8-character code on the board too. It helps when a camera will not focus from the back row.
 - Share the link in the class group just before the start, so the page is already open.
 
-If your hall has no signal at all, use paper for that class. Or look at a tool built for offline use. We list some in our [comparison](/compare/lecture-attendance-nigeria), including ones that do this better than we do.
+If your hall has no signal at all, ask students to open Presently before they walk in. They can still scan the code. The phone saves the check-in and sends it later, and you approve it on the flagged list. Try this with a few students first.
 
 ## Do not check every name
 
@@ -61,7 +61,7 @@ The result is strong evidence, not proof. GPS can drift, and a phone can be lent
 ## Before the first big class
 
 1. Ask students to create accounts and register for the course in the week before. This is the slowest part, and it only happens once.
-2. Check that your lecture hall is listed. Only administrators can add one, so ask early if it is missing.
+2. Check that your lecture hall is listed. If it is missing, stand in it and add it from the new session screen.
 3. Try it in a tutorial or a smaller class.
 4. Then use it with the full 300.
 

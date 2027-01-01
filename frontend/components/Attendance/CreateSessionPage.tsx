@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MapPin, BookOpen, Clock, Calendar, CheckCircle2, ChevronDown, Search, Building2, GraduationCap, Edit2, X, AlertCircle, Check, Target } from 'lucide-react';
 import { Button } from '../Button';
 import { Input } from '../Input';
@@ -10,6 +10,7 @@ import { courseApi, sessionApi } from '../../services/api/attendance';
 import { venueApi } from '../../services/api/venues';
 import { Institution, College, Department, Course, Venue, Session } from '../../types';
 import { toast } from 'sonner';
+import { AddHall } from './AddHall';
 import { SessionDetailDialog } from './SessionDetailDialog';
 import { ResponsiveContainer } from '../layouts/ResponsiveContainer';
 import { SEO } from '../SEO';
@@ -62,6 +63,7 @@ export const CreateSessionPage: React.FC = () => {
         staleTime: 10 * 60 * 1000
     });
 
+    const queryClient = useQueryClient();
     const { data: venues = [], isLoading: loadingVenues } = useQuery({
         queryKey: ['venues'],
         queryFn: async () => {
@@ -178,6 +180,11 @@ export const CreateSessionPage: React.FC = () => {
                 return [...prev, deptId];
             }
         });
+    };
+
+    const handleHallAdded = (venue: Venue) => {
+        queryClient.setQueryData<Venue[]>(['venues'], (list = []) => [...list, venue]);
+        setSelectedVenue(String(venue.id));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -369,6 +376,7 @@ export const CreateSessionPage: React.FC = () => {
                         </select>
                         <MapPin className="absolute right-4 top-1/2 -translate-y-1/2 text-primary pointer-events-none" size={20} />
                     </div>
+                        <AddHall onAdded={handleHallAdded} />
                 </div>
 
 
@@ -598,6 +606,7 @@ export const CreateSessionPage: React.FC = () => {
                                 onChange={(val) => setSelectedVenue(val.toString())}
                                 required
                             />
+                            <AddHall onAdded={handleHallAdded} />
                         </div>
 
                         <div>

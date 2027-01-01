@@ -23,7 +23,7 @@ export const FeaturesPage: React.FC = () => (
           rows={[
             ['GPS check-in', 'Takes several location readings and compares them with the venue boundary', 'Students'],
             ['QR code, code or link', 'Three ways to join the same session', 'Lecturers and students'],
-            ['Flagged check-ins', 'Marks unusual check-ins instead of quietly accepting them', 'Lecturers'],
+            ['Flagged check-ins', 'Gives a reason for each unusual check-in, for you to accept or reject', 'Lecturers'],
             ['Manual marking', 'Records a student by name and matric number', 'Lecturers and class reps'],
             ['75% attendance tracking', 'Shows which students are below the usual exam minimum', 'Lecturers and students'],
             ['Exports', 'Downloads course attendance as PDF, Excel or CSV', 'Lecturers and administrators'],
@@ -41,6 +41,7 @@ export const FeaturesPage: React.FC = () => (
           <li>Sudden jumps between location readings</li>
           <li>Signs of a fake GPS app or an emulator</li>
           <li>Whether the student has used that device before</li>
+          <li>One phone used to check in two students</li>
           <li>Network changes since the last successful check-in</li>
         </ul>
         <p className="mt-6 max-w-3xl leading-relaxed text-textMuted">

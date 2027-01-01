@@ -11,11 +11,11 @@ const TABS = [
     id: 'doubtful',
     label: 'Doubtful check-ins',
     title: 'The odd ones get flagged.',
-    text: 'A weak signal, a strange jump in location or a faked GPS lowers the score. The worst are refused and the rest are marked for you to ask about.',
+    text: 'A weak signal, a strange jump in location or one phone used for two students is flagged with the reason. You mark the student present or absent. Faked locations are refused.',
     ui: (
       <div className={`${panel} divide-y divide-[#EFEADD] !py-2`}>
         <Row name="Amaka Obi" meta="10:02 AM" tag="Present" />
-        <Row name="Tunde Bello" meta="10:04 AM" tag="Flagged" tone="warn" />
+        <Row name="Tunde Bello" meta="Same phone as Amaka" tag="Flagged" tone="warn" />
         <Row name="Zainab Musa" meta="10:05 AM" tag="Present" />
       </div>
     ),
@@ -32,6 +32,18 @@ const TABS = [
         <p className="mt-4 text-xs text-[#6B6657]">Matric number</p>
         <p className="mt-1.5 rounded-xl bg-[#F5F2EB] px-4 py-3 text-sm font-semibold">CSC/2023/041</p>
         <span className="mt-5 flex h-11 items-center justify-center rounded-full bg-[#F9C406] text-sm font-semibold">Mark present</span>
+      </div>
+    ),
+  },
+  {
+    id: 'offline',
+    label: 'No signal',
+    title: 'The network drops. The check-in stays.',
+    text: 'A student with Presently already open can scan without signal. The phone saves the check-in and sends it later, up to 24 hours after class, for you to approve.',
+    ui: (
+      <div className={`${panel} divide-y divide-[#EFEADD] !py-2`}>
+        <Row name="Zainab Musa" meta="Saved 10:05, sent 12:40" tag="To approve" tone="warn" />
+        <Row name="Ife Adeyemi" meta="Saved 10:06, sent 12:41" tag="Approved" />
       </div>
     ),
   },

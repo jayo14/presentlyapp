@@ -10,18 +10,18 @@ import { HUB } from './AlternativePage';
 const SUMMARY: Record<string, { fit: string; pay: string }> = {
   attenova: { fit: 'A university that wants classes, hostels, chapel and exams in one system, with face checks and offline use', pay: 'Students, ₦5,000 a semester as standard' },
   zentor: { fit: 'An institution that wants a changing QR code, face photos and a view for parents', pay: 'No price found' },
-  ueno: { fit: 'Halls with no internet, where everyone can install an app', pay: 'No price found for departments' },
+  ueno: { fit: 'Halls with poor GPS, where everyone can install an app', pay: 'No price found for departments' },
 };
 
 const OPTIONS = [
-  { name: 'Paper register', to: '/alternatives/paper-register', link: 'Paper and Presently compared', fit: 'Small classes where you know every face, or halls with no signal', pay: 'Nobody, apart from paper and time' },
+  { name: 'Presently', to: '/features', link: 'See Presently’s features', fit: 'A lecturer who wants to start today, or a department that wants the same register for every course', pay: 'The lecturer or the school. Students pay nothing.' },
+  { name: 'Paper register', to: '/alternatives/paper-register', link: 'Paper and Presently compared', fit: 'Small classes where you know every face, or a class where few people have phones', pay: 'Nobody, apart from paper and time' },
   ...COMPETITORS.map(({ slug, name }) => ({ name, to: `/alternatives/${slug}`, link: `${name} and Presently compared`, ...SUMMARY[slug] })),
-  { name: 'Presently', to: '/features', link: 'See Presently’s features', fit: 'One lecturer or a department that wants lecture registers checked by location', pay: 'The lecturer or the school. Students pay nothing.' },
 ];
 
 const FAQ: FaqItem[] = [
   { q: 'Which attendance app is best for Nigerian universities?', a: 'It depends on what you need. Look first at who pays, whether students must install an app, what happens without internet, and whether you need a face check. We make Presently, so we do not rank the list.' },
-  { q: 'Which tools let one lecturer start alone?', a: 'Presently does, with one free course, as long as your university and lecture hall are already listed. Attenova starts with the university, and Zentor describes its users as members of partner institutions. Ueno offers pilots for a few courses, so ask them.' },
+  { q: 'Which tools let one lecturer start alone?', a: 'Presently does, with one free course, as long as your university is listed. You can add a missing hall yourself. Attenova starts with the university, and Zentor describes its users as members of partner institutions. Ueno offers pilots for a few courses, so ask them.' },
   { q: 'Can any of them stop proxy attendance completely?', a: 'Be careful with any tool that says so. Location can drift or be faked, and phones can be shared. These tools make cheating harder and give you something to check.' },
 ];
 
@@ -64,7 +64,7 @@ export const ComparePage: React.FC = () => (
             <div key={name}>
               <h3 className="font-headline text-xl font-bold">{name}</h3>
               <p className="mt-2 leading-relaxed text-textMuted">{text}</p>
-              <a className={`${inlineLink} mt-1 inline-flex items-center`} href={site} target="_blank" rel="noopener">Visit {name}</a>
+              <p className="mt-2 text-sm text-textMuted">Source: {site.replace('https://', '').replace(/\/$/, '')}, checked {CHECKED_ON}</p>
             </div>
           ))}
         </div>

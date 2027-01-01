@@ -150,6 +150,13 @@ export class OfflineSyncManager {
         } catch (error) {
           console.error('[Offline Sync] Failed to sync item:', error);
           failCount++;
+          const response = (error as any)?.response;
+          if (item.type !== 'profile_update' && [400, 403, 404, 409].includes(response?.status)) {
+            await deleteData(STORES.SYNC_QUEUE, item.id);
+            toast.error('A saved check-in was not accepted', {
+              description: response.data?.error || 'Ask your lecturer to mark you by hand.',
+            });
+          }
         }
       }
 
@@ -201,7 +208,13 @@ export class OfflineSyncManager {
       throw new Error('Missing session code for offline attendance sync');
     }
 
-    await sessionApi.checkInByCode(payload.sessionCode, payload.location || {});
+    const attendance = await sessionApi.checkInByCode(payload.sessionCode, {
+      ...(payload.location || {}),
+      recordedAt: payload.recordedAt,
+    });
+    if (attendance?.status === 'FLAGGED') {
+      toast.info('Your saved check-in was sent', { description: 'Your lecturer will review it because it arrived later.' });
+    }
   }
 
   /**

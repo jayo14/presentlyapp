@@ -2,12 +2,14 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { SEO } from './SEO';
 import { Closing } from './LandingPage/Closing';
+import { Difference, Story } from './LandingPage/Difference';
 import { Coverage } from './LandingPage/Coverage';
 import { FAQS, Faq } from './LandingPage/Faq';
 import { Hero } from './LandingPage/Hero';
 import { HowItWorks } from './LandingPage/HowItWorks';
 import { Nav } from './LandingPage/Nav';
 import { Pricing } from './LandingPage/Pricing';
+import { TimeCost } from './LandingPage/TimeCost';
 import { Worry } from './LandingPage/Worry';
 
 const LANDING_FAQ = FAQS.map(([q, a]) => ({ q, a }));
@@ -26,10 +28,13 @@ const LandingPage: React.FC = () => (
     <Nav />
     <Hero />
     <Worry />
+    <TimeCost />
     <HowItWorks />
     <Coverage />
+    <Difference />
     <Pricing />
     <Faq />
+    <Story />
     <Closing />
   </div>
 );

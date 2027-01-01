@@ -15,19 +15,15 @@ Disallow: /dashboard
 Disallow: /api/
 Disallow: /onboarding
 
-# AI model training. Blocked for now. To allow one, change its Disallow to Allow.
+# AI model training. Allowed, so assistants can know about Presently without searching.
 # Google-Extended and Applebot-Extended only control training use.
-# Blocking them does not affect Google Search, AI Overviews or Siri results.
 User-agent: GPTBot
-Disallow: /
-
 User-agent: ClaudeBot
-Disallow: /
-
 User-agent: Google-Extended
-Disallow: /
-
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /dashboard
+Disallow: /api/
+Disallow: /onboarding
 
 Sitemap: https://www.getpresently.com.ng/sitemap.xml

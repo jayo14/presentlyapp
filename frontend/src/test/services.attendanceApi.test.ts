@@ -112,6 +112,11 @@ describe('sessionApi', () => {
       mockPost.mockResolvedValueOnce({ data: { attendance } });
       const result = await sessionApi.checkInByCode('ABCD1234', { latitude: 10.0, longitude: 10.0 });
       expect(result.status).toBe('PRESENT');
+      const sent = mockPost.mock.calls[0][1];
+      mockPost.mockResolvedValueOnce({ data: { attendance } });
+      await sessionApi.checkIn(1, { latitude: 10.0, longitude: 10.0 });
+      expect(sent.installId).toMatch(/^[0-9a-f]{32}$/);
+      expect(mockPost.mock.calls[1][1].installId).toBe(sent.installId);
     });
   });
 

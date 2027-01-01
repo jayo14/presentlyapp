@@ -25,7 +25,7 @@ A genuine phone usually wobbles a little. A location that leaps across campus in
 
 ## Where the boundary is drawn matters
 
-Each venue in Presently has its own boundary, set by an administrator. It can be a shape drawn around the building or a distance from a point. Lecturers do not draw it themselves.
+Each venue in Presently has its own boundary. An administrator can draw a shape around the building. A lecturer can add a missing hall by standing in it, which sets a boundary of 80 metres around that point.
 
 There is a trade-off:
 
@@ -47,7 +47,7 @@ There are four possible results:
 - **Flagged.** Something was weak or unusual. The student is on the register with a mark for you to look at.
 - **Refused.** The location was faked, or too many things looked wrong. A check-in from the shared link is also refused when the phone is outside the boundary.
 
-A flag is a question, not a verdict. The usual cause is poor accuracy. If the student is sitting there, mark them present by hand. Until you do, a flagged check-in counts as absent when you export the course.
+A flag is a question, not a verdict. The usual cause is poor accuracy. If the student is sitting there, mark them present on the flagged list. Until you do, a flagged check-in counts as absent when you export the course.
 
 ## What to do when a student cannot get through
 
@@ -66,4 +66,4 @@ Halls differ. Before you use any location-based tool for a full class, take thre
 
 If the outside phone gets in, the boundary is wide. If the back row fails, the boundary is tight or the signal is poor. Ten minutes of testing will tell you more than a product page, including ours.
 
-And if your hall has no signal at all, a location-based system may be the wrong choice. Some tools check whether the student's phone is near the lecturer's instead. We cover one in [Presently or Ueno](/alternatives/ueno).
+And if GPS does not work in your hall at all, a location-based system may be the wrong choice. Some tools check whether the student's phone is near the lecturer's instead. We cover one in [Presently or Ueno](/alternatives/ueno).

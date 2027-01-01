@@ -38,6 +38,7 @@ export function Hero() {
           <Link to="/register" className={ink}>Start free as a lecturer</Link>
           <a href={DEMO} className={quiet}>Request a campus demo</a>
         </div>
+        <p className="mt-5 text-[15px] font-medium text-[#4A4637]">One course free. Students never pay. No app to install.</p>
       </div>
 
       <div ref={ref} className="relative mx-3 mt-10 md:mx-5 md:mt-12">

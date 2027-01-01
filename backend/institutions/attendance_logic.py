@@ -1,4 +1,8 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.db import IntegrityError, transaction
 from django.conf import settings
 from rest_framework import status
@@ -104,6 +108,21 @@ def _validate_sample_stability(samples):
     return True, None, drift_avg
 
 
+CAMPUS_TIME = ZoneInfo('Africa/Lagos')
+OFFLINE_SYNC_WINDOW = timedelta(hours=24)
+OFFLINE_CLOCK_SKEW = timedelta(minutes=2)
+
+
+def offline_capture_time(data, session, now):
+    """Return when a saved check-in was made, if it was made during the session and sent in time."""
+    captured = parse_datetime(str(data.get('recordedAt') or ''))
+    if captured is None or timezone.is_naive(captured):
+        return None
+    made_in_session = session.start_time <= captured <= session.end_time
+    sent_in_time = captured <= now + OFFLINE_CLOCK_SKEW and now <= session.end_time + OFFLINE_SYNC_WINDOW
+    return captured if made_in_session and sent_in_time else None
+
+
 def perform_attendance_check_in(request, session, method='In-App'):
     """
     Standardized attendance check-in logic with weighted confidence score system.
@@ -129,7 +148,9 @@ def perform_attendance_check_in(request, session, method='In-App'):
     data = request.data
     samples = data.get('samples', [])
     visitor_id = data.get('visitorId') or data.get('visitor_id')
-    device_id = data.get('deviceId') or data.get('device_id')
+    install_id = str(data.get('installId') or '')[:64]
+    install_id = f'install:{install_id}' if install_id else ''
+    device_id = install_id or data.get('deviceId') or data.get('device_id')
     webgl_renderer = data.get('webglRenderer')
     is_mock_from_client = data.get('isMock') or data.get('is_mock') or False
     motion_detected = data.get('motionDetected') or data.get('motion_detected') or False
@@ -179,7 +200,11 @@ def perform_attendance_check_in(request, session, method='In-App'):
             }, status=status.HTTP_403_FORBIDDEN)
 
     # 3. Session Status & Time Window check
-    if not session.is_active:
+    closes_at = min(t for t in (session.end_time, session.expires_at, session.expiry_time) if t)
+    is_closed = not session.is_active or now > closes_at
+    captured_at = offline_capture_time(data, session, now) if is_closed else None
+
+    if captured_at is None and not session.is_active:
         return Response({
             'success': False, 
             'status': 'error', 
@@ -193,14 +218,14 @@ def perform_attendance_check_in(request, session, method='In-App'):
             'error': f'Attendance window hasn\'t opened yet. Starts at {session.start_time.strftime("%I:%M %p")}'
         }, status=status.HTTP_400_BAD_REQUEST)
         
-    if session.end_time and now > session.end_time: # Use end_time consistently
+    if captured_at is None and session.end_time and now > session.end_time: # Use end_time consistently
         return Response({
             'success': False,
             'status': 'error',
             'error': 'Attendance window has closed for this session.'
         }, status=status.HTTP_400_BAD_REQUEST)
 
-    if session.expires_at and now > session.expires_at:
+    if captured_at is None and session.expires_at and now > session.expires_at:
         return Response({
             'success': False,
             'status': 'error',
@@ -208,7 +233,7 @@ def perform_attendance_check_in(request, session, method='In-App'):
         }, status=status.HTTP_400_BAD_REQUEST)
     
     # Check expiry_time alias if it exists
-    if hasattr(session, 'expiry_time') and session.expiry_time and now > session.expiry_time:
+    if captured_at is None and session.expiry_time and now > session.expiry_time:
         return Response({
             'success': False,
             'status': 'error',
@@ -448,7 +473,17 @@ def perform_attendance_check_in(request, session, method='In-App'):
             and not (webgl_renderer and ("SwiftShader" in webgl_renderer or "llvmpipe" in webgl_renderer))
             and score >= _CORE_CLEAN_MIN_SCORE
         )
-        if score < effective_trust_threshold and not core_clean:
+        shares_phone = bool(install_id) and AttendanceAttemptLog.objects.filter(
+            session=session, device_id=install_id,
+        ).exclude(student=request.user).exists()
+        if shares_phone:
+            flags.append('Same phone used by another student')
+        if captured_at:
+            flags.append(
+                f'Saved offline at {timezone.localtime(captured_at, CAMPUS_TIME):%H:%M}, sent {timezone.localtime(now, CAMPUS_TIME):%H:%M}'
+            )
+
+        if shares_phone or captured_at or (score < effective_trust_threshold and not core_clean):
             status_value = 'FLAGGED'
         elif now > session.start_time + grace_period:
             status_value = 'LATE'
