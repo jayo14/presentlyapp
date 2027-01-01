@@ -742,12 +742,9 @@ class AttendanceSession(models.Model):
             import string
             self.session_code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
         
-        # Set expiry time if not set (default 30 mins after start)
-        if not self.expiry_time and self.start_time:
-            expiry = self.start_time + django_timezone.timedelta(minutes=30)
-            if self.end_time and expiry > self.end_time:
-                expiry = self.end_time
-            self.expiry_time = expiry
+        # Check-in stays open until the session ends
+        if not self.expiry_time:
+            self.expiry_time = self.end_time
         
         # Generate QR code URL if not set
         if not self.qr_code_url:
