@@ -105,5 +105,3 @@ export const DataTable: React.FC<{ caption: string; head: string[]; rows: React.
 );
 
 export const inlineLink = 'font-semibold text-text underline decoration-sungold decoration-2 underline-offset-4';
-export const textLink = `inline-flex items-center ${inlineLink}`;
-export const mainAction = 'inline-flex h-12 items-center justify-center rounded-full bg-sungold px-6 font-semibold text-[#1B1811] transition-colors hover:bg-[#E9B600] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1811]';
