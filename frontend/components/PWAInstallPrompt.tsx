@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -13,6 +14,7 @@ const isStandalone = () =>
 export const PWAInstallPrompt: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const inApp = useLocation().pathname.startsWith('/dashboard');
   const [installed, setInstalled] = useState(isStandalone());
 
   const showIosTip = useMemo(() => isIos() && !installed, [installed]);
@@ -47,7 +49,7 @@ export const PWAInstallPrompt: React.FC = () => {
     }
   };
 
-  if (!showInstallPrompt && !showIosTip) {
+  if (!inApp || (!showInstallPrompt && !showIosTip)) {
     return null;
   }
 
