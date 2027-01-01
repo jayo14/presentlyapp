@@ -56,7 +56,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-background">
       <SEO
         title="Attendance Software Pricing in Naira"
-        description="Presently is free for one course. Lecturer Pro costs ₦3,000 a month or ₦30,000 a year for unlimited courses. Compare plans for lecturers and campuses."
+        description="Presently is free for one course. Lecturer Pro is ₦3,000 a month for unlimited courses. Department plans start at ₦200,000 a year."
         canonicalPath="/pricing"
         software
       />
@@ -68,7 +68,7 @@ export default function PricingPage() {
             How much does Presently cost?
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-textMuted">
-            Presently is free for one course, with unlimited students and sessions. Lecturer Pro costs ₦3,000 a month or ₦30,000 a year and removes the course limit. Departments and universities can ask for a campus plan.
+            Presently is free for one course, with unlimited students and sessions. Lecturer Pro costs ₦3,000 a month and removes the course limit. Department plans start at ₦200,000 a year. Students are never charged.
           </p>
         </div>
 
@@ -128,9 +128,6 @@ export default function PricingPage() {
               <span className="font-headline text-5xl font-bold text-text">₦3,000</span>
               <span className="text-sm text-textMuted">/month</span>
             </p>
-            <p className="mt-2 text-sm text-textMuted">
-              Or ₦30,000/year (save 2 months)
-            </p>
             <ul className="mt-8 flex-1 space-y-4">
               {PRO_FEATURES.map((f) => (
                 <li key={f} className="flex items-start gap-3 text-sm text-text">
@@ -172,14 +169,14 @@ export default function PricingPage() {
             caption="Presently plans compared"
             head={['', 'Free', 'Lecturer Pro', 'Campus']}
             rows={[
-              ['Price', '₦0', '₦3,000 a month or ₦30,000 a year', 'Agreed with your institution'],
-              ['Courses', '1', 'Unlimited', 'Agreed with your institution'],
-              ['Students and sessions', 'Unlimited', 'Unlimited', 'Agreed with your institution'],
+              ['Price', '₦0', '₦3,000 a month', 'From ₦200,000 a year for 10 lecturers'],
+              ['Courses', '1', 'Unlimited', 'Unlimited'],
+              ['Students and sessions', 'Unlimited', 'Unlimited', 'Unlimited'],
               ['Best for', 'Trying it with one class', 'Lecturers with several courses', 'Departments and universities'],
             ]}
           />
           <p className="mt-8 text-textMuted">
-            Planning for a department? <a className={textLink} href="mailto:support@getpresently.com.ng?subject=Campus%20demo%20request">Request a campus demo</a> or <Link className={textLink} to="/features">see all attendance features</Link>.
+            Planning for a department? <a className={textLink} href="mailto:support@getpresently.com.ng?subject=Campus%20demo%20request">Request a campus demo</a> or <Link className={textLink} to="/for-departments">see department prices</Link>. You can also <Link className={textLink} to="/compare/lecture-attendance-nigeria">compare attendance tools</Link>.
           </p>
         </section>
       </div>

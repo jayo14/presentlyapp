@@ -6,7 +6,7 @@ import { isPrivatePath } from '../../components/seo/seoConfig';
 const read = (file: string) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
 
 const appSections = [...read('App.tsx').matchAll(/<Route\s+path="(\/[^"]*)"/g)].map((match) => match[1].split('/')[1]);
-const prerendered = [...read('scripts/prerender.mjs').matchAll(/\['\/([^']*)', /g)].map((match) => match[1]);
+const prerendered = [...read('scripts/prerender.mjs').matchAll(/\['\/([^']*)', /g)].map((match) => match[1].split('/')[0]);
 const needsShell = [...new Set(appSections)].filter((section) => !prerendered.includes(section) || section === 'blog');
 
 const vercel = JSON.parse(read('vercel.json'));

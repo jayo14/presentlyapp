@@ -19,6 +19,14 @@ const pages = [
   ['/pricing', '2027-01-01'],
   ['/documentation', '2027-01-01'],
   ['/about', '2027-01-01'],
+  ['/for-lecturers', '2027-01-01'],
+  ['/for-departments', '2027-01-01'],
+  ['/for-class-reps', '2027-01-01'],
+  ['/compare/lecture-attendance-nigeria', '2027-01-01'],
+  ['/alternatives/paper-register', '2027-01-01'],
+  ['/alternatives/attenova', '2027-01-01'],
+  ['/alternatives/zentor', '2027-01-01'],
+  ['/alternatives/ueno', '2027-01-01'],
   ['/blog', null],
   ['/volunteers', null],
   ['/privacy', null],
@@ -61,7 +69,7 @@ if (!titleTag.test(template) || !template.includes(emptyRoot)) {
   throw new Error('[prerender] dist/index.html is not the untouched build output');
 }
 
-const { render } = await import(pathToFileURL(path.join(server, 'entry-prerender.js')).href);
+const { render, getLocalPosts } = await import(pathToFileURL(path.join(server, 'entry-prerender.js')).href);
 
 function write(file, url, data = {}) {
   const { html, head } = render(url, data);
@@ -76,7 +84,11 @@ function write(file, url, data = {}) {
   fs.writeFileSync(target, output);
 }
 
-const { list, posts } = await getPosts();
+const local = await getLocalPosts();
+const remote = await getPosts();
+const isLocal = ({ slug }) => local.list.some((post) => post.slug === slug);
+const list = [...local.list, ...remote.list.filter((post) => !isLocal(post))];
+const posts = [...local.posts, ...remote.posts.filter((post) => !isLocal(post))];
 
 fs.mkdirSync(path.join(dist, 'app'), { recursive: true });
 fs.writeFileSync(path.join(dist, 'app/index.html'), template);

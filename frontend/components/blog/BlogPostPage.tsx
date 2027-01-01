@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
-import { Check, Copy, Link2 } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import highlightLightCss from 'highlight.js/styles/github.css?url';
 import highlightDarkCss from 'highlight.js/styles/github-dark.css?url';
 
@@ -18,6 +18,8 @@ import { RelatedPosts } from './RelatedPosts';
 import { TableOfContents } from './TableOfContents';
 import { TagBadge } from './TagBadge';
 import { ShareButtons } from './ShareButtons';
+import { StartFree, StartFreeButton, bandLink } from '../marketing/blocks';
+import { inlineLink } from '../PublicPage';
 import { LandingHeader } from '../LandingHeader';
 import { LandingFooter } from '../LandingFooter';
 
@@ -41,8 +43,6 @@ const extractNodeText = (node: React.ReactNode): string => {
   }
   return '';
 };
-
-// Remove local ShareButtons as we are importing it from components/blog/ShareButtons.tsx
 
 export const BlogPostPage: React.FC = () => {
   const { slug = '' } = useParams();
@@ -108,6 +108,7 @@ export const BlogPostPage: React.FC = () => {
       description: post.excerpt,
       ...(post.cover_image ? { image: post.cover_image } : {}),
       ...(post.published_at ? { datePublished: post.published_at } : {}),
+      ...(post.updated_at ? { dateModified: post.updated_at } : {}),
       author: { '@type': 'Person', name: post.author_name },
       publisher: { '@id': `${SITE_URL}/#organization` },
       mainEntityOfPage: { '@id': `${url}#webpage` },
@@ -160,14 +161,8 @@ export const BlogPostPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text relative selection:bg-primaryContainer selection:text-primary">
-      {/* Decorative Blobs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -right-32 -top-32 sm:right-auto sm:top-20 h-[300px] sm:h-[400px] md:h-[600px] w-[300px] sm:w-[400px] md:w-[600px] rounded-full bg-primary/10 blur-[80px] sm:blur-[100px] md:blur-[120px] animate-pulse" />
-        <div className="absolute -left-40 top-1/2 h-[350px] sm:h-[500px] md:h-[700px] w-[350px] sm:w-[500px] md:w-[700px] rounded-full bg-primary/5 blur-[100px] sm:blur-[120px] md:blur-[150px]" />
-        <div className="absolute inset-x-0 top-0 h-[400px] sm:h-[600px] bg-gradient-to-b from-primary/5 from-10% to-transparent to-100%" />
-      </div>
-      
+    <div className="min-h-screen bg-background text-text">
+      <div aria-hidden="true" className="reading-progress" />
       {/* SEO: Per-article metadata and Article schema */}
       <BlogSEO
         title={resolvedSeoTitle}
@@ -185,148 +180,49 @@ export const BlogPostPage: React.FC = () => {
 
       <LandingHeader />
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:py-32 lg:px-8">
-        <div className="mb-8 sm:mb-12 md:mb-16">
-          <PostHeader post={post} />
-        </div>
+      <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-32">
+        <PostHeader post={post} />
 
-        <div className="grid gap-8 sm:gap-12 md:gap-16 lg:grid-cols-[1fr_280px] xl:grid-cols-[1fr_320px]">
-          <div className="relative">
-            {/* Social Share Sidebar (Desktop Only) */}
-            <div className="hidden xl:block absolute -left-20 top-0 pointer-events-none">
-              <div className="sticky top-40 space-y-4 pointer-events-auto">
-                <ShareButtons vertical slug={post.slug} title={post.title} />
-              </div>
-            </div>
-
-            <article className="prose prose-sm sm:prose-base md:prose-lg dark:prose-invert max-w-none 
-              prose-headings:font-headline prose-headings:text-text prose-headings:tracking-tight
-              prose-h1:text-3xl sm:text-4xl md:text-5xl lg:text-6xl prose-h1:font-black
-              prose-h2:text-2xl sm:text-3xl md:text-4xl prose-h2:font-extrabold
-              prose-h3:text-xl sm:text-2xl prose-h3:font-extrabold
-              prose-p:text-textMuted prose-p:leading-relaxed
-              prose-a:text-primary prose-a:font-bold hover:prose-a:underline 
-              prose-code:text-primary prose-code:bg-primary/5 prose-code:px-1.5 prose-code:rounded
-              prose-pre:bg-surface/60 prose-pre:border prose-pre:border-outline/10 prose-pre:backdrop-blur-sm
-              prose-img:rounded-[2.5rem] prose-img:shadow-2xl prose-img:border prose-img:border-outline/10
-              prose-blockquote:border-l-primary prose-blockquote:bg-surfaceHigh/40 prose-blockquote:py-2 prose-blockquote:rounded-r-2xl
-            ">
+        <div className="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-16">
+          <div className="min-w-0 max-w-[68ch]">
+            <article>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeHighlight]}
                 components={{
-                  h1: ({ children }: any) => <h2 className="mb-4 mt-10 font-headline text-3xl font-black text-text">{children}</h2>,
-                  h2: ({ children, ...props }: any) => {
-                    const id = slugify(extractNodeText(children));
-                    return (
-                      <h2
-                        id={id}
-                        className="group scroll-mt-28 sm:scroll-mt-32 mt-8 sm:mt-12 md:mt-14 mb-4 sm:mb-5 md:mb-6 flex flex-col sm:flex-row sm:items-center gap-2 border-b border-outline/10 pb-2 sm:pb-3 font-headline text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-text break-words"
-                        {...props}
-                      >
-                        <span className="flex-1">{children}</span>
-                        <a
-                          href={`#${id}`}
-                          className="opacity-0 transition-opacity text-textMuted group-hover:opacity-100 hover:text-primary shrink-0"
-                          aria-label="Copy section link"
-                        >
-                          <Link2 size={16} className="sm:size-18" />
-                        </a>
-                      </h2>
-                    );
-                  },
-                  h3: ({ children, ...props }: any) => {
-                    const id = slugify(extractNodeText(children));
-                    return (
-                      <h3
-                        id={id}
-                        className="group scroll-mt-28 sm:scroll-mt-32 mt-6 sm:mt-8 md:mt-10 mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center gap-2 font-headline text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-text break-words"
-                        {...props}
-                      >
-                        <span className="flex-1">{children}</span>
-                        <a
-                          href={`#${id}`}
-                          className="opacity-0 transition-opacity text-textMuted group-hover:opacity-100 hover:text-primary shrink-0"
-                          aria-label="Copy section link"
-                        >
-                          <Link2 size={14} className="sm:size-16" />
-                        </a>
-                      </h3>
-                    );
-                  },
-                  p: ({ children, ...props }: any) => (
-                    <p className="mb-4 sm:mb-5 md:mb-6 leading-7 sm:leading-8 text-[1.02rem] sm:text-[1.06rem] text-textMuted break-words" {...props}>
-                      {children}
-                    </p>
+                  h1: ({ children }: any) => <h2 className="mb-4 mt-14 font-headline text-3xl font-bold leading-tight text-text">{children}</h2>,
+                  h2: ({ children }: any) => (
+                    <h2 id={slugify(extractNodeText(children))} className="mb-4 mt-14 scroll-mt-28 font-headline text-3xl font-bold leading-tight text-text">{children}</h2>
                   ),
-                  a: ({ href, children, ...props }: any) => {
+                  h3: ({ children }: any) => (
+                    <h3 id={slugify(extractNodeText(children))} className="mb-3 mt-10 scroll-mt-28 font-headline text-xl font-bold leading-snug text-text">{children}</h3>
+                  ),
+                  p: ({ children }: any) => <p className="mb-6 break-words text-lg leading-[1.75] text-text/85">{children}</p>,
+                  strong: ({ children }: any) => <strong className="font-semibold text-text">{children}</strong>,
+                  a: ({ href, children }: any) => {
+                    if (href?.startsWith('/')) return <Link to={href} className={`${inlineLink} break-words`}>{children}</Link>;
                     const isExternal = !!href && /^https?:\/\//i.test(href);
                     return (
-                      <a
-                        href={href}
-                        {...props}
-                        target={isExternal ? '_blank' : undefined}
-                        rel={isExternal ? 'noopener noreferrer' : undefined}
-                        className="font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary break-words"
-                      >
+                      <a href={href} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noopener noreferrer' : undefined} className={`${inlineLink} break-words`}>
                         {children}
                       </a>
                     );
                   },
-                  ul: ({ children, ...props }: any) => (
-                    <ul className="my-4 sm:my-5 md:my-6 list-disc space-y-2 sm:space-y-3 pl-5 sm:pl-6 marker:text-primary" {...props}>
-                      {children}
-                    </ul>
-                  ),
-                  ol: ({ children, ...props }: any) => (
-                    <ol className="my-4 sm:my-5 md:my-6 list-decimal space-y-2 sm:space-y-3 pl-5 sm:pl-6 marker:font-bold marker:text-primary" {...props}>
-                      {children}
-                    </ol>
-                  ),
-                  li: ({ children, ...props }: any) => (
-                    <li className="pl-1 text-textMuted break-words" {...props}>
-                      {children}
-                    </li>
-                  ),
-                  blockquote: ({ children, ...props }: any) => (
-                    <blockquote
-                      className="my-6 sm:my-8 rounded-xl sm:rounded-2xl border-l-4 border-primary bg-surfaceHigh/40 px-4 sm:px-6 py-4 sm:py-5 text-[1.02rem] sm:text-[1.05rem] italic text-text break-words"
-                      {...props}
-                    >
-                      {children}
-                    </blockquote>
-                  ),
-                  table: ({ children, ...props }: any) => (
-                    <div className="my-6 sm:my-8 overflow-x-auto rounded-lg sm:rounded-2xl border border-outline/10">
-                      <table className="w-full border-collapse bg-surface/30 text-xs sm:text-sm" {...props}>
-                        {children}
-                      </table>
+                  ul: ({ children }: any) => <ul className="my-6 list-disc space-y-3 pl-6">{children}</ul>,
+                  ol: ({ children }: any) => <ol className="my-6 list-decimal space-y-3 pl-6 marker:font-semibold">{children}</ol>,
+                  li: ({ children }: any) => <li className="break-words pl-1 text-lg leading-[1.7] text-text/85 [&>p]:mb-0">{children}</li>,
+                  blockquote: ({ children }: any) => <blockquote className="my-8 rounded-2xl bg-surface px-6 py-5 [&>p]:mb-0">{children}</blockquote>,
+                  table: ({ children }: any) => (
+                    <div tabIndex={0} role="region" aria-label="Table" className="my-8 overflow-x-auto rounded-2xl bg-surface">
+                      <table className="w-full min-w-[520px] text-left">{children}</table>
                     </div>
                   ),
-                  thead: ({ children, ...props }: any) => (
-                    <thead className="bg-surfaceHigh/60" {...props}>
-                      {children}
-                    </thead>
-                  ),
-                  th: ({ children, ...props }: any) => (
-                    <th className="border-b border-outline/10 px-3 sm:px-4 py-2 sm:py-3 text-left font-black uppercase tracking-wide text-[8px] sm:text-xs text-text break-words" {...props}>
-                      {children}
-                    </th>
-                  ),
-                  td: ({ children, ...props }: any) => (
-                    <td className="border-b border-outline/5 px-3 sm:px-4 py-2 sm:py-3 align-top text-textMuted break-words" {...props}>
-                      {children}
-                    </td>
-                  ),
-                  img: ({ alt, ...props }: any) => (
-                    <img
-                      alt={alt || 'Blog media'}
-                      loading="lazy"
-                      className="my-6 sm:my-8 md:my-10 w-full rounded-xl sm:rounded-2xl border border-outline/10 shadow-lg sm:shadow-xl md:shadow-2xl"
-                      {...props}
-                    />
-                  ),
-                  hr: (props: any) => <hr className="my-8 sm:my-10 md:my-12 border-outline/10" {...props} />,
+                  thead: ({ children }: any) => <thead className="border-b border-outline">{children}</thead>,
+                  tr: ({ children }: any) => <tr className="border-b border-outline last:border-0">{children}</tr>,
+                  th: ({ children }: any) => <th scope="col" className="px-5 py-4 text-sm font-semibold text-text">{children}</th>,
+                  td: ({ children }: any) => <td className="px-5 py-4 align-top leading-relaxed text-text/85">{children}</td>,
+                  img: ({ alt, src }: any) => <img src={src} alt={alt || ''} loading="lazy" className="my-8 w-full rounded-2xl" />,
+                  hr: () => <hr className="my-12 border-outline" />,
                   code: ({ className, children, ...props }: any) => {
                     const isInline = !className;
                     if (isInline) {
@@ -399,54 +295,35 @@ export const BlogPostPage: React.FC = () => {
               >
                 {post.content}
               </ReactMarkdown>
-
-              <div className="mt-8 sm:mt-12 md:mt-16 flex flex-wrap gap-2 sm:gap-3 border-t border-outline/10 pt-6 sm:pt-8 md:pt-10">
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-textMuted mr-1 sm:mr-2 self-center">Tags:</span>
-                {post.tags.map((tag) => (
-                  <TagBadge key={tag.slug} tag={tag} />
-                ))}
-              </div>
-
-              <div className="mt-8 sm:hidden">
-                <ShareButtons slug={post.slug} title={post.title} />
-              </div>
             </article>
+
+            {post.tags.length > 0 && (
+              <div className="mt-12 flex flex-wrap items-center gap-2">
+                {post.tags.map((tag) => <TagBadge key={tag.slug} tag={tag} />)}
+              </div>
+            )}
+            <div className="mt-6"><ShareButtons slug={post.slug} title={post.title} /></div>
           </div>
 
-          <aside className="hidden md:block">
-            <div className="sticky top-32 sm:top-40 space-y-6 sm:space-y-8">
-              <TableOfContents content={post.content} />
-              
-              <div className="rounded-xl sm:rounded-2xl border border-outline/10 bg-surface/40 backdrop-blur-md p-6 sm:p-8">
-                <h2 className="font-headline text-base sm:text-lg font-bold text-text mb-4">About the Author</h2>
-                <div className="flex items-center gap-3 sm:gap-4 mb-4">
-                  <div className="h-12 sm:h-14 w-12 sm:w-14 rounded-full bg-surfaceHigh flex items-center justify-center font-black text-lg sm:text-xl text-text border border-outline/10 shrink-0">
-                    {post.author_name.slice(0, 1).toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="font-bold text-text text-sm sm:text-base">{post.author_name}</p>
-                    <p className="text-[11px] sm:text-xs text-textMuted">Presently Contributor</p>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-textMuted leading-relaxed">
-                  Passionate about the intersection of education and technology in modern Nigeria.
-                </p>
-              </div>
-            </div>
+          <aside className="hidden lg:block">
+            <div className="sticky top-28"><TableOfContents content={post.content} /></div>
           </aside>
         </div>
 
-        <div className="mt-16 sm:mt-24 md:mt-32 border-t border-outline/10 pt-12 sm:pt-16 md:pt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 sm:mb-12">
-            <h2 className="font-headline text-3xl sm:text-4xl font-black text-text tracking-tight">Read Next</h2>
-            <Link to="/blog" className="text-primary font-bold hover:underline text-sm sm:text-base">View all articles →</Link>
+        <StartFree title="Try it in one course." text="Presently is free for one course, with unlimited students and sessions. Students never pay.">
+          <StartFreeButton />
+          <Link to="/for-lecturers" className={bandLink}>See how it works for lecturers</Link>
+        </StartFree>
+
+        <section className="mt-20">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <h2 className="font-headline text-3xl font-bold text-text">Read next</h2>
+            <Link to="/blog" className={`${inlineLink} inline-flex items-center`}>View all posts</Link>
           </div>
           <RelatedPosts currentSlug={post.slug} tags={post.tags.map((tag) => tag.slug)} />
-        </div>
-
-        <section className="mt-16 sm:mt-24 md:mt-32">
-          <NewsletterSignup source={post.slug} />
         </section>
+
+        <div className="mt-20"><NewsletterSignup source={post.slug} /></div>
       </div>
 
       <LandingFooter />

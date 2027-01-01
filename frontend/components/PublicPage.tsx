@@ -7,22 +7,35 @@ interface PublicPageProps {
   name: string;
   title: string;
   intro: React.ReactNode;
+  parent?: { name: string; to: string };
+  visual?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export const PublicPage: React.FC<PublicPageProps> = ({ name, title, intro, children }) => (
+export const PublicPage: React.FC<PublicPageProps> = ({ name, title, intro, parent, visual, children }) => (
   <div className="min-h-screen bg-background text-text">
     <LandingHeader />
     <div className="mx-auto max-w-5xl px-6 pb-24 pt-32">
       <nav aria-label="Breadcrumb" className="mb-6 text-sm text-textMuted">
-        <ol className="flex items-center gap-2">
+        <ol className="flex flex-wrap items-center gap-x-2">
           <li><Link to="/" className="inline-flex items-center underline-offset-4 hover:underline">Home</Link></li>
           <li aria-hidden="true">/</li>
+          {parent && (
+            <>
+              <li><Link to={parent.to} className="inline-flex items-center underline-offset-4 hover:underline">{parent.name}</Link></li>
+              <li aria-hidden="true">/</li>
+            </>
+          )}
           <li aria-current="page" className="text-text">{name}</li>
         </ol>
       </nav>
-      <h1 className="max-w-3xl font-headline text-4xl font-bold leading-tight md:text-5xl">{title}</h1>
-      <p className="mt-5 max-w-3xl text-lg leading-relaxed text-textMuted">{intro}</p>
+      <div className={visual ? 'grid items-center gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14' : undefined}>
+        <div>
+          <h1 className="max-w-3xl font-headline text-4xl font-bold leading-tight md:text-5xl">{title}</h1>
+          <p className="mt-5 max-w-3xl text-lg leading-relaxed text-textMuted">{intro}</p>
+        </div>
+        {visual}
+      </div>
       {children}
     </div>
     <LandingFooter />
@@ -61,3 +74,4 @@ export const DataTable: React.FC<{ caption: string; head: string[]; rows: React.
 
 export const textLink = 'inline-flex items-center font-semibold text-text underline decoration-sungold decoration-2 underline-offset-4';
 export const mainAction = 'inline-flex h-12 items-center rounded-full bg-sungold px-6 font-semibold text-presently-black';
+export const inlineLink = 'font-semibold text-text underline decoration-sungold decoration-2 underline-offset-4';

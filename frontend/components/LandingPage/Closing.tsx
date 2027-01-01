@@ -46,6 +46,12 @@ export function Closing() {
           <Link to="/how-it-works" className={link}>How GPS attendance works</Link>
           <Link to="/pricing" className={link}>Plans and prices</Link>
         </nav>
+        <nav aria-label="Who it is for">
+          <Link to="/for-lecturers" className={link}>For lecturers</Link>
+          <Link to="/for-departments" className={link}>For departments</Link>
+          <Link to="/for-class-reps" className={link}>For class reps</Link>
+          <Link to="/compare/lecture-attendance-nigeria" className={link}>Compare tools</Link>
+        </nav>
         <nav aria-label="Resources">
           <Link to="/documentation" className={link}>Documentation</Link>
           <Link to="/blog" className={link}>Blog</Link>
