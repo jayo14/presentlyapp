@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios';
 import apiClient, { tokenManager } from './client';
 import { UserRole } from '../../types';
 
@@ -100,10 +101,12 @@ export interface AuthResponse {
 }
 
 // Authentication API
+const handledByPage = { _skipGlobalErrorHandler: true } as AxiosRequestConfig;
+
 export const authApi = {
   // Register a new user
   register: async (data: RegisterData): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/register/', data);
+    const response = await apiClient.post('/auth/register/', data, handledByPage);
     const result = response.data;
     
     if (result.success && result.tokens) {
@@ -116,7 +119,7 @@ export const authApi = {
 
   // Login
   login: async (data: LoginData): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/login/', data);
+    const response = await apiClient.post('/auth/login/', data, handledByPage);
     const result = response.data;
     
     if (result.success && result.tokens) {
@@ -142,7 +145,7 @@ export const authApi = {
 
   // Google OAuth2 Callback
   googleCallback: async (code: string, redirectUri: string, rememberMe: boolean = true): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/google-callback/', { code, redirect_uri: redirectUri, rememberMe });
+    const response = await apiClient.post('/auth/google-callback/', { code, redirect_uri: redirectUri, rememberMe }, handledByPage);
     const result = response.data;
 
     if (result.success && result.tokens) {
@@ -198,13 +201,13 @@ export const authApi = {
 
   // Request password reset email
   requestPasswordReset: async (email: string): Promise<{ success: boolean; message?: string; error?: string }> => {
-    const response = await apiClient.post('/auth/password-reset/request/', { email });
+    const response = await apiClient.post('/auth/password-reset/request/', { email }, handledByPage);
     return response.data;
   },
 
   // Verify password reset token
   verifyResetToken: async (uid: string, token: string): Promise<{ success: boolean; valid: boolean; email?: string; error?: string }> => {
-    const response = await apiClient.post('/auth/password-reset/verify/', { uid, token });
+    const response = await apiClient.post('/auth/password-reset/verify/', { uid, token }, handledByPage);
     return response.data;
   },
 
@@ -214,19 +217,19 @@ export const authApi = {
       uid,
       token,
       new_password: newPassword,
-    });
+    }, handledByPage);
     return response.data;
   },
 
   // Send email verification OTP
   sendVerificationOTP: async (email: string): Promise<{ success: boolean; message?: string; expires_in?: number; error?: string }> => {
-    const response = await apiClient.post('/auth/email-verification/send/', { email });
+    const response = await apiClient.post('/auth/email-verification/send/', { email }, handledByPage);
     return response.data;
   },
 
   // Verify email with OTP
   verifyEmailOTP: async (email: string, otp: string, rememberMe: boolean = true): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/email-verification/verify/', { email, otp, rememberMe });
+    const response = await apiClient.post('/auth/email-verification/verify/', { email, otp, rememberMe }, handledByPage);
     const result = response.data;
     
     if (result.success && result.tokens) {
