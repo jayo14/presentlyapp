@@ -77,21 +77,6 @@ export const NewsletterSignup: React.FC<NewsletterSignupProps> = ({ source }) =>
           </button>
         </form>
 
-        <div className="mt-8 sm:mt-12 flex flex-col sm:flex-row items-center justify-center gap-4 text-textMuted/60">
-           <div className="flex -space-x-3">
-              {[1,2,3,4].map(i => (
-                <div 
-                  key={i}
-                  aria-hidden="true"
-                  className="h-8 sm:h-10 w-8 sm:w-10 rounded-full border-3 sm:border-4 border-surface bg-surfaceHigh flex items-center justify-center text-[9px] sm:text-[11px] font-black text-text/40"
-                >
-                  {String.fromCharCode(64 + i)}
-                </div>
-              ))}
-           </div>
-           <p className="text-xs sm:text-sm font-bold tracking-tight text-textMuted">Join <span className="text-text">2,500+</span> educators & institution admins</p>
-        </div>
-
         {success && <p className="mt-6 sm:mt-8 text-xs sm:text-sm font-black text-primary animate-bounce">Verification link sent! Check your inbox 🎉</p>}
         {error && <p className="mt-6 sm:mt-8 text-xs sm:text-sm font-black text-red-500">{error}</p>}
       </div>
