@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Steps } from './marketing/blocks';
 import { DataTable, PublicPage, Section, mainAction, textLink } from './PublicPage';
 import { SEO } from './SEO';
 
-const STEPS = [
+const STEPS: Array<[string, string]> = [
   ['The lecturer opens a session', 'Choose the course, the venue and how long check-in stays open. Location checking is on by default, and you can change the allowed distance for a large hall.'],
   ['The class gets a code', 'Show the QR code, read out the 8-character code or share the link. Students can also get a notification when the session opens.'],
   ['Each student checks in', 'The student signs in on their phone and allows location access. Presently takes several readings and sends them to the server.'],
@@ -24,17 +25,7 @@ export const HowItWorksPage: React.FC = () => (
       intro="The lecturer opens a session for a course and venue. Students scan a QR code, type a code or open a link, and their phones share their location for that check-in. Presently’s server compares it with the venue and adds the student to the register, flags the check-in or refuses it."
     >
       <Section title="What are the steps?">
-        <ol className="mt-6 space-y-4">
-          {STEPS.map(([title, text], i) => (
-            <li key={title} className="flex gap-5 rounded-2xl border border-outline bg-surface p-6">
-              <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sungold font-bold text-presently-black">{i + 1}</span>
-              <div>
-                <h3 className="font-headline text-lg font-semibold">{title}</h3>
-                <p className="mt-1 leading-relaxed text-textMuted">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Steps items={STEPS} />
       </Section>
 
       <Section
