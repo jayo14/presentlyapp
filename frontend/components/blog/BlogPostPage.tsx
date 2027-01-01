@@ -8,7 +8,9 @@ import highlightLightCss from 'highlight.js/styles/github.css?url';
 import highlightDarkCss from 'highlight.js/styles/github-dark.css?url';
 
 import { getPostBySlug } from '../../src/lib/blog';
+import { getPrerenderData } from '../../src/lib/prerenderData';
 import type { Post } from '../../src/types/blog';
+import { SITE_URL } from '../seo/seoConfig';
 import { BlogSEO } from './BlogSEO';
 import { NewsletterSignup } from './NewsletterSignup';
 import { PostHeader } from './PostHeader';
@@ -44,8 +46,8 @@ const extractNodeText = (node: React.ReactNode): string => {
 
 export const BlogPostPage: React.FC = () => {
   const { slug = '' } = useParams();
-  const [post, setPost] = useState<Post | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [post, setPost] = useState<Post | null>(() => getPrerenderData<Post>(`blog:${slug}`) ?? null);
+  const [loading, setLoading] = useState(!post);
   const [copiedCodeKey, setCopiedCodeKey] = useState('');
 
   useEffect(() => {
@@ -82,9 +84,11 @@ export const BlogPostPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    const ready = getPrerenderData<Post>(`blog:${slug}`);
+    setPost(ready ?? null);
+    setLoading(!ready);
     getPostBySlug(slug).then((item) => {
-      if (!mounted) return;
+      if (!mounted || (!item && ready)) return;
       setPost(item);
       setLoading(false);
     });
@@ -96,24 +100,17 @@ export const BlogPostPage: React.FC = () => {
 
   const articleSchema = useMemo(() => {
     if (!post) return null;
+    const url = `${SITE_URL}/blog/${post.slug}`;
     return {
-      '@context': 'https://schema.org',
       '@type': 'Article',
+      '@id': `${url}#article`,
       headline: post.title,
       description: post.excerpt,
-      image: post.cover_image,
-      datePublished: post.published_at,
-      author: {
-        '@type': 'Person',
-        name: post.author_name,
-      },
-      publisher: {
-        '@type': 'Organization',
-        name: 'Presently',
-        url: 'https://getpresently.com.ng',
-      },
-      keywords: post.tags.map((tag) => tag.name),
-      mainEntityOfPage: `https://getpresently.com.ng/blog/${post.slug}`,
+      ...(post.cover_image ? { image: post.cover_image } : {}),
+      ...(post.published_at ? { datePublished: post.published_at } : {}),
+      author: { '@type': 'Person', name: post.author_name },
+      publisher: { '@id': `${SITE_URL}/#organization` },
+      mainEntityOfPage: { '@id': `${url}#webpage` },
     };
   }, [post]);
 
@@ -134,7 +131,8 @@ export const BlogPostPage: React.FC = () => {
           <BlogSEO
             title="Blog Post Not Found"
             description="Requested article could not be found."
-            canonicalPath="/blog"
+            canonicalPath={`/blog/${slug}`}
+            noIndex
           />
           <h1 className="font-headline text-4xl font-bold text-text">Article Not Found</h1>
           <p className="mt-4 text-textMuted">The post you are looking for doesn't exist or has been moved.</p>
@@ -149,15 +147,6 @@ export const BlogPostPage: React.FC = () => {
 
   const resolvedSeoTitle = (post.seo_title || '').trim() || post.title;
   const resolvedSeoDescription = (post.seo_description || '').trim() || post.excerpt;
-  const resolvedSeoKeywords = [
-    ...post.tags.map((tag) => tag.name),
-    post.category?.name,
-    post.author_name,
-    'presently blog',
-  ]
-    .filter(Boolean)
-    .join(', ');
-
   const handleCopyCode = async (key: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -183,16 +172,20 @@ export const BlogPostPage: React.FC = () => {
       <BlogSEO
         title={resolvedSeoTitle}
         description={resolvedSeoDescription}
-        keywords={resolvedSeoKeywords}
         canonicalPath={`/blog/${post.slug}`}
         type="article"
         image={post.cover_image || undefined}
         jsonLd={articleSchema || undefined}
+        breadcrumbs={[
+          { name: 'Home', url: `${SITE_URL}/` },
+          { name: 'Blog', url: `${SITE_URL}/blog` },
+          { name: post.title, url: `${SITE_URL}/blog/${post.slug}` },
+        ]}
       />
 
       <LandingHeader />
 
-      <main className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:py-32 lg:px-8">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:py-32 lg:px-8">
         <div className="mb-8 sm:mb-12 md:mb-16">
           <PostHeader post={post} />
         </div>
@@ -222,25 +215,7 @@ export const BlogPostPage: React.FC = () => {
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeHighlight]}
                 components={{
-                  h1: ({ children, ...props }: any) => {
-                    const id = slugify(extractNodeText(children));
-                    return (
-                      <h1
-                        id={id}
-                        className="group scroll-mt-28 sm:scroll-mt-32 mt-10 sm:mt-14 md:mt-16 mb-4 sm:mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center gap-2 font-headline text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-text break-words"
-                        {...props}
-                      >
-                        <span className="flex-1">{children}</span>
-                        <a
-                          href={`#${id}`}
-                          className="opacity-0 transition-opacity text-textMuted group-hover:opacity-100 hover:text-primary shrink-0"
-                          aria-label="Copy section link"
-                        >
-                          <Link2 size={18} className="sm:size-20" />
-                        </a>
-                      </h1>
-                    );
-                  },
+                  h1: ({ children }: any) => <h2 className="mb-4 mt-10 font-headline text-3xl font-black text-text">{children}</h2>,
                   h2: ({ children, ...props }: any) => {
                     const id = slugify(extractNodeText(children));
                     return (
@@ -443,7 +418,7 @@ export const BlogPostPage: React.FC = () => {
               <TableOfContents content={post.content} />
               
               <div className="rounded-xl sm:rounded-2xl border border-outline/10 bg-surface/40 backdrop-blur-md p-6 sm:p-8">
-                <h4 className="font-headline text-base sm:text-lg font-bold text-text mb-4">About the Author</h4>
+                <h2 className="font-headline text-base sm:text-lg font-bold text-text mb-4">About the Author</h2>
                 <div className="flex items-center gap-3 sm:gap-4 mb-4">
                   <div className="h-12 sm:h-14 w-12 sm:w-14 rounded-full bg-surfaceHigh flex items-center justify-center font-black text-lg sm:text-xl text-text border border-outline/10 shrink-0">
                     {post.author_name.slice(0, 1).toUpperCase()}
@@ -463,7 +438,7 @@ export const BlogPostPage: React.FC = () => {
 
         <div className="mt-16 sm:mt-24 md:mt-32 border-t border-outline/10 pt-12 sm:pt-16 md:pt-20">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 sm:mb-12">
-            <h3 className="font-headline text-3xl sm:text-4xl font-black text-text tracking-tight">Read Next</h3>
+            <h2 className="font-headline text-3xl sm:text-4xl font-black text-text tracking-tight">Read Next</h2>
             <Link to="/blog" className="text-primary font-bold hover:underline text-sm sm:text-base">View all articles →</Link>
           </div>
           <RelatedPosts currentSlug={post.slug} tags={post.tags.map((tag) => tag.slug)} />
@@ -472,7 +447,7 @@ export const BlogPostPage: React.FC = () => {
         <section className="mt-16 sm:mt-24 md:mt-32">
           <NewsletterSignup source={post.slug} />
         </section>
-      </main>
+      </div>
 
       <LandingFooter />
     </div>

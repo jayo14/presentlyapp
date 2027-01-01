@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "postbuild": "node scripts/generate-seo-files.mjs",
+    "build": "vite build && vite build --ssr entry-prerender.tsx --outDir dist-ssr --minify false && node scripts/prerender.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

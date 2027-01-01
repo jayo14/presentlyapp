@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 
 import { getAllCategories, getAllPosts, getAllTags } from '../../src/lib/blog';
+import { getPrerenderData } from '../../src/lib/prerenderData';
 import type { Category, Post, Tag } from '../../src/types/blog';
 import { BlogSEO } from './BlogSEO';
 import { NewsletterSignup } from './NewsletterSignup';
@@ -13,7 +14,7 @@ import { LandingFooter } from '../LandingFooter';
 
 export const BlogListPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [posts, setPosts] = useState<Post[]>(() => getPrerenderData<Post[]>('blog:list') ?? []);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ export const BlogListPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    setLoading(!getPrerenderData('blog:list') || Boolean(categoryFilter || tagFilter || searchFilter));
     setCurrentPage(1);
     getAllPosts({ category: categoryFilter || undefined, tag: tagFilter || undefined, search: searchFilter || undefined, page: 1 }).then((items) => {
       if (!mounted) return;
@@ -83,27 +84,18 @@ export const BlogListPage: React.FC = () => {
     setLoadingMore(false);
   };
 
-  const webPageSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: 'Blog | Presently',
-    description: 'Attendance, EdTech, and building for Nigerian universities.',
-    url: 'https://getpresently.com.ng/blog',
-  };
-
   return (
     <div className="min-h-screen bg-background text-text selection:bg-primaryContainer selection:text-primary">
       {/* SEO: Blog listing metadata and WebPage schema */}
       <BlogSEO
-        title="Blog | Presently"
-        description="Attendance, EdTech, and building for Nigerian universities."
+        title="Blog on Attendance in Nigerian Universities"
+        description="Articles on proxy attendance, lecture registers and how lecturers run attendance with Presently in Nigerian universities."
         canonicalPath="/blog"
-        jsonLd={webPageSchema}
       />
 
       <LandingHeader />
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-32 md:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-4 py-32 md:px-6 lg:px-8">
         <section className="relative overflow-hidden rounded-[3rem] border border-outline/10 bg-surface/30 p-8 md:p-20 backdrop-blur-2xl">
           {/* Animated/Dynamic Blobs */}
           <div className="pointer-events-none absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-primary/20 blur-[120px] animate-pulse" />
@@ -127,6 +119,7 @@ export const BlogListPage: React.FC = () => {
                 <Search size={20} className="text-textMuted" />
                 <input
                   className="w-full bg-transparent text-base text-text placeholder:text-textMuted focus:outline-none"
+                  aria-label="Search the blog"
                   placeholder="Search articles, stories, or guides..."
                   defaultValue={searchFilter}
                   onKeyDown={(event) => {
@@ -204,7 +197,7 @@ export const BlogListPage: React.FC = () => {
 
         <section className="mt-20 space-y-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <h3 className="font-headline text-2xl font-black text-text">Explore Categories</h3>
+            <h2 className="font-headline text-2xl font-black text-text">Explore Categories</h2>
             <div className="flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-none">
               <button
                 className={[
@@ -271,7 +264,7 @@ export const BlogListPage: React.FC = () => {
         <section className="mt-12">
           <NewsletterSignup source="blog-list" />
         </section>
-      </main>
+      </div>
 
       <LandingFooter />
     </div>

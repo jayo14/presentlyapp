@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => {
       },
       dedupe: ['react', 'react-dom'],
     },
+    ssr: {
+      noExternal: ['react-helmet-async'],
+    },
     build: {
       // Enable code splitting with aggressive dynamic chunking
       rollupOptions: {
