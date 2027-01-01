@@ -105,7 +105,7 @@ export const BlogListPage: React.FC = () => {
         closing={{
           title: 'Try Presently in one course.',
           text: 'One course is free, with unlimited students and sessions. Students never pay.',
-          actions: <><StartFreeButton /><Link to="/compare/lecture-attendance-nigeria" className={closingLink}>Compare attendance tools</Link></>,
+          actions: <><StartFreeButton /><Link to="/compare/lecture-attendance-nigeria" className={closingLink}>Compare tools</Link></>,
         }}
       >
         <PageHero
