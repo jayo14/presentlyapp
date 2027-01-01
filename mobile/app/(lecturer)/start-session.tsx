@@ -56,12 +56,14 @@ export default function StartSessionScreen() {
     setBusy(true);
     setError(null);
     const start = new Date(Date.now() + delay * 60000);
+    const end = new Date(start.getTime() + minutes * 60000).toISOString();
     try {
       const session: any = await api.sessions.create({
         course: course.id,
         venue: venue.id,
         start_time: start.toISOString(),
-        end_time: new Date(start.getTime() + minutes * 60000).toISOString(),
+        end_time: end,
+        expiry_time: end,
         is_active: true,
         require_qr: true,
         require_gps: true,
