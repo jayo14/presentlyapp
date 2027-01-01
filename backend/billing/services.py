@@ -1,10 +1,143 @@
+import json
+import logging
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from .models import (
     Subscription, SubscriptionStatus, BillingOwner,
     BillingOwnerType, DepartmentSeat, AccountCredit,
+    Payment, PaymentStatus, Plan, PlanInterval,
 )
+
+logger = logging.getLogger(__name__)
+
+FREE_COURSE_LIMIT = 1
+PLAN_PERIODS = {
+    PlanInterval.MONTHLY: timedelta(days=30),
+    PlanInterval.YEARLY: timedelta(days=365),
+}
+
+
+class PlanLimitExceeded(APIException):
+    status_code = 402
+
+
+def check_course_limit(user):
+    """Raise when the user's plan has no room for another course."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    from institutions.models import Course
+
+    get_user_model().objects.select_for_update().get(pk=user.pk)
+    sub = get_active_subscription_for_user(user)
+    limit = sub.plan.course_limit if sub else FREE_COURSE_LIMIT
+    if limit is None:
+        return
+
+    count = Course.objects.filter(
+        Q(lecturer=user) | Q(
+            memberships__user=user,
+            memberships__role__in=['LECTURER', 'CO_LECTURER'],
+            memberships__is_active=True,
+        ),
+        is_active=True,
+    ).distinct().count()
+    if count >= limit:
+        allowance = f'{limit} course' if limit == 1 else f'{limit} courses'
+        raise PlanLimitExceeded({
+            'error': f'Your plan covers {allowance}. Upgrade to Lecturer Pro to add more.',
+            'code': 'plan_limit_exceeded',
+            'limit': limit,
+        })
+
+
+@transaction.atomic
+def record_successful_charge(event_data):
+    """Record a verified Paystack charge and activate what was paid for."""
+    data = event_data.get('data') or {}
+    reference = data.get('reference')
+    metadata = data.get('metadata') or {}
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except ValueError:
+            metadata = {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+
+    plan = Plan.objects.filter(code=metadata.get('plan_code')).first()
+    owner_id = str(metadata.get('billing_owner_id') or '')
+    owner = BillingOwner.objects.select_for_update().filter(id=owner_id).first() if owner_id.isdigit() else None
+    if not reference or not plan or not owner:
+        logger.error('billing.charge_unmatched reference=%s', reference)
+        return None
+
+    amount = data.get('amount') or 0
+    payment, created = Payment.objects.get_or_create(
+        paystack_reference=reference,
+        defaults={
+            'billing_owner': owner,
+            'amount_kobo': amount,
+            'currency': data.get('currency') or 'NGN',
+            'status': PaymentStatus.SUCCESS,
+            'paid_at': timezone.now(),
+            'raw_webhook_payload': event_data,
+        },
+    )
+    if not created:
+        return payment.subscription
+
+    period = PLAN_PERIODS.get(plan.interval)
+    if (
+        period is None
+        or plan.price_kobo <= 0
+        or amount < plan.price_kobo
+        or payment.currency != 'NGN'
+        or plan.billing_owner_type != owner.owner_type
+    ):
+        logger.error('billing.charge_rejected reference=%s plan=%s amount=%s', reference, plan.code, amount)
+        return None
+
+    now = timezone.now()
+    sub = Subscription.objects.filter(billing_owner=owner, plan=plan).order_by('-current_period_end').first()
+    if sub is None:
+        sub = Subscription(billing_owner=owner, plan=plan)
+    paid_up = (
+        sub.pk
+        and sub.status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING)
+        and sub.current_period_end >= now
+        and sub.payments.filter(status=PaymentStatus.SUCCESS).exists()
+    )
+    if paid_up:
+        sub.current_period_end += period
+    else:
+        sub.current_period_start = now
+        sub.current_period_end = now + period
+    sub.status = SubscriptionStatus.ACTIVE
+    sub.save()
+    payment.subscription = sub
+    payment.save(update_fields=['subscription'])
+
+    replaced = Subscription.objects.filter(
+        billing_owner=owner,
+        status__in=[SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING],
+    ).exclude(pk=sub.pk)
+    DepartmentSeat.objects.filter(subscription__in=replaced, is_active=True).exclude(
+        user__in=sub.seats.values('user'),
+    ).update(subscription=sub)
+    replaced.update(status=SubscriptionStatus.CANCELED)
+    return sub
+
+
+def set_status_by_paystack_code(event_data, new_status):
+    code = (event_data.get('data') or {}).get('subscription_code')
+    if code:
+        Subscription.objects.filter(
+            paystack_subscription_code=code, status=SubscriptionStatus.ACTIVE,
+        ).update(status=new_status)
 
 
 def get_active_subscription_for_user(user):
