@@ -1,35 +1,37 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  CheckCircle2,
-  Loader2,
-  Sparkles,
-  GraduationCap,
-} from 'lucide-react';
-import { Button } from '../Button';
+import { Check, Loader2 } from 'lucide-react';
 import { useCurrentPlan, useCheckout } from '../../hooks/useBilling';
 import { authApi } from '../../services/api/auth';
-import { LandingFooter } from '../LandingFooter';
-import { LandingHeader } from '../LandingHeader';
-import { DataTable, mainAction, textLink } from '../PublicPage';
+import { closingLink } from '../LandingPage/Closing';
+import { display, gold, quiet, wrap } from '../LandingPage/ui';
+import { CAMPUS_DEMO, StartFreeButton } from '../marketing/blocks';
+import { DataTable, PageHero, Section, SiteShell, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
 
-const FREE_FEATURES = [
-  'Up to 1 course',
-  'Unlimited students',
-  'Unlimited sessions',
-  'Basic attendance tracking',
-  'Presently branding',
-];
+const FREE_FEATURES = ['1 course', 'Unlimited students', 'Unlimited sessions'];
+const PRO_FEATURES = ['Unlimited courses', 'Course analytics', 'PDF, Excel and CSV export'];
+const CAMPUS_FEATURES = ['₦450,000 for 25 lecturers', '₦800,000 for 50 lecturers', 'Unlimited courses and students'];
 
-const PRO_FEATURES = [
-  'Unlimited courses',
-  'Advanced analytics & insights',
-  'CSV/PDF export',
-  'AI-powered insights',
-  'No Presently branding',
-  'Priority support',
-];
+const card = 'flex flex-col rounded-[2rem] p-7 md:min-h-[480px] md:p-9';
+const dimmed = 'disabled:cursor-not-allowed disabled:opacity-60';
+
+function PlanDetails({ name, price, period, items, dark }: { name: string; price: string; period: string; items: string[]; dark?: boolean }) {
+  return (
+    <>
+      <h2 className="text-xl font-semibold">{name}</h2>
+      <p className={`${display} mt-6 text-[56px] leading-none`}>{price}</p>
+      <p className={`mt-2 ${dark ? 'text-[#D9D2BD]' : 'text-[#6B6657]'}`}>{period}</p>
+      <ul className="mb-10 mt-8 space-y-3.5">
+        {items.map((item) => (
+          <li key={item} className="flex gap-3 text-[17px]">
+            <Check size={20} aria-hidden="true" className={`mt-0.5 shrink-0 ${dark ? 'text-[#F9C406]' : 'text-[#8A6A00]'}`} />
+            {item}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export default function PricingPage() {
   const navigate = useNavigate();
@@ -53,118 +55,60 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <>
       <SEO
         title="Attendance Software Pricing in Naira"
         description="Presently is free for one course. Lecturer Pro is ₦3,000 a month for unlimited courses. Department plans start at ₦200,000 a year."
         canonicalPath="/pricing"
         software
       />
-      <LandingHeader />
-      <div className="mx-auto max-w-5xl px-4 pb-24 pt-32 sm:px-6 lg:px-8">
+      <SiteShell
+        closing={{
+          title: 'Start with one course.',
+          text: 'It is free, with unlimited students and sessions. Students never pay.',
+          actions: <><StartFreeButton label="Start free" /><Link to="/for-departments" className={closingLink}>See department prices</Link></>,
+        }}
+      >
+        <PageHero
+          name="Pricing"
+          title="How much does Presently cost?"
+          intro="Nothing for one course. Lecturer Pro costs ₦3,000 a month and removes the course limit. Department plans start at ₦200,000 a year. Students are never charged."
+        />
 
-        <div className="text-center">
-          <h1 className="font-headline text-4xl font-bold tracking-tight text-text sm:text-5xl">
-            How much does Presently cost?
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-textMuted">
-            Presently is free for one course, with unlimited students and sessions. Lecturer Pro costs ₦3,000 a month and removes the course limit. Department plans start at ₦200,000 a year. Students are never charged.
-          </p>
-        </div>
-
-        <div className="mt-16 grid gap-8 lg:grid-cols-2">
-          {/* Free Plan */}
-          <div className="relative flex flex-col rounded-2xl border border-outline/20 bg-surface p-8">
-            <h2 className="font-headline text-2xl font-semibold text-text">Free</h2>
-            <p className="mt-2 text-sm text-textMuted">For getting started</p>
-            <p className="mt-6">
-              <span className="font-headline text-5xl font-bold text-text">₦0</span>
-              <span className="text-sm text-textMuted">/forever</span>
-            </p>
-            <ul className="mt-8 flex-1 space-y-4">
-              {FREE_FEATURES.map((f) => (
-                <li key={f} className="flex items-start gap-3 text-sm text-textMuted">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sungold" />
-                  {f}
-                </li>
-              ))}
-            </ul>
+        <div className={`${wrap} mt-12 grid gap-4 md:mt-16 lg:grid-cols-3`}>
+          <div className={`${card} bg-white`}>
+            <PlanDetails name="Free" price="₦0" period="to start, no end date" items={FREE_FEATURES} />
             {!signedIn ? (
-              <Link to="/register" className={`${mainAction} mt-8 justify-center`}>Start free</Link>
+              <Link to="/register" className={`${quiet} mt-auto`}>Start free</Link>
             ) : !isPro ? (
-              <Button
-                disabled
-                className="mt-8 w-full cursor-not-allowed opacity-50"
-                variant="outline"
-              >
-                Current plan
-              </Button>
+              <button type="button" disabled className={`${quiet} ${dimmed} mt-auto`}>Current plan</button>
             ) : (
-              <Button
-                onClick={() => navigate('/dashboard')}
-                className="mt-8 w-full"
-                variant="outline"
-              >
-                Back to dashboard
-              </Button>
+              <button type="button" onClick={() => navigate('/dashboard')} className={`${quiet} mt-auto`}>Back to dashboard</button>
             )}
           </div>
 
-          {/* Pro Plan */}
-          <div className="relative flex flex-col rounded-2xl border-2 border-sungold/50 bg-surface p-8 shadow-lg shadow-sungold/5">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-sungold px-4 py-1 text-xs font-semibold text-presently-black">
-                <Sparkles className="h-3 w-3" />
-                Most popular
-              </span>
-            </div>
-            <h2 className="font-headline text-2xl font-semibold text-text">
-              Lecturer Pro
-            </h2>
-            <p className="mt-2 text-sm text-textMuted">
-              For professional lecturers
-            </p>
-            <p className="mt-6">
-              <span className="font-headline text-5xl font-bold text-text">₦3,000</span>
-              <span className="text-sm text-textMuted">/month</span>
-            </p>
-            <ul className="mt-8 flex-1 space-y-4">
-              {PRO_FEATURES.map((f) => (
-                <li key={f} className="flex items-start gap-3 text-sm text-text">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sungold" />
-                  {f}
-                </li>
-              ))}
-            </ul>
+          <div className={`${card} bg-[#1B1811] text-[#FBF9F4]`}>
+            <PlanDetails dark name="Lecturer Pro" price="₦3,000" period="a month" items={PRO_FEATURES} />
             {isPro ? (
-              <Button
-                disabled
-                className="mt-8 w-full cursor-not-allowed"
-              >
-                <GraduationCap className="mr-2 h-4 w-4" />
-                Active plan
-              </Button>
+              <button type="button" disabled className={`${gold} ${dimmed} mt-auto`}>Active plan</button>
             ) : (
-              <Button
-                onClick={handleUpgrade}
-                disabled={checkout.isPending}
-                className="mt-8 w-full"
-              >
+              <button type="button" onClick={handleUpgrade} disabled={checkout.isPending} className={`${gold} ${dimmed} mt-auto focus-visible:outline-white`}>
                 {checkout.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Redirecting…
-                  </>
+                  <><Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />Redirecting…</>
                 ) : (
                   'Upgrade to Pro'
                 )}
-              </Button>
+              </button>
             )}
+          </div>
+
+          <div className={`${card} bg-white`}>
+            <PlanDetails name="Campus" price="₦200,000" period="a year, for a department of 10 lecturers" items={CAMPUS_FEATURES} />
+            <a href={CAMPUS_DEMO} className={`${quiet} mt-auto`}>Request a demo</a>
           </div>
         </div>
 
-        <section className="mt-20">
-          <h2 className="font-headline text-2xl font-bold text-text sm:text-3xl">What is the difference between the plans?</h2>
+        <Section wide title="What is the difference between the plans?">
           <DataTable
             caption="Presently plans compared"
             head={['', 'Free', 'Lecturer Pro', 'Campus']}
@@ -175,12 +119,11 @@ export default function PricingPage() {
               ['Best for', 'Trying it with one class', 'Lecturers with several courses', 'Departments and universities'],
             ]}
           />
-          <p className="mt-8 text-textMuted">
-            Planning for a department? <a className={textLink} href="mailto:support@getpresently.com.ng?subject=Campus%20demo%20request">Request a campus demo</a> or <Link className={textLink} to="/for-departments">see department prices</Link>. You can also <Link className={textLink} to="/compare/lecture-attendance-nigeria">compare attendance tools</Link>.
+          <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
+            Planning for a department? <Link className={inlineLink} to="/for-departments">See department prices</Link>. You can also <Link className={inlineLink} to="/compare/lecture-attendance-nigeria">compare attendance tools</Link>.
           </p>
-        </section>
-      </div>
-      <LandingFooter />
-    </div>
+        </Section>
+      </SiteShell>
+    </>
   );
 }
