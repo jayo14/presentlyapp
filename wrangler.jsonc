@@ -7,7 +7,8 @@
   ],
   "assets": {
     "directory": "./frontend/dist",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash"
   },
   "build": {
     "command": "[ -d frontend ] && (cd frontend && pnpm install && pnpm build) || (pnpm install && pnpm build)"

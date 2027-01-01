@@ -1,12 +1,19 @@
 {
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/:section(app|dashboard|login|register|forgot-password|reset-password|otp-verification|auth|email-verification|verify-email|check-in|accept-invite|billing|onboarding|unauthorized)/:rest*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",
       "destination": "https://presentlyapp-alpha.onrender.com/api/:path*"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:section(dashboard|login|register|forgot-password|reset-password|otp-verification|auth|email-verification|verify-email|check-in|accept-invite|billing|onboarding|unauthorized|blog)/:rest*",
+      "destination": "/app/index.html"
     }
   ]
 }
