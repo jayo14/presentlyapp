@@ -61,7 +61,7 @@ const PrivacyPolicy: React.FC = () => {
                   2. Location Data
                 </h2>
                 <p className="text-textMuted leading-relaxed">
-                  To verify attendance, we collect precise GPS location data from your device at the time of check-in. This data is only collected when you explicitly attempt to mark attendance and is compared against the authorized venue coordinates.
+                  To verify attendance, we collect precise GPS location data from your device at the time of check-in. This data is only collected when you explicitly attempt to mark attendance and is compared against the authorized venue coordinates. We also store a random ID in your browser and send it with each check-in, so a lecturer can see when one phone is used for more than one student. If you check in without a connection, your browser keeps the check-in until it can be sent.
                 </p>
               </div>
 

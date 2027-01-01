@@ -59,7 +59,8 @@ export interface Attendance {
   elevation?: number;
   distance_from_venue?: number;
   location_verified: boolean;
-  status: 'PRESENT' | 'LATE' | 'EXCUSED' | 'ABSENT';
+  status: 'PRESENT' | 'LATE' | 'EXCUSED' | 'FLAGGED' | 'ABSENT';
+  verification_metadata?: { flags?: string[] };
   warning?: string;
 }
 
@@ -75,6 +76,7 @@ export interface CheckInData {
     timestamp: number;
     isMock?: boolean;
   }>;
+  recordedAt?: string;
   visitorId?: string;
   deviceId?: string;
   webglRenderer?: string;
@@ -127,6 +129,22 @@ export const courseApi = {
 };
 
 // Attendance Session API
+const INSTALL_ID_KEY = 'presently_install_id';
+
+// A random ID for this browser, used to notice one phone checking in several students.
+const getInstallId = (): string | undefined => {
+  try {
+    const saved = localStorage.getItem(INSTALL_ID_KEY);
+    if (saved) return saved;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(INSTALL_ID_KEY, id);
+    return id;
+  } catch {
+    return undefined;
+  }
+};
+
 export const sessionApi = {
   // Get all sessions (optionally filtered)
   getAll: async (filters?: { course?: number; active?: boolean }): Promise<AttendanceSession[]> => {
@@ -159,7 +177,7 @@ export const sessionApi = {
 
   // Check in to a session (student only)
   checkIn: async (sessionId: number, data: CheckInData): Promise<Attendance> => {
-    const response = await apiClient.post(`/sessions/${sessionId}/check_in/`, data, { 
+    const response = await apiClient.post(`/sessions/${sessionId}/check_in/`, { ...data, installId: getInstallId() }, { 
       _skipGlobalErrorHandler: true 
     } as any);
     return response.data.attendance;
@@ -168,7 +186,7 @@ export const sessionApi = {
   // Check in by session code (student only)
   checkInByCode: async (code: string, data: CheckInData): Promise<Attendance> => {
     try {
-      const response = await apiClient.post(`/check-in/${code}/`, data, { 
+      const response = await apiClient.post(`/check-in/${code}/`, { ...data, installId: getInstallId() }, { 
         _skipGlobalErrorHandler: true 
       } as any);
       return response.data.attendance || response.data;
@@ -190,6 +208,12 @@ export const sessionApi = {
 
 // Attendance API
 export const attendanceApi = {
+  // Settle a flagged check-in (lecturer/admin only)
+  review: async (id: number, decision: 'accept' | 'reject'): Promise<Attendance> => {
+    const response = await apiClient.post(`/attendances/${id}/review/`, { decision });
+    return response.data.attendance;
+  },
+
   // Get all attendance records (optionally filtered)
   getAll: async (filters?: { session?: number; student?: string }): Promise<Attendance[]> => {
     const response = await apiClient.get('/attendances/', { params: filters });
