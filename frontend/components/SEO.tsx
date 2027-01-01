@@ -6,197 +6,183 @@ import {
   DEFAULT_OG_IMAGE,
   DEFAULT_TITLE,
   SITE_URL,
+  SUPPORT_EMAIL,
   TITLE_TEMPLATE,
   TWITTER_HANDLE,
+  isPrivatePath,
 } from './seo/seoConfig';
+
+type Schema = Record<string, unknown>;
 
 interface SEOProps {
   title?: string;
   description?: string;
-  keywords?: string;
   image?: string;
   url?: string;
   canonicalPath?: string;
   type?: 'website' | 'article';
-  /** Prevent search-engine indexing while still allowing social-preview crawlers to read OG tags */
   noIndex?: boolean;
-  jsonLd?: Record<string, unknown>;
-  /** Breadcrumb items for BreadcrumbList schema: [{ name, url }] */
+  pageType?: 'WebPage' | 'AboutPage' | 'CollectionPage';
+  software?: boolean;
+  faq?: ReadonlyArray<{ q: string; a: string }>;
+  jsonLd?: Schema;
   breadcrumbs?: Array<{ name: string; url: string }>;
 }
+
+const ORGANIZATION_ID = `${SITE_URL}/#organization`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+const SOFTWARE_ID = `${SITE_URL}/#software`;
+
+const BREADCRUMB_NAMES: Record<string, string> = {
+  features: 'Features',
+  'how-it-works': 'How it works',
+  pricing: 'Pricing',
+  documentation: 'Documentation',
+  about: 'About',
+  blog: 'Blog',
+  volunteers: 'Volunteers',
+  privacy: 'Privacy Policy',
+  terms: 'Terms of Service',
+};
+
+const organization: Schema = {
+  '@type': 'Organization',
+  '@id': ORGANIZATION_ID,
+  name: 'Presently',
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/logo.png`,
+  sameAs: ['https://x.com/PresentlyNG'],
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL },
+};
+
+const website: Schema = {
+  '@type': 'WebSite',
+  '@id': WEBSITE_ID,
+  name: 'Presently',
+  url: `${SITE_URL}/`,
+  inLanguage: 'en-NG',
+  publisher: { '@id': ORGANIZATION_ID },
+};
+
+const softwareApplication: Schema = {
+  '@type': 'SoftwareApplication',
+  '@id': SOFTWARE_ID,
+  name: 'Presently',
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Web browser',
+  url: `${SITE_URL}/`,
+  publisher: { '@id': ORGANIZATION_ID },
+  offers: [
+    { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'NGN', url: `${SITE_URL}/pricing` },
+    { '@type': 'Offer', name: 'Lecturer Pro', price: '3000', priceCurrency: 'NGN', url: `${SITE_URL}/pricing` },
+  ],
+};
 
 export const SEO: React.FC<SEOProps> = ({
   title = DEFAULT_TITLE,
   description = DEFAULT_DESCRIPTION,
-  keywords = 'gps attendance system, nigerian universities, university attendance software, location verified attendance, anti proxy attendance',
   image = DEFAULT_OG_IMAGE,
   url,
   canonicalPath,
   type = 'website',
   noIndex = false,
+  pageType = 'WebPage',
+  software = false,
+  faq,
   jsonLd,
   breadcrumbs,
 }) => {
-  const location = useLocation();
-  // SEO: Build canonical URL from route when explicit URL is not provided.
-  const computedPath = canonicalPath || location.pathname;
-  const canonicalUrl = url || `${SITE_URL}${computedPath}`;
-
-  // SEO: Breadcrumb path from canonical path when breadcrumbs not explicitly provided.
-  const defaultBreadcrumbs = breadcrumbs || buildDefaultBreadcrumbs(computedPath);
-
-  // SEO: Normalize title into default + template format.
+  const { pathname } = useLocation();
+  const path = canonicalPath || pathname.replace(/\/+$/, '') || '/';
+  const canonicalUrl = url || `${SITE_URL}${path}`;
+  const hidden = noIndex || isPrivatePath(pathname);
   const fullTitle =
-    title === DEFAULT_TITLE
-      ? DEFAULT_TITLE
-      : TITLE_TEMPLATE.replace('%s', title.replace(/\s*\|\s*Presently$/, ''));
+    title === DEFAULT_TITLE ? title : TITLE_TEMPLATE.replace('%s', title.replace(/\s*\|\s*Presently$/, ''));
+  const crumbs = breadcrumbs || defaultBreadcrumbs(path);
 
-  // SEO: WebPage schema for every public page.
-  const webPageJSONLD = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    '@id': `${canonicalUrl}#webpage`,
-    name: fullTitle,
-    description,
-    url: canonicalUrl,
-    isPartOf: {
-      '@id': `${SITE_URL}#website`,
+  const graph: Schema[] = [
+    organization,
+    website,
+    {
+      '@type': pageType,
+      '@id': `${canonicalUrl}#webpage`,
+      name: fullTitle,
+      description,
+      url: canonicalUrl,
+      inLanguage: 'en-NG',
+      isPartOf: { '@id': WEBSITE_ID },
+      ...(software ? { about: { '@id': SOFTWARE_ID } } : {}),
+      ...(crumbs.length > 1 ? { breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` } } : {}),
     },
-    publisher: {
-      '@id': `${SITE_URL}#organization`,
-    },
-    inLanguage: 'en-NG',
-    isAccessibleForFree: true,
-  };
-
-  // SEO: BreadcrumbList schema matching exact route hierarchy.
-  const breadcrumbListJSONLD = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: defaultBreadcrumbs.map((crumb, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.url,
-    })),
-  };
-
-  // SEO: Organization schema provides global brand context.
-  const schemaOrgJSONLD = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'Presently',
-    url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
-    sameAs: [
-      'https://x.com/PresentlyNG',
-    ],
-    description,
-  };
-
-  // SEO: WebApplication schema establishes educational software entity.
-  const softwareAppJSONLD = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: 'Presently Attendance Management Platform',
-    applicationCategory: 'EducationalApplication',
-    operatingSystem: 'All modern web browsers',
-    url: SITE_URL,
-    description,
-  };
-
-  // SEO: WebSite schema supports sitelinks context.
-  const websiteSchemaJSONLD = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: 'Presently',
-    url: SITE_URL,
-  };
+  ];
+  if (software) graph.push(softwareApplication);
+  if (crumbs.length > 1) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: crumbs.map((crumb, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: crumb.name,
+        item: crumb.url,
+      })),
+    });
+  }
+  if (faq) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      isPartOf: { '@id': `${canonicalUrl}#webpage` },
+      mainEntity: faq.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    });
+  }
+  if (jsonLd) graph.push(jsonLd);
 
   return (
     <Helmet>
-      {/* SEO: Primary metadata */}
-      {/* Primary Meta Tags */}
       <title>{fullTitle}</title>
-      <meta name="title" content={fullTitle} />
       <meta name="description" content={description} />
-      <meta name="keywords" content={keywords} />
-      <meta name="robots" content={noIndex ? 'noindex, nofollow' : 'index, follow'} />
+      <meta name="robots" content={hidden ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
+      {!hidden && <link rel="canonical" href={canonicalUrl} />}
 
-      {/* SEO: Open Graph tags */}
-      {/* Open Graph / Facebook */}
       <meta property="og:type" content={type} />
       <meta property="og:url" content={canonicalUrl} />
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={image} />
+      {image === DEFAULT_OG_IMAGE && <meta property="og:image:width" content="1200" />}
+      {image === DEFAULT_OG_IMAGE && <meta property="og:image:height" content="630" />}
       <meta property="og:site_name" content="Presently" />
+      <meta property="og:locale" content="en_NG" />
 
-      {/* SEO: Twitter cards */}
-      {/* Twitter */}
-      <meta property="twitter:card" content="summary_large_image" />
-      <meta property="twitter:url" content={canonicalUrl} />
-      <meta property="twitter:title" content={fullTitle} />
-      <meta property="twitter:description" content={description} />
-      <meta property="twitter:image" content={image} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={fullTitle} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={image} />
       <meta name="twitter:site" content={TWITTER_HANDLE} />
 
-      {/* SEO: Canonical URL */}
-      {/* Canonical URL */}
-      <link rel="canonical" href={canonicalUrl} />
-
-      {/* SEO: Structured data */}
-      {/* Schema.org JSON-LD */}
-      <script type="application/ld+json">
-        {JSON.stringify(schemaOrgJSONLD)}
-      </script>
-      <script type="application/ld+json">
-        {JSON.stringify(softwareAppJSONLD)}
-      </script>
-      <script type="application/ld+json">
-        {JSON.stringify(websiteSchemaJSONLD)}
-      </script>
-      <script type="application/ld+json">
-        {JSON.stringify(webPageJSONLD)}
-      </script>
-      <script type="application/ld+json">
-        {JSON.stringify(breadcrumbListJSONLD)}
-      </script>
-      {jsonLd && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
+      {!hidden && (
+        <script type="application/ld+json">
+          {JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}
+        </script>
+      )}
     </Helmet>
   );
 };
 
-// Build default breadcrumbs from URL path.
-function buildDefaultBreadcrumbs(pathname: string): Array<{ name: string; url: string }> {
-  const crumbs: Array<{ name: string; url: string }> = [
-    { name: 'Home', url: `${SITE_URL}/` },
-  ];
-
-  const segments = pathname.split('/').filter(Boolean);
-  let currentPath = '';
-
-  segments.forEach((segment) => {
-    currentPath += `/${segment}`;
-    const labelMap: Record<string, string> = {
-      features: 'Features',
-      'how-it-works': 'How It Works',
-      pricing: 'Pricing',
-      documentation: 'Documentation',
-      blog: 'Blog',
-      volunteers: 'Volunteers',
-      privacy: 'Privacy Policy',
-      terms: 'Terms of Service',
-      'check-in': 'Check In',
-      'accept-invite': 'Accept Invite',
-      login: 'Login',
-      register: 'Register',
-    };
+function defaultBreadcrumbs(path: string): Array<{ name: string; url: string }> {
+  const crumbs = [{ name: 'Home', url: `${SITE_URL}/` }];
+  let current = '';
+  for (const segment of path.split('/').filter(Boolean)) {
+    current += `/${segment}`;
     crumbs.push({
-      name: labelMap[segment] || segment.charAt(0).toUpperCase() + segment.slice(1),
-      url: `${SITE_URL}${currentPath}`,
+      name: BREADCRUMB_NAMES[segment] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' '),
+      url: `${SITE_URL}${current}`,
     });
-  });
-
+  }
   return crumbs;
 }
