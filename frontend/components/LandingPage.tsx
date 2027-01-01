@@ -20,8 +20,8 @@ const LandingPage: React.FC = () => (
       faq={LANDING_FAQ}
     />
     <Helmet>
-      <link rel="preload" as="image" href="/images/landing/lecture-room-phone.webp" media="(max-width: 767px)" />
-      <link rel="preload" as="image" href="/images/landing/lecture-room-1920.webp" imageSrcSet="/images/landing/lecture-room-960.webp 960w, /images/landing/lecture-room-1920.webp 1920w" imageSizes="100vw" media="(min-width: 768px)" />
+      <link rel="preload" as="image" href="/images/landing/student-phone-small.webp" media="(max-width: 767px)" />
+      <link rel="preload" as="image" href="/images/landing/student-phone-1800.webp" imageSrcSet="/images/landing/student-phone-1100.webp 1100w, /images/landing/student-phone-1800.webp 1800w" imageSizes="100vw" media="(min-width: 768px)" />
     </Helmet>
     <Nav />
     <Hero />

@@ -95,14 +95,12 @@ export function Coverage() {
           <div ref={ref} className="relative h-[340px] overflow-hidden rounded-[2rem] lg:h-auto">
             <motion.img
               style={{ scale: reduce ? 1 : scale }}
-              src="/images/landing/lecturer-laptop-1200.webp"
-              srcSet="/images/landing/lecturer-laptop-700.webp 700w, /images/landing/lecturer-laptop-1200.webp 1200w"
-              sizes="(max-width: 1023px) 100vw, 900px"
-              width={1200}
-              height={787}
+              src="/images/landing/student-hall-1100.webp"
+              width={1100}
+              height={1650}
               loading="lazy"
-              alt="A man typing on a laptop at the front desk of a full room at Lagos State University."
-              className="absolute inset-0 h-full w-full object-cover object-[30%_50%]"
+              alt="A student takes notes beside his laptop in a tiered lecture hall."
+              className="absolute inset-0 h-full w-full object-cover object-[50%_48%]"
             />
           </div>
         </div>

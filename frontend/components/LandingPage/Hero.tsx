@@ -43,29 +43,35 @@ export function Hero() {
       <div ref={ref} className="relative mx-3 mt-10 md:mx-5 md:mt-12">
         <motion.div style={{ clipPath: reduce ? 'inset(0 0% round 2rem)' : clipPath }}>
           <picture>
-            <source media="(max-width: 767px)" srcSet="/images/landing/lecture-room-phone.webp" />
+            <source media="(max-width: 767px)" srcSet="/images/landing/student-phone-small.webp" />
             <img
-              src="/images/landing/lecture-room-1920.webp"
-              srcSet="/images/landing/lecture-room-960.webp 960w, /images/landing/lecture-room-1920.webp 1920w"
+              src="/images/landing/student-phone-1800.webp"
+              srcSet="/images/landing/student-phone-1100.webp 1100w, /images/landing/student-phone-1800.webp 1800w"
               sizes="100vw"
-              width={1920}
-              height={1024}
+              width={1800}
+              height={1200}
               fetchPriority="high"
-              alt="Students seated close together in a full lecture room at a Nigerian college, looking toward the front."
-              className="h-[520px] w-full object-cover object-center md:h-auto md:max-h-[88vh] md:min-h-[560px] md:object-[50%_60%]"
+              alt="A smiling student checks his phone on a university staircase while two classmates talk behind him."
+              className="h-[520px] w-full object-cover object-top md:h-auto md:max-h-[92vh] md:min-h-[600px] md:object-[50%_18%]"
             />
           </picture>
         </motion.div>
 
         <div role="img" aria-label="Example screens: one student checked in at LT-02, another turned away for being 212 metres from the venue, and a live count of 86 of 142 students." className="pointer-events-none absolute inset-0">
-          <div className="absolute left-1/2 top-5 flex -translate-x-1/2 flex-col gap-3 md:left-auto md:right-[11%] md:top-8 md:translate-x-0">
+          <div className="absolute -bottom-10 left-1/2 flex -translate-x-1/2 flex-col gap-3 md:hidden">
             <Notice ok title="Checked in" text="CSC 301 at LT-02, 10:14 AM" />
             <Notice title="Not checked in" text="You are 212m away from the venue." />
           </div>
-          <div className={`${floating} absolute -bottom-10 left-1/2 w-[290px] -translate-x-1/2 p-5 md:bottom-10 md:left-[11%] md:translate-x-0`}>
-            <p className="text-sm text-[#6B6657]">CSC 301, live now</p>
-            <p className={`${display} mt-1 text-5xl`}>86 <span className="text-lg font-medium tracking-normal text-[#6B6657]">of 142</span></p>
-            <div className="mt-3 h-2 rounded-full bg-[#EFEADD]"><div className="h-full w-[61%] rounded-full bg-[#F9C406]" /></div>
+          <div className="absolute left-[40%] top-7 hidden md:block">
+            <Notice ok title="Checked in" text="CSC 301 at LT-02, 10:14 AM" />
+          </div>
+          <div className="absolute bottom-10 right-[8%] hidden flex-col items-end gap-3 md:flex">
+            <Notice title="Not checked in" text="You are 212m away from the venue." />
+            <div className={`${floating} w-[296px] p-5`}>
+              <p className="text-sm text-[#6B6657]">CSC 301, live now</p>
+              <p className={`${display} mt-1 text-5xl`}>86 <span className="text-lg font-medium tracking-normal text-[#6B6657]">of 142</span></p>
+              <div className="mt-3 h-2 rounded-full bg-[#EFEADD]"><div className="h-full w-[61%] rounded-full bg-[#F9C406]" /></div>
+            </div>
           </div>
         </div>
       </div>
