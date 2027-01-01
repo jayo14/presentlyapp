@@ -17,7 +17,7 @@ const PLANS = [
     name: 'Lecturer Pro',
     price: '₦3,000',
     period: 'per month',
-    note: 'or ₦30,000 a year, 2 months free',
+    note: null,
     pro: true,
     features: ['Unlimited courses', 'Advanced analytics', 'CSV and PDF export', 'No Presently branding', 'Priority support'],
   },
