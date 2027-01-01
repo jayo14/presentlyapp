@@ -182,6 +182,11 @@ export const CreateSessionPage: React.FC = () => {
         });
     };
 
+    const handleHallAdded = (venue: Venue) => {
+        queryClient.setQueryData<Venue[]>(['venues'], (list = []) => [...list, venue]);
+        setSelectedVenue(String(venue.id));
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -371,6 +376,7 @@ export const CreateSessionPage: React.FC = () => {
                         </select>
                         <MapPin className="absolute right-4 top-1/2 -translate-y-1/2 text-primary pointer-events-none" size={20} />
                     </div>
+                        <AddHall onAdded={handleHallAdded} />
                 </div>
 
 
@@ -600,12 +606,7 @@ export const CreateSessionPage: React.FC = () => {
                                 onChange={(val) => setSelectedVenue(val.toString())}
                                 required
                             />
-                            <AddHall
-                                onAdded={(venue) => {
-                                    queryClient.setQueryData<any[]>(['venues'], (list = []) => [...list, venue]);
-                                    setSelectedVenue(String(venue.id));
-                                }}
-                            />
+                            <AddHall onAdded={handleHallAdded} />
                         </div>
 
                         <div>

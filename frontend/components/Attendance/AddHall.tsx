@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { MapPin } from 'lucide-react';
 import { venueApi } from '../../services/api/venues';
@@ -8,6 +8,7 @@ import type { Venue } from '../../types';
 const MAX_ACCURACY_METRES = 50;
 
 export const AddHall: React.FC<{ onAdded: (venue: Venue) => void }> = ({ onAdded }) => {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -57,18 +58,18 @@ export const AddHall: React.FC<{ onAdded: (venue: Venue) => void }> = ({ onAdded
 
   return (
     <div className="mt-3 rounded-2xl border border-outline p-4">
-      <label htmlFor="new-hall" className="block text-sm font-semibold text-text">Name of the hall</label>
+      <label htmlFor={id} className="block text-sm font-semibold text-text">Name of the hall</label>
       <input
-        id="new-hall"
+        id={id}
         value={name}
         maxLength={200}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save(); } }}
         placeholder="LT-02"
-        aria-describedby="new-hall-help"
+        aria-describedby={`${id}-help`}
         className="mt-1.5 h-11 w-full rounded-xl border border-outline bg-background px-3 text-base text-text"
       />
-      <p id="new-hall-help" className="mt-2 text-sm text-textMuted">Stand in the hall when you save. Students within 80 metres of you can check in. Lecturers at your university will see it too.</p>
+      <p id={`${id}-help`} className="mt-2 text-sm text-textMuted">Stand in the hall when you save. Students within 80 metres of you can check in. Lecturers at your university will see it too.</p>
       {error && <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-400">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={save} disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-full bg-sungold px-5 text-sm font-semibold text-presently-black disabled:opacity-60">
