@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { PublicPage, Section, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
-import { ComparisonTable, FaqSection, RelatedLinks, SampleRegister, StartFree, type FaqItem } from '../marketing/blocks';
+import { ComparisonTable, FaqSection, RelatedLinks, SampleRegister, StartFreeButton, type FaqItem } from '../marketing/blocks';
 import { HUB, compareBreadcrumbs } from './AlternativePage';
 
 const PATH = '/alternatives/paper-register';
@@ -34,6 +34,7 @@ export const PaperRegisterPage: React.FC = () => (
       breadcrumbs={compareBreadcrumbs('Paper register', PATH)}
     />
     <PublicPage
+      closing={{ title: 'Run it beside paper for one week.', text: 'Use your free course in your next lecture and keep the sheet going too. Then compare the two lists.', actions: <StartFreeButton /> }}
       name="Paper register"
       parent={HUB}
       title="The paper register cannot tell you who was in the hall."
@@ -44,12 +45,12 @@ export const PaperRegisterPage: React.FC = () => (
         title="What goes wrong with paper"
         answer="Picture a 300-level class on a Monday morning. You pass a sheet round at 8:15. By the time it reaches the back, some names are in the same handwriting, two rows never saw it, and a latecomer adds four friends at the door."
       >
-        <p className="mt-4 max-w-3xl leading-relaxed text-textMuted">
+        <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
           Calling names is fairer but slow. At three seconds a name, 300 names take 15 minutes. Then exam time comes, and someone has to add up a semester of loose sheets to work out who reached the attendance minimum.
         </p>
       </Section>
 
-      <Section title="Paper and Presently, side by side">
+      <Section wide title="Paper and Presently, side by side.">
         <ComparisonTable caption="Paper register and Presently compared" left="Paper register" right="Presently" rows={ROWS} />
       </Section>
 
@@ -57,7 +58,7 @@ export const PaperRegisterPage: React.FC = () => (
         title="How the location check helps"
         answer="You open a session for a course and a venue, then put the code on the board. Each phone sends several location readings, and the server compares them with the venue. A good check-in goes on the register. A weak or odd one is flagged. A faked location is refused."
       >
-        <p className="mt-4 max-w-3xl leading-relaxed text-textMuted">
+        <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
           The flagged list is the useful part. Instead of suspecting the whole class, you have a few names to ask about. Read <Link className={inlineLink} to="/how-it-works">how a check-in is decided</Link>.
         </p>
       </Section>
@@ -69,7 +70,6 @@ export const PaperRegisterPage: React.FC = () => (
 
       <FaqSection items={FAQ} />
 
-      <StartFree title="Run it beside paper for one week." text="Use your free course in your next lecture and keep the sheet going too. Then compare the two lists." />
 
       <RelatedLinks
         links={[

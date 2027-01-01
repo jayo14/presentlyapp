@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { LECTURER_PLANS } from '../../data/plans';
+import { ink, quiet } from '../LandingPage/ui';
 import { DataTable, PublicPage, Section, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
-import { FaqSection, Photo, RelatedLinks, StartFree, Steps, type FaqItem } from '../marketing/blocks';
+import { FaqSection, Photo, RelatedLinks, StartFreeButton, Steps, type FaqItem } from '../marketing/blocks';
 
 const STEPS: Array<[string, string]> = [
   ['Open a session', 'Pick the course, the lecture hall and how long the session lasts.'],
@@ -30,8 +31,10 @@ export const LecturersPage: React.FC = () => (
     />
     {/* Photo from Pexels (Pexels licence), the same file as the landing page. */}
     <PublicPage
+      closing={{ title: 'Try it in your next lecture.', text: 'One course is free, with no end date and no limit on students.', actions: <StartFreeButton /> }}
       name="For lecturers"
       title="Start teaching while the register fills itself."
+      actions={<><Link to="/register" className={ink}>Start free as a lecturer</Link><Link to="/how-it-works" className={quiet}>See how it works</Link></>}
       intro="Put a code on the board. Students check in from their seats, and you finish with a list of who is present, who is missing and who to ask about."
       visual={<Photo src="/images/landing/student-hall-1100.webp" width={1100} height={1650} position="object-[50%_45%]" alt="A student takes notes beside his laptop in a tiered lecture hall." />}
     >
@@ -42,7 +45,7 @@ export const LecturersPage: React.FC = () => (
 
       <Section title="What happens in your next lecture">
         <Steps items={STEPS} />
-        <p className="mt-6 max-w-3xl leading-relaxed text-textMuted">
+        <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
           A good check-in more than 15 minutes after the start is recorded as late. See <Link className={inlineLink} to="/how-it-works">every possible result</Link>.
         </p>
       </Section>
@@ -57,18 +60,17 @@ export const LecturersPage: React.FC = () => (
         answer="The register is strong evidence, not proof. GPS can drift in a concrete hall, and Presently cannot see who is holding a phone. Flagged students are for you to ask about, not to punish automatically."
       />
 
-      <Section id="pricing" title="What it costs a lecturer">
+      <Section wide id="pricing" title="What it costs a lecturer.">
         <DataTable
           caption="Presently plans for lecturers"
           head={['Plan', 'Price', 'Courses', 'Includes']}
           rows={LECTURER_PLANS.map(({ name, price, courses, includes }) => [name, price, courses, includes])}
         />
-        <p className="mt-4 text-textMuted">Students are never charged. Several lecturers in one department? See <Link className={inlineLink} to="/for-departments">department prices</Link>.</p>
+        <p className="mt-6 text-lg leading-relaxed text-textMuted">Students are never charged. Several lecturers in one department? See <Link className={inlineLink} to="/for-departments">department prices</Link>.</p>
       </Section>
 
       <FaqSection items={FAQ} />
 
-      <StartFree title="Try it in your next lecture." text="One course is free, with no end date and no limit on students." />
 
       <RelatedLinks
         links={[
