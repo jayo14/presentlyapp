@@ -6,6 +6,7 @@ import { Wordmark } from './ui';
 export const NAV = [
   ['How it works', '#how'],
   ['What it covers', '#features'],
+  ['Why Presently', '#why'],
   ['Pricing', '#pricing'],
   ['Questions', '#faq'],
 ] as const;
