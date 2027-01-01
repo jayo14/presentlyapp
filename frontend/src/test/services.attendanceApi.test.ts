@@ -74,6 +74,13 @@ describe('sessionApi', () => {
       expect(result.id).toBe(1);
       expect(mockPost).toHaveBeenCalledWith('/sessions/', { course: 10 });
     });
+
+    it('keeps check-in open until the session ends', async () => {
+      const end_time = '2027-01-04T11:00:00.000Z';
+      mockPost.mockResolvedValueOnce({ data: makeSession({ end_time }) });
+      await sessionApi.create({ course: 10, end_time });
+      expect(mockPost).toHaveBeenCalledWith('/sessions/', { course: 10, end_time, expiry_time: end_time });
+    });
   });
 
   describe('end', () => {

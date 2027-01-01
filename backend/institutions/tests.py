@@ -85,6 +85,26 @@ class CheckInTests(TestCase):
         self.assertEqual(Attendance.objects.first().status, 'LATE')
 
     @patch('institutions.attendance_logic.verify_location')
+    def test_check_in_stays_open_until_session_ends(self, mock_verify):
+        mock_verify.return_value = (True, 10.0)
+        now = timezone.now()
+        session = AttendanceSession.objects.create(
+            course=self.course, venue=self.venue,
+            start_time=now - datetime.timedelta(minutes=45),
+            end_time=now + datetime.timedelta(minutes=75),
+            is_active=True,
+        )
+        view = AttendanceSessionViewSet.as_view({'post': 'check_in'})
+        data = {'latitude': 10.0, 'longitude': 10.0, 'accuracy': 10, 'code': session.session_code}
+        request = self.factory.post(f'/api/sessions/{session.id}/check_in/', data)
+        force_authenticate(request, user=self.student)
+
+        response = view(request, pk=session.id)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Attendance.objects.get(session=session).status, 'LATE')
+
+    @patch('institutions.attendance_logic.verify_location')
     def test_check_in_location_fail(self, mock_verify):
         # Mock verification to return False (too far)
         mock_verify.return_value = (False, 100.0)

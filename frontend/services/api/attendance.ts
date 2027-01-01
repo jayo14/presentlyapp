@@ -142,7 +142,7 @@ export const sessionApi = {
 
   // Create session (lecturer/admin only)
   create: async (data: Partial<AttendanceSession>): Promise<AttendanceSession> => {
-    const response = await apiClient.post('/sessions/', data);
+    const response = await apiClient.post('/sessions/', data.end_time ? { ...data, expiry_time: data.end_time } : data);
     return response.data;
   },
 
