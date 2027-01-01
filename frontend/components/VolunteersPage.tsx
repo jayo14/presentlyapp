@@ -156,13 +156,13 @@ export const VolunteersPage: React.FC = () => {
     <div className="min-h-screen bg-background text-textMuted font-sans selection:bg-primary selection:text-on-primary-fixed overflow-x-hidden">
       {/* SEO: Page metadata for volunteer route. */}
       <SEO
-        title="Volunteers"
-        description="Join Presently as a volunteer and help build GPS-verified attendance infrastructure for Nigerian universities."
+        title="Volunteer as a Developer or Designer"
+        description="Help build attendance software for Nigerian universities. Presently needs volunteer backend and mobile developers, designers and social media creators."
         canonicalPath="/volunteers"
       />
       <LandingHeader />
 
-      <main className="pt-32 pb-20 px-6 max-w-7xl mx-auto grid lg:grid-cols-2 gap-20 items-start">
+      <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto grid lg:grid-cols-2 gap-20 items-start">
         {/* Left Side: Content */}
         <div className="space-y-12">
           <div>
@@ -174,7 +174,7 @@ export const VolunteersPage: React.FC = () => {
               <Users size={16} />
               <span>Join the Movement</span>
             </motion.div>
-            <h1 className="font-headline text-5xl md:text-primaryxl font-bold tracking-tight text-text mb-8 leading-[1.1]">
+            <h1 className="font-headline text-5xl md:text-6xl font-bold tracking-tight text-text mb-8 leading-[1.1]">
               Build the future of <br />
               <span className="text-primary">Academic Integrity.</span>
             </h1>
@@ -205,7 +205,7 @@ export const VolunteersPage: React.FC = () => {
                   <Check size={14} />
                 </div>
                 <role.icon className={`mb-4 ${selectedRole === role.id ? 'text-primary' : 'text-textMuted'}`} size={28} />
-                <h3 className="font-headline font-bold text-text mb-2">{role.title}</h3>
+                <h2 className="font-headline font-bold text-text mb-2">{role.title}</h2>
                 <p className="text-sm text-textMuted">{role.desc}</p>
               </button>
             ))}
@@ -297,7 +297,7 @@ export const VolunteersPage: React.FC = () => {
             )}
           </form>
         </motion.div>
-      </main>
+      </div>
     </div>
   );
 };

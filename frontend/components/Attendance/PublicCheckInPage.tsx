@@ -376,7 +376,7 @@ export const PublicCheckInPage: React.FC = () => {
   const sessionDescription = session
     ? `Mark your attendance for ${session.course_name} (${session.course_code})${session.lecturer_name ? ` — ${session.lecturer_name}` : ''}${session.venue_name ? ` at ${session.venue_name}` : ''}. Powered by Presently.`
     : 'Mark your attendance for this session. Powered by Presently.';
-  const sessionUrl = `https://getpresently.com.ng/check-in/${sessionCode ?? ''}`;
+  const sessionUrl = `https://www.getpresently.com.ng/check-in/${sessionCode ?? ''}`;
 
   return (
     <>

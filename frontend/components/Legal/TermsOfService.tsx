@@ -1,6 +1,6 @@
 import React from 'react';
 import { ChevronRight, FileText } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LandingHeader } from '../LandingHeader';
 import { Footer as LandingFooter } from '../LandingPage/LandingFooter';
 import { Logo } from '../Logo';
@@ -14,7 +14,7 @@ const TermsOfService: React.FC = () => {
       {/* SEO: Legal page metadata for terms route. */}
       <SEO
         title="Terms of Service"
-        description="Read Presently terms of service for platform usage, account responsibilities, and compliance policies."
+        description="The rules for using Presently, including account responsibility, honest check-ins and what can happen if someone fakes their location."
         canonicalPath="/terms"
       />
       {/* Header */}
@@ -25,12 +25,7 @@ const TermsOfService: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1 text-sm text-textMuted mb-8">
-            <button 
-              onClick={() => navigate('/')} 
-              className="hover:text-primary transition-colors font-medium"
-            >
-              Home
-            </button>
+            <Link to="/" className="inline-flex items-center hover:text-primary transition-colors font-medium">Home</Link>
             <ChevronRight size={14} className="text-outline" />
             <span className="text-text font-medium">Terms of Service</span>
           </nav>

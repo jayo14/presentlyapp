@@ -1,6 +1,6 @@
 import React from 'react';
 import { ChevronRight, Shield } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LandingHeader } from '../LandingHeader';
 import { Footer as LandingFooter } from '../LandingPage/LandingFooter';
 import { Logo } from '../Logo';
@@ -14,7 +14,7 @@ const PrivacyPolicy: React.FC = () => {
       {/* SEO: Legal page metadata for privacy route. */}
       <SEO
         title="Privacy Policy"
-        description="Understand how Presently handles personal data, location verification, and security for university attendance workflows."
+        description="What Presently collects when you sign up and check in, how location is used for attendance, and how to access, correct or delete your data."
         canonicalPath="/privacy"
       />
       {/* Header */}
@@ -25,12 +25,7 @@ const PrivacyPolicy: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1 text-sm text-textMuted mb-8">
-            <button 
-              onClick={() => navigate('/')} 
-              className="hover:text-primary transition-colors font-medium"
-            >
-              Home
-            </button>
+            <Link to="/" className="inline-flex items-center hover:text-primary transition-colors font-medium">Home</Link>
             <ChevronRight size={14} className="text-outline" />
             <span className="text-text font-medium">Privacy Policy</span>
           </nav>

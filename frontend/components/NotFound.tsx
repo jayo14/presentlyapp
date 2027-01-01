@@ -40,7 +40,7 @@ export const NotFound: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 </div>
             </div>
 
-            <h2 className="font-headline text-3xl font-bold mb-3 text-text">Page Not Found</h2>
+            <h1 className="font-headline text-3xl font-bold mb-3 text-text">Page Not Found</h1>
             <p className="text-textMuted mb-8 leading-relaxed">
                 The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.
             </p>
