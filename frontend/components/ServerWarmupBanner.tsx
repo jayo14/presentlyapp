@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 export interface ServerWarmupBannerProps {
   backendUrl?: string;
@@ -11,6 +12,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
   timeoutThresholdMs = 1800,
   autoHideMs = 3000,
 }) => {
+  const { pathname } = useLocation();
   const [status, setStatus] = useState<'idle' | 'warming' | 'ready' | 'hidden'>('idle');
   const [message, setMessage] = useState<string>('');
 
@@ -95,7 +97,7 @@ export const ServerWarmupBanner: React.FC<ServerWarmupBannerProps> = ({
     };
   }, [backendUrl, timeoutThresholdMs, autoHideMs]);
 
-  if (status === 'idle' || status === 'hidden') {
+  if (pathname === '/' || status === 'idle' || status === 'hidden') {
     return null;
   }
 
