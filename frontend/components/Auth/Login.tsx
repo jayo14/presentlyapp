@@ -86,7 +86,7 @@ export const Login: React.FC = () => {
       title={user ? 'Signing you in' : 'Welcome back'}
       intro={user ? undefined : 'Sign in to open a session, check in or see your attendance.'}
       aside={<>New here? <Link className={textLink} to={redirectTo ? `/register?redirect_to=${encodeURIComponent(redirectTo)}` : '/register'}>Create an account</Link></>}
-      photo="room"
+      photo="phone"
       overlay={
         <OverlayCard>
           <p className="text-sm text-[#6B6657]">CSC 301, live now</p>

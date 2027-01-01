@@ -60,7 +60,7 @@ export const AcceptInvitePage: React.FC = () => {
   }[pageState];
 
   return (
-    <AuthShell title={copy.title} intro={copy.intro} photo="lecturer">
+    <AuthShell title={copy.title} intro={copy.intro} photo="hall">
       <SEO title="Accept Staff Invitation | Presently" description="Accept your staff invitation and set a password to get started." />
       {pageState === 'loading' && <Waiting>Setting up your account</Waiting>}
       {pageState === 'success' && <Waiting>Taking you to your dashboard</Waiting>}

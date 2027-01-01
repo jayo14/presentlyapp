@@ -92,7 +92,7 @@ export const Register: React.FC = () => {
       title={user ? 'Almost there' : 'Join Presently'}
       intro={user ? undefined : 'Lecturers and students both start here. You choose your role next.'}
       aside={<>Have an account? <Link className={textLink} to={redirectParam ? `/login?redirect_to=${encodeURIComponent(redirectParam)}` : '/login'}>Sign in</Link></>}
-      photo="lecturer"
+      photo="hall"
       overlay={
         <OverlayCard>
           <p className="text-sm font-semibold">CSC 301 register</p>

@@ -6,19 +6,20 @@ import { getGoogleAuthRedirectUri } from '../../utils/authRedirect';
 import { Wordmark, display, gold, ink, quiet } from '../LandingPage/ui';
 
 const PHOTOS = {
-  room: {
-    src: '/images/landing/lecture-room-1920.webp',
-    alt: 'Students seated close together in a full lecture room at a Nigerian college.',
-    position: 'object-[72%_50%]',
-    credit: 'Kambai Akau, CC BY-SA 4.0',
-    source: 'https://commons.wikimedia.org/wiki/File:A_classroom_with_students_at_the_College_of_Medicine,_FUASK.jpg',
+  phone: {
+    src: '/images/landing/student-phone-1800.webp',
+    alt: 'A smiling student checks his phone on a university staircase.',
+    position: 'object-[9%_50%]',
   },
-  lecturer: {
-    src: '/images/landing/lecturer-laptop-1200.webp',
-    alt: 'A man typing on a laptop at the front desk of a full room at Lagos State University.',
-    position: 'object-[32%_50%]',
-    credit: 'Macdanpets, CC0',
-    source: 'https://commons.wikimedia.org/wiki/File:Yoruba_wikimedians_user_group_training_of_lecturers_and_students_at_Lasu_3.jpg',
+  hall: {
+    src: '/images/landing/student-hall-1100.webp',
+    alt: 'A student takes notes beside his laptop in a tiered lecture hall.',
+    position: 'object-[50%_60%]',
+  },
+  outside: {
+    src: '/images/landing/students-outside-1800.webp',
+    alt: 'Three students laughing together as they leave a campus building.',
+    position: 'object-[40%_50%]',
   },
 };
 
@@ -36,7 +37,7 @@ interface AuthShellProps {
   children?: React.ReactNode;
 }
 
-export const AuthShell: React.FC<AuthShellProps> = ({ title, intro, aside, photo = 'room', overlay, children }) => {
+export const AuthShell: React.FC<AuthShellProps> = ({ title, intro, aside, photo = 'outside', overlay, children }) => {
   const image = PHOTOS[photo];
   return (
     <div className="grid min-h-screen bg-[#FBF9F4] font-['DM_Sans'] text-[#1B1811] [color-scheme:light] lg:grid-cols-[1fr_1.05fr]">
@@ -54,8 +55,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({ title, intro, aside, photo
       <div className="relative m-3 ml-0 hidden lg:block">
         <div className="sticky top-3 h-[calc(100vh-1.5rem)] overflow-hidden rounded-[2rem] bg-[#EFEADD]">
           <img src={image.src} alt={image.alt} className={`h-full w-full object-cover motion-safe:animate-auth-photo ${image.position}`} />
-          <a href={image.source} className="absolute right-4 top-4 inline-flex !min-h-0 items-center rounded-full bg-[#1B1811]/80 px-3 py-1.5 text-xs text-[#FBF9F4]">Photo: {image.credit}</a>
-          {overlay && <div aria-hidden="true" className="absolute bottom-8 left-8">{overlay}</div>}
+          {overlay && <div aria-hidden="true" className="absolute bottom-8 right-8">{overlay}</div>}
         </div>
       </div>
     </div>
