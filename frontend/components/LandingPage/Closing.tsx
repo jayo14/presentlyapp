@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { NAV } from './Nav';
 import { DEMO, display, gold } from './ui';
 
 const link = 'flex min-h-11 items-center text-[#D9D2BD] transition-colors hover:text-white';
@@ -45,13 +44,18 @@ export function Closing() {
       </div>
 
       <div className="grid grid-cols-2 gap-x-8 gap-y-6 px-6 pt-10 md:flex md:gap-20 md:px-16">
-        <nav aria-label="Product">{NAV.map(([label, href]) => <a key={href} href={href} className={link}>{label}</a>)}</nav>
+        <nav aria-label="Product">
+          <Link to="/features" className={link}>Attendance features</Link>
+          <Link to="/how-it-works" className={link}>How GPS attendance works</Link>
+          <Link to="/pricing" className={link}>Plans and prices</Link>
+        </nav>
         <nav aria-label="Resources">
           <Link to="/documentation" className={link}>Documentation</Link>
           <Link to="/blog" className={link}>Blog</Link>
           <Link to="/volunteers" className={link}>Volunteers</Link>
         </nav>
         <nav aria-label="Company">
+          <Link to="/about" className={link}>About</Link>
           <a href="mailto:support@getpresently.com.ng" className={link}>Contact</a>
           <Link to="/privacy" className={link}>Privacy</Link>
           <Link to="/terms" className={link}>Terms</Link>

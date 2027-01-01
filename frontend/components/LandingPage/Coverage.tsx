@@ -37,13 +37,13 @@ const TABS = [
   },
   {
     id: 'clearance',
-    label: 'Exam clearance',
-    title: 'The 75% rule, worked out.',
-    text: 'Presently adds up each student’s recorded attendance and shows who qualifies. You can still approve or reject anyone yourself.',
+    label: 'The 75% rule',
+    title: 'See who is below 75%.',
+    text: 'Presently adds up each student’s attendance as the semester goes on, so you can spot who may miss the exam cut-off while there is still time.',
     ui: (
       <div className={`${panel} divide-y divide-[#EFEADD] !py-2`}>
-        <Row name="Amaka Obi" meta="92% attendance" tag="Cleared" />
-        <Row name="Zainab Musa" meta="81% attendance" tag="Cleared" />
+        <Row name="Amaka Obi" meta="92% attendance" tag="Above 75%" />
+        <Row name="Zainab Musa" meta="81% attendance" tag="Above 75%" />
         <Row name="Tunde Bello" meta="58% attendance" tag="Below 75%" tone="warn" />
       </div>
     ),

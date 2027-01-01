@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { h2, wrap } from './ui';
 
-const FAQS = [
+export const FAQS = [
+  ['What is Presently?', 'Presently is lecture attendance software for Nigerian universities. A lecturer opens a session for a course and venue, and students check in from their own phones. The server compares each phone’s location with the venue before adding the student to the register. It needs no fingerprint scanner, and one course is free.'],
   ['Can a student still cheat it?', 'It is much harder, but not impossible. Presently checks location, looks for faked GPS and flags unusual check-ins. Someone with a modified phone may still get through, so treat the register as strong evidence, not proof.'],
   ['Does GPS work inside a concrete hall?', 'Usually, but it can drift. Presently takes several readings and your venue boundary can be set wider. If a student still cannot get through, mark them by hand.'],
   ['Do students need to install an app?', 'No. The check-in link opens in the phone’s browser. Students do need a Presently account and must be registered for the course.'],
