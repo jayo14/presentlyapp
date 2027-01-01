@@ -46,7 +46,7 @@ export const ClassRepsPage: React.FC = () => (
       <Section title="How to mark someone by hand" answer="Use this for a dead phone, no phone, or a location that will not settle. First check that the person is really in the hall.">
         <CheckList
           items={[
-            'Sign in, go to getpresently.com.ng/dashboard/sessions and open the live session.',
+            'Sign in, add /dashboard/sessions to the site address, and open the live session.',
             'Choose manual attendance.',
             'Enter the student’s full name and matric number, then save.',
             'If you are told the student is not registered for the course, send them to the lecturer.',

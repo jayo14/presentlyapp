@@ -5,7 +5,7 @@ import { DataTable, PublicPage, Section, mainAction, textLink } from './PublicPa
 import { SEO } from './SEO';
 
 const STEPS: Array<[string, string]> = [
-  ['The lecturer opens a session', 'Choose the course, the venue and how long check-in stays open. Location checking is on by default, and you can change the allowed distance for a large hall.'],
+  ['The lecturer opens a session', 'Choose the course, the venue and how long check-in stays open. Location checking is on by default, using the boundary your administrator set for that hall.'],
   ['The class gets a code', 'Show the QR code, read out the 8-character code or share the link. Students can also get a notification when the session opens.'],
   ['Each student checks in', 'The student signs in on their phone and allows location access. Presently takes several readings and sends them to the server.'],
   ['The server decides', 'It confirms that the session is open and the student is registered for the course, then scores the location, device and network signals.'],
@@ -46,7 +46,7 @@ export const HowItWorksPage: React.FC = () => (
 
       <Section
         title="Does GPS work inside a concrete hall?"
-        answer="Usually, but thick walls can make it drift. Presently takes several readings instead of trusting one, and you can allow a wider distance for a difficult hall. If a student still cannot get through, a lecturer or class rep can mark them by hand."
+        answer="Usually, but thick walls can make it drift. Presently takes several readings instead of trusting one, and an administrator can widen the boundary of a difficult hall. If a student still cannot get through, a lecturer or class rep can mark them by hand."
       />
 
       <Section
