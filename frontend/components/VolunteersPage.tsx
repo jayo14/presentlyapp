@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Users, Code,
-  Smartphone, PenTool, Share2,
-  Send, Check
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { Button } from './Button';
-import { Input } from './Input';
-import { LandingHeader } from './LandingHeader';
+import { Link } from 'react-router-dom';
+import { closingLink } from './LandingPage/Closing';
+import { gold, ink, wrap } from './LandingPage/ui';
+import { PageHero, SiteShell, inlineLink } from './PublicPage';
 import { SEO } from './SEO';
 
+const SUPPORT_EMAIL = 'support@getpresently.com.ng';
+
 const roles = [
-  { id: 'backend', title: 'Backend Developer', icon: Code, desc: 'Scaling our Python/Django infrastructure and API security.' },
-  { id: 'mobile', title: 'Mobile Developer', icon: Smartphone, desc: 'Building cross-platform experiences with React Native & Expo.' },
-  { id: 'design', title: 'UI/UX Designer', icon: PenTool, desc: 'Crafting intuitive and beautiful academic interfaces.' },
-  { id: 'social', title: 'Social Media Creator', icon: Share2, desc: 'Building our brand presence across academic communities.' }
+  { id: 'backend', title: 'Backend developer', desc: 'Work on the Django API that decides each check-in.' },
+  { id: 'mobile', title: 'Mobile developer', desc: 'Build the phone app with React Native and Expo.' },
+  { id: 'design', title: 'UI/UX designer', desc: 'Make check-in and reports easier to use.' },
+  { id: 'social', title: 'Social media creator', desc: 'Show lecturers and students what Presently does.' },
 ];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,10 +53,26 @@ const isValidPortfolioUrl = (value: string) => {
   }
 };
 
+const buildMailto = ({ name, email, portfolio, reason }: FormData, role: string) => {
+  const body = [
+    `Role: ${role}`,
+    `Name: ${name}`,
+    `Email: ${email}`,
+    `Portfolio: ${portfolio || 'Not given'}`,
+    '',
+    'Why I want to join:',
+    reason,
+  ].join('\r\n');
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Volunteer application: ${role}`)}&body=${encodeURIComponent(body)}`;
+};
+
+const label = 'block font-semibold';
+const field = 'mt-2 w-full rounded-2xl border bg-[#FBF9F4] px-5 text-base text-text placeholder:text-[#6B6657] focus:outline focus:outline-2 focus:outline-[#1B1811]';
+const fieldError = 'mt-2 text-sm font-medium text-[#B42318]';
+
 export const VolunteersPage: React.FC = () => {
-  const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState<string>('');
-  const [submitted, setSubmitted] = useState(false);
+  const [draftLink, setDraftLink] = useState('');
   const [formData, setFormData] = useState<FormData>({
     name: '',
     email: '',
@@ -92,6 +104,7 @@ export const VolunteersPage: React.FC = () => {
   };
 
   const updateFormField = (field: keyof FormData, value: string) => {
+    setDraftLink('');
     setFormData((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => {
       if (!prev[field]) return prev;
@@ -101,6 +114,7 @@ export const VolunteersPage: React.FC = () => {
   };
 
   const handleRoleSelect = (roleId: string) => {
+    setDraftLink('');
     setSelectedRole(roleId);
     setErrors((prev) => {
       if (!prev.role) return prev;
@@ -126,178 +140,112 @@ export const VolunteersPage: React.FC = () => {
     }
 
     setErrors({});
-    setSubmitted(true);
+    const mailto = buildMailto(normalizedData, roles.find(({ id }) => id === selectedRole)?.title ?? '');
+    setDraftLink(mailto);
+    window.location.href = mailto;
   };
 
-  if (submitted) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full text-center space-y-6"
-        >
-          <div className="w-20 h-20 bg-primary/20 text-white rounded-full flex items-center justify-center mx-auto mb-8">
-            <Check size={40} />
-          </div>
-          <h2 className="font-headline text-3xl font-bold text-text">Application Received!</h2>
-          <p className="text-textMuted">
-            Thank you for your interest in joining Presently. Our team will review your profile and reach out within 3-5 business days.
-          </p>
-          <Button onClick={() => navigate('/')} className="w-full">
-            Back to Home
-          </Button>
-        </motion.div>
-      </div>
-    );
-  }
+  const textField = (name: 'name' | 'email' | 'portfolio', text: string, sanitize: (value: string) => string, input: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <div>
+      <label htmlFor={`volunteer-${name}`} className={label}>{text}</label>
+      <input
+        id={`volunteer-${name}`}
+        value={formData[name]}
+        onChange={(event) => updateFormField(name, sanitize(event.target.value))}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={errors[name] ? `volunteer-${name}-error` : undefined}
+        className={`${field} h-14 ${errors[name] ? 'border-[#B42318]' : 'border-outline'}`}
+        {...input}
+      />
+      {errors[name] && <p id={`volunteer-${name}-error`} className={fieldError}>{errors[name]}</p>}
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-background text-textMuted font-sans selection:bg-primary selection:text-on-primary-fixed overflow-x-hidden">
-      {/* SEO: Page metadata for volunteer route. */}
+    <>
       <SEO
         title="Volunteer as a Developer or Designer"
         description="Help build attendance software for Nigerian universities. Presently needs volunteer backend and mobile developers, designers and social media creators."
         canonicalPath="/volunteers"
       />
-      <LandingHeader />
+      <SiteShell
+        closing={{
+          title: 'See what you would be building.',
+          text: 'Read how a check-in works, or open a free course and try it yourself.',
+          actions: (
+            <>
+              <Link to="/how-it-works" className={`${gold} focus-visible:outline-white`}>See how it works</Link>
+              <Link to="/register" className={closingLink}>Start free with one course</Link>
+            </>
+          ),
+        }}
+      >
+        <PageHero
+          name="Volunteers"
+          title="Help build a fairer register."
+          intro="Presently is attendance software for Nigerian universities. We are looking for volunteers who can code, design or tell people about it."
+        />
 
-      <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto grid lg:grid-cols-2 gap-20 items-start">
-        {/* Left Side: Content */}
-        <div className="space-y-12">
-          <div>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-sm font-semibold mb-6"
-            >
-              <Users size={16} />
-              <span>Join the Movement</span>
-            </motion.div>
-            <h1 className="font-headline text-5xl md:text-6xl font-bold tracking-tight text-text mb-8 leading-[1.1]">
-              Build the future of <br />
-              <span className="text-primary">Academic Integrity.</span>
-            </h1>
-            <p className="text-xl text-textMuted leading-relaxed max-w-xl">
-              We're a team of passionate engineers and designers rebuilding how universities manage attendance and records. Join us as a volunteer and make a real impact.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {roles.map((role) => (
-              <button
-                type="button"
-                key={role.id}
-                onClick={() => handleRoleSelect(role.id)}
-                aria-pressed={selectedRole === role.id}
-                className={`relative text-left p-6 rounded-2xl border transition-all cursor-pointer ${selectedRole === role.id
-                  ? 'bg-primary/10 border-primary shadow-[0_0_20px_rgba(184,134,11,0.2)] -translate-y-1'
-                  : 'bg-surfaceLow border-outline hover:border-primary/20 hover:-translate-y-1'
-                  }`}
-              >
-                <div
-                  className={`absolute top-4 right-4 w-6 h-6 rounded-full border flex items-center justify-center transition-all ${selectedRole === role.id
-                    ? 'bg-primary border-primary text-white'
-                    : 'border-outline text-transparent'
-                    }`}
-                  aria-hidden="true"
+        <form onSubmit={handleSubmit} noValidate className={`${wrap} mt-12 grid gap-4 md:mt-16 lg:grid-cols-2`}>
+          <fieldset aria-describedby={errors.role ? 'volunteer-role-error' : undefined} className="min-w-0 rounded-[2rem] bg-[#EFEADD] p-6 md:p-9">
+            <legend className="float-left mb-6 w-full font-headline text-[32px] font-bold leading-[1.05] md:text-[40px]">What would you like to do?</legend>
+            <div className="clear-both space-y-3">
+              {roles.map((role) => (
+                <label
+                  key={role.id}
+                  className={`flex cursor-pointer gap-4 rounded-[1.5rem] p-5 transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#1B1811] ${selectedRole === role.id ? 'bg-sungold text-[#1B1811]' : 'bg-white'}`}
                 >
-                  <Check size={14} />
-                </div>
-                <role.icon className={`mb-4 ${selectedRole === role.id ? 'text-primary' : 'text-textMuted'}`} size={28} />
-                <h2 className="font-headline font-bold text-text mb-2">{role.title}</h2>
-                <p className="text-sm text-textMuted">{role.desc}</p>
-              </button>
-            ))}
-          </div>
-          {errors.role && <p className="text-sm text-error">{errors.role}</p>}
-        </div>
-
-        {/* Right Side: Form */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-surface/50 border border-outline p-8 md:p-12 rounded-[32px] sticky top-32"
-        >
-          <h2 className="font-headline text-2xl font-bold mb-8">Volunteer Application</h2>
-          <p className="text-sm text-textMuted mb-6">
-            Selected role:{' '}
-            <span className="font-semibold text-text">
-              {roles.find((role) => role.id === selectedRole)?.title || 'None'}
-            </span>
-          </p>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-textMuted">Full Name</label>
-                <Input
-                  placeholder="John Doe"
-                  required
-                  maxLength={80}
-                  value={formData.name}
-                  onChange={(e) => updateFormField('name', sanitizeName(e.target.value))}
-                  error={errors.name}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-textMuted">Email Address</label>
-                <Input
-                  type="email"
-                  placeholder="john@university.edu"
-                  required
-                  maxLength={120}
-                  value={formData.email}
-                  onChange={(e) => updateFormField('email', sanitizeEmail(e.target.value))}
-                  error={errors.email}
-                />
-              </div>
+                  <input
+                    type="radio"
+                    name="role"
+                    value={role.id}
+                    checked={selectedRole === role.id}
+                    onChange={() => handleRoleSelect(role.id)}
+                    className="mt-1 h-5 !min-h-0 w-5 !min-w-0 shrink-0 accent-[#1B1811]"
+                  />
+                  <span>
+                    <span className="block text-xl font-semibold">{role.title}</span>
+                    <span className="mt-1 block leading-relaxed">{role.desc}</span>
+                  </span>
+                </label>
+              ))}
             </div>
+            {errors.role && <p id="volunteer-role-error" className={fieldError}>{errors.role}</p>}
+          </fieldset>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-textMuted">Portfolio / LinkedIn / GitHub</label>
-              <Input
-                placeholder="https://portfolio.com/your-profile"
-                maxLength={160}
-                value={formData.portfolio}
-                onChange={(e) => updateFormField('portfolio', sanitizePortfolio(e.target.value))}
-                error={errors.portfolio}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-textMuted">Why do you want to join?</label>
+          <div className="min-w-0 space-y-6 rounded-[2rem] bg-white p-6 md:p-9">
+            <h2 className="font-headline text-[32px] font-bold leading-[1.05] md:text-[40px]">Tell us about you</h2>
+            {textField('name', 'Full name', sanitizeName, { autoComplete: 'name', maxLength: 80, required: true })}
+            {textField('email', 'Email address', sanitizeEmail, { type: 'email', autoComplete: 'email', maxLength: 120, required: true })}
+            {textField('portfolio', 'Portfolio, LinkedIn or GitHub (optional)', sanitizePortfolio, { inputMode: 'url', maxLength: 160 })}
+            <div>
+              <label htmlFor="volunteer-reason" className={label}>Why do you want to join?</label>
               <textarea
-                className={`w-full bg-surface border rounded-xl p-4 text-text focus:outline-none focus:ring-2 min-h-[120px] resize-none ${errors.reason
-                  ? 'border-error focus:ring-error/30'
-                  : 'border-outline focus:ring-primary/50'
-                  }`}
-                placeholder="Tell us a bit about yourself and your motivation..."
+                id="volunteer-reason"
                 required
                 maxLength={MAX_REASON_LENGTH}
-                aria-invalid={Boolean(errors.reason)}
                 value={formData.reason}
-                onChange={(e) => updateFormField('reason', sanitizeReason(e.target.value))}
+                onChange={(event) => updateFormField('reason', sanitizeReason(event.target.value))}
+                aria-invalid={Boolean(errors.reason)}
+                aria-describedby="volunteer-reason-note"
+                className={`${field} min-h-[140px] py-4 ${errors.reason ? 'border-[#B42318]' : 'border-outline'}`}
               />
-              <div className="flex items-center justify-between text-xs">
-                <span className={errors.reason ? 'text-error' : 'text-textMuted'}>
-                  {errors.reason || `Minimum ${MIN_REASON_LENGTH} characters.`}
-                </span>
-                <span className="text-textMuted">{formData.reason.trim().length}/{MAX_REASON_LENGTH}</span>
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full h-14 text-lg">
-              <Send size={18} className="mr-2" /> Submit Application
-            </Button>
-
-            {!selectedRole && (
-              <p className="text-xs text-center text-textMuted italic">
-                Please select a role from the left to enable submission.
+              <p id="volunteer-reason-note" className={errors.reason ? fieldError : 'mt-2 text-sm text-[#6B6657]'}>
+                {errors.reason || `At least ${MIN_REASON_LENGTH} characters. You have ${formData.reason.trim().length} of ${MAX_REASON_LENGTH}.`}
               </p>
-            )}
-          </form>
-        </motion.div>
-      </div>
-    </div>
+            </div>
+            <button type="submit" className={`${ink} w-full`}>Write the email</button>
+            <p className="leading-relaxed text-textMuted">This opens your email app with your answers filled in. Nothing reaches us until you press send there.</p>
+            <div role="status">
+              {draftLink && (
+                <p className="rounded-2xl bg-[#FDF3CC] p-5 leading-relaxed text-text">
+                  Your email is ready to send. If your email app did not open, <a href={draftLink} className={inlineLink}>try again</a> or write to {SUPPORT_EMAIL}.
+                </p>
+              )}
+            </div>
+          </div>
+        </form>
+      </SiteShell>
+    </>
   );
 };
