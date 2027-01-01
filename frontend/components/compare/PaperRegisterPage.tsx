@@ -13,7 +13,7 @@ const ROWS: Array<[string, string, string]> = [
   ['Doubtful entries', 'You notice only if you recognise the handwriting', 'Flagged on the register so you can ask the student'],
   ['Adding it up', 'Someone counts the sheets at the end of the semester', 'Totals update after each session'],
   ['If it gets lost', 'The record is gone', 'The record stays in your account'],
-  ['No phone, power or signal', 'Works', 'Mark students by hand, or use paper for that class'],
+  ['No phone, power or signal', 'Works', 'A student with Presently open can scan without signal. Mark dead phones by hand.'],
   ['Cost', 'Paper and someone’s time', 'Free for one course. ₦3,000 a month for unlimited courses. Students pay nothing.'],
 ];
 
@@ -21,7 +21,7 @@ const FAQ: FaqItem[] = [
   { q: 'Can students still cheat?', a: 'Some may try. A student can hand a phone to a friend who is going to class, and a modified phone can lie about its location. Presently makes cheating harder and leaves a record, but it is strong evidence, not proof.' },
   { q: 'What if a student has no smartphone?', a: 'Mark them by hand with their name and matric number. A class rep can also do this for registered students while the session is open.' },
   { q: 'Can I keep using paper as a backup?', a: 'Yes. Many lecturers will want both for the first few weeks. Compare the two, then decide which one you trust.' },
-  { q: 'What do I need to start?', a: 'A lecturer account, a course, and a lecture hall that is already listed for your university. If the hall is missing, ask your administrator or email support@getpresently.com.ng.' },
+  { q: 'What do I need to start?', a: 'A lecturer account, a course, and your university on Presently. If your hall is missing, stand in it and add it. If your university is missing, email support@getpresently.com.ng.' },
 ];
 
 export const PaperRegisterPage: React.FC = () => (
