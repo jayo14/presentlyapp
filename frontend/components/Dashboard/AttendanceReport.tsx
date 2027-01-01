@@ -1,3 +1,4 @@
+import { FlaggedCheckIns } from '../Attendance/FlaggedCheckIns';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { 
@@ -314,6 +315,12 @@ export const AttendanceReport: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
+      {selectedSessionId && (
+        <FlaggedCheckIns
+          records={sessionAttendance}
+          onSettled={(record) => setSessionAttendance((list) => list.map((item) => (item.id === record.id ? record : item)))}
+        />
+      )}
       {/* 1. Header & Course/Session/Dept Selectors */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 border-b border-outline pb-6">
         <div className="min-w-0 flex-1">
