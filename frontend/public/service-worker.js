@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'presently-static-v9';
-const RUNTIME_CACHE = 'presently-runtime-v9';
-const API_CACHE = 'presently-api-v9';
+const STATIC_CACHE = 'presently-static-v10';
+const RUNTIME_CACHE = 'presently-runtime-v10';
+const API_CACHE = 'presently-api-v10';
 const CACHE_PREFIX = 'presently-';
 
 const ASSETS_TO_CACHE = ['/', '/index.html', '/offline.html', '/manifest.json', '/logo.png', '/favicon.ico'];

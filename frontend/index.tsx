@@ -7,16 +7,8 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { reportWebVitals } from './utils/reportWebVitals';
 import { Provider } from '@/components/ui/provider';
+import { preloadPublicPage } from './publicPages';
 import { getFirebaseAnalytics, isFirebaseConfigured } from './services/firebase/config';
-
-// SEO: Initialize theme class before first render without blocking head scripts.
-const initializeTheme = () => {
-  const savedTheme = localStorage.getItem('vite-ui-theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-    document.documentElement.classList.add('dark');
-  }
-};
 
 
 const rootElement = document.getElementById('root');
@@ -63,7 +55,6 @@ const initializeFirebaseAnalytics = async () => {
 
 void initializeFirebaseAnalytics();
 
-initializeTheme();
 
 
 // Register Service Worker in production only.
@@ -85,8 +76,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void clearStaleServiceWorkersInDev();
 }
 
-const root = ReactDOM.createRoot(rootElement);
-root.render(
+const mount = () => ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
@@ -97,6 +87,12 @@ root.render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+if (rootElement.hasChildNodes()) {
+  preloadPublicPage(window.location.pathname).catch(() => undefined).then(mount);
+} else {
+  mount();
+}
 
 // Start monitoring Web Vitals
 reportWebVitals();

@@ -22,19 +22,12 @@ import { RestrictedAccountModal } from './components/Auth/RestrictedAccountModal
 
 import { ServiceWorkerUpdateNotifier } from './components/ServiceWorkerUpdateNotifier';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
-import { BlogListPage } from './components/blog/BlogListPage';
-import { BlogPostPage } from './components/blog/BlogPostPage';
+import { AboutPage, BlogListPage, BlogPostPage, DocumentationPage, FeaturesPage, HowItWorksPage, LandingPage, PricingPage, VolunteersPage } from './publicPages';
 
 // Lazy load less critical components
 import { LoadingScreen } from './components/LoadingScreen';
 
-// Eager load critical dashboard components (no lazy loading to avoid infinite reload loops)
-import { StudentDashboard } from './components/Dashboard/StudentDashboard';
-import { LecturerDashboard } from './components/Dashboard/LecturerDashboard';
-import { AdminDashboard } from './components/Dashboard/AdminDashboard';
-import { ClassRepDashboard } from './components/Dashboard/ClassRepDashboard';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { ProfilePage } from './components/Profile/ProfilePage';
 
 // Simple lazy loader with no reload on error (show error boundary instead)
 const simpleLazy = (componentImport: () => Promise<any>) =>
@@ -49,11 +42,11 @@ const simpleLazy = (componentImport: () => Promise<any>) =>
     }
   });
 
-const LandingPage = simpleLazy(() => import('./components/LandingPage').then(m => ({ default: m.default || m })));
-const DocumentationPage = simpleLazy(() => import('./components/DocumentationPage').then(m => ({ default: m.DocumentationPage })));
-const VolunteersPage = simpleLazy(() => import('./components/VolunteersPage').then(m => ({ default: m.VolunteersPage })));
-const FeaturesPage = simpleLazy(() => import('./components/FeaturesPage').then(m => ({ default: m.FeaturesPage })));
-const HowItWorksPage = simpleLazy(() => import('./components/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })));
+const StudentDashboard = simpleLazy(() => import('./components/Dashboard/StudentDashboard').then(m => ({ default: m.StudentDashboard })));
+const LecturerDashboard = simpleLazy(() => import('./components/Dashboard/LecturerDashboard').then(m => ({ default: m.LecturerDashboard })));
+const AdminDashboard = simpleLazy(() => import('./components/Dashboard/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const ClassRepDashboard = simpleLazy(() => import('./components/Dashboard/ClassRepDashboard').then(m => ({ default: m.ClassRepDashboard })));
+const ProfilePage = simpleLazy(() => import('./components/Profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const Onboarding = simpleLazy(() => import('./components/Auth/Onboarding').then(module => ({ default: module.Onboarding })));
 const EmailVerificationSent = simpleLazy(() => import('./components/Auth/EmailVerificationSent').then(module => ({ default: module.EmailVerificationSent })));
 const VerifyEmail = simpleLazy(() => import('./components/Auth/VerifyEmail').then(module => ({ default: module.VerifyEmail })));
@@ -85,7 +78,6 @@ const StaffManagement = simpleLazy(() => import('./components/Admin/StaffManagem
 const EmailMonitor = simpleLazy(() => import('./components/Admin/EmailMonitor').then(module => ({ default: module.EmailMonitor })));
 const BillingAdmin = simpleLazy(() => import('./components/Admin/BillingAdmin').then(module => ({ default: module.BillingAdmin })));
 const AcceptInvitePage = simpleLazy(() => import('./components/Auth/AcceptInvitePage').then(module => ({ default: module.AcceptInvitePage })));
-const PricingPage = simpleLazy(() => import('./components/Billing/PricingPage').then(module => ({ default: module.default })));
 const CheckoutCallback = simpleLazy(() => import('./components/Billing/CheckoutCallback').then(module => ({ default: module.default })));
 
 const PUBLIC_ROUTE_PREFIXES = [
@@ -94,6 +86,7 @@ const PUBLIC_ROUTE_PREFIXES = [
   '/volunteers',
   '/features',
   '/how-it-works',
+  '/about',
   '/blog',
   '/login',
   '/register',
@@ -185,7 +178,9 @@ const DashboardLayout: React.FC = () => {
             currentPage={currentPage}
             setCurrentPage={handlePageChange}
         >
-            <Outlet context={{ onLogout: handleLogout }} />
+            <Suspense fallback={<PublicLoadingFallback />}>
+              <Outlet context={{ onLogout: handleLogout }} />
+            </Suspense>
         </Layout>
     );
 };
@@ -355,6 +350,7 @@ const AppContent: React.FC = () => {
           <Route path="/volunteers" element={<VolunteersPage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/blog" element={<BlogListPage />} />
           <Route path="/blog/page/:page" element={<BlogListPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
