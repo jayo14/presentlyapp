@@ -8,7 +8,7 @@ import { SEO } from './SEO';
 const SUPPORT_EMAIL = 'support@getpresently.com.ng';
 
 const roles = [
-  { id: 'backend', title: 'Backend developer', desc: 'Work on the Django API that decides each check-in.' },
+  { id: 'backend', title: 'Backend developer', desc: 'Work on the Django API behind every register.' },
   { id: 'mobile', title: 'Mobile developer', desc: 'Build the phone app with React Native and Expo.' },
   { id: 'design', title: 'UI/UX designer', desc: 'Make check-in and reports easier to use.' },
   { id: 'social', title: 'Social media creator', desc: 'Show lecturers and students what Presently does.' },
@@ -136,6 +136,8 @@ export const VolunteersPage: React.FC = () => {
     const validationErrors = validate(normalizedData, selectedRole);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      const first = (['role', 'name', 'email', 'portfolio', 'reason'] as const).find((key) => validationErrors[key]);
+      document.querySelector<HTMLElement>(first === 'role' ? 'input[name="role"]' : `#volunteer-${first}`)?.focus();
       return;
     }
 
