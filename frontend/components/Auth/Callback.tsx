@@ -26,6 +26,7 @@ export const AuthCallback: React.FC = () => {
 
     if (code && !processingStarted.current) {
       processingStarted.current = true;
+      window.history.replaceState(window.history.state, '', location.pathname);
       handleCallback(code);
     } else if (!code && !processingStarted.current) {
       setMessage('Taking you back to sign in');
