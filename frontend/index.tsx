@@ -76,8 +76,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void clearStaleServiceWorkersInDev();
 }
 
+const ClearBootScreen: React.FC = () => {
+  React.useEffect(() => document.getElementById('boot')?.remove(), []);
+  return null;
+};
+
 const mount = () => ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
+    <ClearBootScreen />
     <ErrorBoundary>
       <ThemeProvider>
         <HelmetProvider>

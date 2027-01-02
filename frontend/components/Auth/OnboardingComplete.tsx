@@ -43,7 +43,7 @@ export const OnboardingComplete: React.FC<OnboardingCompleteProps> = ({
   }, [countdown, autoRedirect, navigate]);
 
   if (autoRedirect && countdown === 0) {
-    return <LoadingScreen message="Redirecting to dashboard" />;
+    return <LoadingScreen message="Opening your dashboard" />;
   }
 
   const handleSkipToDashboard = () => {
@@ -91,7 +91,7 @@ export const OnboardingComplete: React.FC<OnboardingCompleteProps> = ({
   ];
 
   if (autoRedirect && countdown === 0) {
-    return <LoadingScreen message="Finalizing your profile..." />;
+    return <LoadingScreen message="Finishing your profile" />;
   }
 
   return (

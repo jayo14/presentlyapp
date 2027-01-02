@@ -115,7 +115,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ userName, vi
   }
 
   // Only show loading screen for main dashboard view
-  if (isLoading && !dashboardData) return <LoadingScreen message="Loading dashboard..." />;
+  if (isLoading && !dashboardData) return <LoadingScreen message="Opening your dashboard" />;
 
   return (
     <>

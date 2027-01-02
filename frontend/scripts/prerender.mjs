@@ -69,7 +69,7 @@ if (!titleTag.test(template) || !template.includes(emptyRoot)) {
   throw new Error('[prerender] dist/index.html is not the untouched build output');
 }
 
-const { render, getLocalPosts } = await import(pathToFileURL(path.join(server, 'entry-prerender.js')).href);
+const { render, renderLoader, getLocalPosts } = await import(pathToFileURL(path.join(server, 'entry-prerender.js')).href);
 
 function write(file, url, data = {}) {
   const { html, head } = render(url, data);
@@ -91,7 +91,7 @@ const list = [...local.list, ...remote.list.filter((post) => !isLocal(post))];
 const posts = [...local.posts, ...remote.posts.filter((post) => !isLocal(post))];
 
 fs.mkdirSync(path.join(dist, 'app'), { recursive: true });
-fs.writeFileSync(path.join(dist, 'app/index.html'), template);
+fs.writeFileSync(path.join(dist, 'app/index.html'), template.replace(emptyRoot, () => `${emptyRoot}<div id="boot">${renderLoader()}</div>`));
 write('404.html', '/404');
 for (const [url] of pages) {
   write(path.join(url, 'index.html'), url, url === '/blog' && list.length ? { 'blog:list': list } : {});

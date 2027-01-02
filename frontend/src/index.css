@@ -474,3 +474,55 @@ body.lecturer [data-sonner-toast] {
   font-size: 1.125rem;
   line-height: 1.4;
 }
+
+.logo-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: #FBF9F4;
+  color: #4A4637;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+.dark .logo-loader {
+  background: #14120D;
+  color: #D0C9B6;
+}
+
+.logo-loader svg {
+  width: 6.5rem;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-loader {
+    animation: logo-loader-in 0.25s ease-out 0.12s both;
+  }
+
+  .logo-line {
+    stroke-dasharray: 1 1.2;
+    animation: logo-draw 2.6s cubic-bezier(0.65, 0, 0.35, 1) -0.35s infinite;
+  }
+
+  .logo-line-inner {
+    animation-delay: -0.23s;
+  }
+}
+
+@keyframes logo-loader-in {
+  from { opacity: 0; }
+}
+
+@keyframes logo-draw {
+  0% { stroke-dashoffset: 1.1; }
+  50%, 78% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1.1; }
+}
