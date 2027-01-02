@@ -1,9 +1,9 @@
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from rest_framework import status
-from .views import StudentDashboardAnalyticsView
-from institutions.models import User, Course, CourseEnrollment, Institution, College, Department, UserRole
+from .views import CourseAttendanceAnalyticsView, StudentDashboardAnalyticsView
+from institutions.models import Attendance, AttendanceSession, User, Course, CourseEnrollment, Institution, College, Department, UserRole
 
 
 class StudentDashboardAnalyticsTests(TestCase):
@@ -74,3 +74,42 @@ class StudentDashboardAnalyticsTests(TestCase):
         
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertIn('error', response.data)
+
+
+class CourseReportCountTests(TestCase):
+    def setUp(self):
+        self.lecturer = User.objects.create_user(
+            email='lec@report.com', password='password', full_name='Lecturer', role=UserRole.LECTURER,
+        )
+        self.course = Course.objects.create(code='CSC301', title='OS', lecturer=self.lecturer)
+        self.student = User.objects.create_user(
+            email='stu@report.com', password='password', full_name='Student', role=UserRole.STUDENT,
+            matric_number='CSC/1',
+        )
+        CourseEnrollment.objects.create(student=self.student, course=self.course, is_active=True)
+
+    def test_only_present_marks_count(self):
+        now = timezone.now()
+        for mark in ('PRESENT', 'LATE', 'FLAGGED', 'ABSENT'):
+            session = AttendanceSession.objects.create(course=self.course, start_time=now, end_time=now)
+            Attendance.objects.create(session=session, student=self.student, status=mark)
+        request = APIRequestFactory().get('/')
+        force_authenticate(request, user=self.lecturer)
+        data = CourseAttendanceAnalyticsView.as_view()(request, course_id=self.course.id).data
+        self.assertEqual(data['students'][0]['sessions_attended'], 1)
+        self.assertEqual(data['students'][0]['attendance_rate'], 25.0)
+        self.assertEqual(data['at_risk_count'], 1)
+
+    def test_register_downloads_for_its_lecturer_only(self):
+        other = User.objects.create_user(
+            email='other@report.com', password='password', full_name='Other', role=UserRole.LECTURER,
+        )
+        client = APIClient()
+        for user, expected in ((self.lecturer, 200), (other, 403), (self.student, 403)):
+            client.force_authenticate(user)
+            for fmt in ('csv', 'excel', 'pdf'):
+                for url in (
+                    f'/api/reports/export/attendance/{fmt}/?course_id={self.course.id}',
+                    f'/api/analytics/attendance/course/{self.course.id}/export/{fmt}/',
+                ):
+                    self.assertEqual(client.get(url).status_code, expected, url)

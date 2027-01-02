@@ -51,3 +51,15 @@ class CourseRepTests(APITestCase):
             response = self.client.post(self.url, {'student_id': str(self.student.id)}, format='json')
             self.assertIn(response.status_code, (403, 404))
         self.assertFalse(self.reps().exists())
+
+    def test_a_rep_sees_their_courses_in_their_profile(self):
+        CourseMembership.objects.create(
+            course=self.course, user=self.student, role=CourseMembership.Role.CLASS_REP, is_active=True,
+        )
+        self.client.force_authenticate(self.student)
+        self.assertEqual(
+            self.client.get('/api/auth/me/').data['user']['rep_courses'],
+            [{'id': self.course.id, 'code': 'CSC301'}],
+        )
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get('/api/auth/me/').data['user']['rep_courses'], [])

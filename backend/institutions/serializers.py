@@ -509,12 +509,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.name', read_only=True)
     name = serializers.CharField(source='full_name', read_only=True)  # Add 'name' field for frontend compatibility
     permissions = serializers.SerializerMethodField()
+    rep_courses = serializers.SerializerMethodField()
     
     class Meta:
         model = User
         fields = [
             'id', 'email', 'full_name', 'name', 'role', 'avatar_url', 'email_verified', 'onboarding_complete', 'signup_method',
-            'institution', 'institution_name', 'college', 'college_name',
+            'rep_courses', 'institution', 'institution_name', 'college', 'college_name',
             'phone_number', 'matric_number', 'department', 'department_name', 'level',
             'staff_id', 'courses', 'assigned_lecturer', 'signature_image',
             'notifications_enabled', 'location_enabled', 'dark_mode', 'timezone', 'permissions',
@@ -528,6 +529,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
         from .rbac import get_user_effective_permissions
 
         return get_user_effective_permissions(obj)
+
+    def get_rep_courses(self, obj):
+        if obj.role not in ('STUDENT', 'CLASS_REP') or getattr(self.parent, 'many', False):
+            return []
+        return [
+            {'id': item.course_id, 'code': item.course.code}
+            for item in obj.course_memberships.filter(
+                role=CourseMembership.Role.CLASS_REP, is_active=True
+            ).select_related('course')
+        ]
 
 
 class OnboardingSerializer(serializers.ModelSerializer):
@@ -784,13 +795,16 @@ class AttendanceSessionSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_at', 'updated_at', 'session_code', 'qr_code_url', 'is_valid', 'invalidation_reason']
     
     def get_attendee_count(self, obj):
-        return obj.attendances.count()
+        counted = getattr(obj, 'signed_in', None)
+        return obj.attendances.exclude(status='ABSENT').count() if counted is None else counted
     
     def get_location_data(self, obj):
         """Get complete location data including venue boundary"""
         return obj.get_location_coords()
     def get_qr_code_data(self, obj):
-        """Generate QR code as base64 image"""
+        """Generate QR code as base64 image, for a single session only"""
+        if getattr(self.parent, 'many', False):
+            return None
         import qrcode
         import io
         import base64

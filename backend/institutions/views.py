@@ -1837,7 +1837,7 @@ class CourseViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         enrollments = CourseEnrollment.objects.filter(
             course=course,
             is_active=True
-        ).select_related('student')
+        ).select_related('student__department')
         
         students = []
         for enrollment in enrollments:
@@ -2229,6 +2229,9 @@ class CourseEnrollmentViewSet(TenantWriteMixin, viewsets.ModelViewSet):
         })
 
 
+SIGNED_IN = models.Count('attendances', filter=~Q(attendances__status='ABSENT'), distinct=True)
+
+
 class AttendanceSessionViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     """ViewSet for Attendance Session CRUD"""
     queryset = AttendanceSession.objects.all()
@@ -2284,7 +2287,9 @@ class AttendanceSessionViewSet(TenantWriteMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):
             return self.queryset.model.objects.none()
-        queryset = AttendanceSession.objects.select_related('course', 'course__lecturer', 'venue').prefetch_related('course__department').order_by('-start_time')
+        queryset = AttendanceSession.objects.select_related(
+            'course', 'course__lecturer', 'venue', 'venue__institution'
+        ).annotate(signed_in=SIGNED_IN).order_by('-start_time')
         course_id = self.request.query_params.get('course', None)
         is_active = self.request.query_params.get('active', None)
         
@@ -2508,7 +2513,9 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
     def get_queryset(self):
-        queryset = Attendance.objects.select_related('session', 'session__course', 'session__venue', 'student').order_by('-checked_in_at')
+        queryset = Attendance.objects.select_related(
+            'session__course__lecturer', 'session__venue', 'student__department'
+        ).order_by('-checked_in_at')
         course_id = self.request.query_params.get('course')
         session_id = self.request.query_params.get('session')
         student_id = self.request.query_params.get('student')

@@ -73,7 +73,7 @@ export const OnboardingComplete: React.FC<OnboardingCompleteProps> = ({
       desc: userRole === UserRole.LECTURER 
         ? 'Start taking attendance with QR codes or GPS verification'
         : 'Check in to attendance sessions for your classes',
-      action: userRole === UserRole.LECTURER ? '/dashboard/create-session' : null
+      action: userRole === UserRole.LECTURER ? '/dashboard/sessions/new' : null
     },
     {
       icon: Download,

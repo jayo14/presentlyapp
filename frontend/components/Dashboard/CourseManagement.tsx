@@ -29,7 +29,7 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({ userInstitut
   const [deptSearchTerm, setDeptSearchTerm] = useState('');
   
   const { data: user } = useCurrentUser();
-  const { allowed: canCreate, reason: limitReason } = useCanCreateCourse();
+  const { allowed: canCreate, reason: limitReason } = useCanCreateCourse(courses.filter((course) => course.is_active).length);
   const isAdmin = user?.role === 'ADMIN';
 
   const [formData, setFormData] = useState<Partial<Course>>({

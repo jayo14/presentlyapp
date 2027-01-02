@@ -1,6 +1,6 @@
 import csv
 import io
-from utils.tenancy import scope_courses, scope_for_admin
+from utils.tenancy import scope_courses, scope_for_admin, user_can_manage_course
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -407,12 +407,14 @@ class CourseAttendanceAnalyticsView(APIView):
         if college_id:
             students_qs = students_qs.filter(college_id=college_id)
 
+        present_counts = dict(
+            Attendance.objects.filter(session__in=sessions_qs, status='PRESENT')
+            .values_list('student_id').annotate(total=Count('id'))
+        )
+
         student_analytics = []
-        for student in students_qs:
-            attended_count = Attendance.objects.filter(
-                student=student,
-                session__in=sessions_qs,
-            ).count()
+        for student in students_qs.select_related('department'):
+            attended_count = present_counts.get(student.id, 0)
 
             attendance_rate = round((attended_count / total_sessions) * 100, 1) if total_sessions > 0 else 0.0
             status = 'Present' if attendance_rate >= benchmark else 'Absent'
@@ -473,6 +475,9 @@ class CourseAttendanceTableExportView(APIView):
 
     def get(self, request, course_id, fmt):
         from reports.export_services import generate_attendance_csv, generate_attendance_excel, generate_attendance_pdf
+
+        if not user_can_manage_course(request.user, course_id):
+            return Response({'error': 'You do not have access to this course.'}, status=403)
 
         fmt = fmt.lower()
         date_from = request.query_params.get('date_from')

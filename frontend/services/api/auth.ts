@@ -35,6 +35,7 @@ export interface OnboardingData {
 }
 
 export interface UserProfile {
+  rep_courses?: Array<{ id: number; code: string }>;
   id: string;
   email: string;
   full_name: string;
@@ -191,7 +192,7 @@ export const authApi = {
       old_password: oldPassword,
       new_password: newPassword,
       new_password2: newPassword,
-    });
+    }, handledByPage);
   },
 
   // Check if user is authenticated

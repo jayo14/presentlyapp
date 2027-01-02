@@ -6,14 +6,10 @@ import {
   Users,
   BookOpen,
   MapPin,
-  FileText,
   ShieldCheck,
   Bell,
-  Timer,
   Calendar,
-  ChartBar,
   ChartLineUp,
-  Plus,
   QrCode,
   User,
   GraduationCap,
@@ -34,6 +30,7 @@ import {
   Users as UsersIcon,
 } from 'lucide-react';
 import { AdminLayout } from './layout/AdminLayout';
+import { LecturerLayout } from './Lecturer/LecturerLayout';
 import { UserRole } from '../types';
 import { useCurrentUser } from '../hooks/useAuth';
 import { hasPermissionCode } from '../services/rbac';
@@ -188,31 +185,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
             ].filter((item) => canAccess(item.permission)),
           },
         ].filter((group) => group.items.length > 0);
-      case UserRole.LECTURER:
-        return [
-          {
-            label: 'General',
-            items: [
-              { id: 'dashboard', icon: House, label: 'Home' },
-              { id: 'sessions', icon: Timer, label: 'Sessions' },
-            ],
-          },
-          {
-            label: 'Teaching',
-            items: [
-              { id: 'courses', icon: BookOpen, label: 'My Courses' },
-              { id: 'analytics', icon: ChartBar, label: 'Analytics' },
-              { id: 'reports', icon: FileText, label: 'Reports' },
-              { id: 'timetable', icon: Calendar, label: 'Timetable' },
-            ],
-          },
-          {
-            label: 'Other',
-            items: [
-              { id: 'notifications', icon: Bell, label: 'Notifications' },
-            ],
-          },
-        ];
       case UserRole.CLASS_REP:
         return [
           {
@@ -238,6 +210,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
             items: [
               { id: 'dashboard', icon: House, label: 'Home' },
               { id: 'courses', icon: GraduationCap, label: 'Courses' },
+              ...(currentUser?.rep_courses?.length ? [{ id: 'sessions', icon: Users, label: 'Mark attendance' }] : []),
               { id: 'timetable', icon: Calendar, label: 'Timetable' },
               { id: 'analytics', icon: ChartLineUp, label: 'Analytics' },
             ],
@@ -304,6 +277,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
       >
         {children}
       </AdminLayout>
+    );
+  }
+
+  if (userRole === UserRole.LECTURER) {
+    return (
+      <LecturerLayout userName={userName} onLogout={onLogout} onInstallClick={installPrompt && !isAppInstalled ? handleInstallClick : undefined}>
+        {children}
+      </LecturerLayout>
     );
   }
 
@@ -428,14 +409,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
                 ...analyticsItem,
                 { id: 'profile', label: 'Me', active: currentPage === 'profile', onClick: () => handleNavClick('profile'), icon: <User size={20} weight={currentPage === 'profile' ? 'bold' : 'regular'} /> },
               ];
-
-              if (userRole === UserRole.LECTURER) {
-                return [
-                  ...baseItems,
-                  { id: 'create-session', label: 'New', isAccent: true, onClick: () => navigate('/dashboard/sessions/new'), icon: <Plus size={24} weight="bold" /> },
-                  ...endItems
-                ];
-              }
 
               return [
                 ...baseItems,

@@ -43,7 +43,17 @@ const simpleLazy = (componentImport: () => Promise<any>) =>
   });
 
 const StudentDashboard = simpleLazy(() => import('./components/Dashboard/StudentDashboard').then(m => ({ default: m.StudentDashboard })));
-const LecturerDashboard = simpleLazy(() => import('./components/Dashboard/LecturerDashboard').then(m => ({ default: m.LecturerDashboard })));
+const RepAttendancePage = simpleLazy(() => import('./components/Student/RepAttendancePage').then(m => ({ default: m.RepAttendancePage })));
+const AccountPage = simpleLazy(() => import('./components/Lecturer/AccountPage').then(m => ({ default: m.AccountPage })));
+const MessagesPage = simpleLazy(() => import('./components/Lecturer/MessagesPage').then(m => ({ default: m.MessagesPage })));
+const LecturerHome = simpleLazy(() => import('./components/Lecturer/HomePage').then(m => ({ default: m.HomePage })));
+const TakeAttendancePage = simpleLazy(() => import('./components/Lecturer/TakeAttendancePage').then(m => ({ default: m.TakeAttendancePage })));
+const RegistersPage = simpleLazy(() => import('./components/Lecturer/RegistersPage').then(m => ({ default: m.RegistersPage })));
+const RegisterPage = simpleLazy(() => import('./components/Lecturer/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const LecturerCourses = simpleLazy(() => import('./components/Lecturer/CoursesPage').then(m => ({ default: m.CoursesPage })));
+const CoursePage = simpleLazy(() => import('./components/Lecturer/CoursePage').then(m => ({ default: m.CoursePage })));
+const CourseFormPage = simpleLazy(() => import('./components/Lecturer/CourseFormPage').then(m => ({ default: m.CourseFormPage })));
+const TimetablePage = simpleLazy(() => import('./components/Lecturer/TimetablePage').then(m => ({ default: m.TimetablePage })));
 const AdminDashboard = simpleLazy(() => import('./components/Dashboard/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const ClassRepDashboard = simpleLazy(() => import('./components/Dashboard/ClassRepDashboard').then(m => ({ default: m.ClassRepDashboard })));
 const ProfilePage = simpleLazy(() => import('./components/Profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
@@ -55,7 +65,6 @@ const AuthCallback = simpleLazy(() => import('./components/Auth/Callback').then(
 const ForgotPassword = simpleLazy(() => import('./components/Auth/ForgotPassword').then(module => ({ default: module.ForgotPassword })));
 const ResetPassword = simpleLazy(() => import('./components/Auth/ResetPassword').then(module => ({ default: module.ResetPassword })));
 const StudentCoursesPage = simpleLazy(() => import('./components/Student/StudentCoursesPage').then(module => ({ default: module.default })));
-const CreateSessionPage = simpleLazy(() => import('./components/Attendance/CreateSessionPage').then(module => ({ default: module.CreateSessionPage })));
 const SessionsPage = simpleLazy(() => import('./components/Dashboard/SessionsPage').then(module => ({ default: module.SessionsPage })));
 const PublicCheckInPage = simpleLazy(() => import('./components/Attendance/PublicCheckInPage').then(module => ({ default: module.PublicCheckInPage })));
 const NotificationsPage = simpleLazy(() => import('./components/Notifications/NotificationsPage').then(module => ({ default: module.NotificationsPage })));
@@ -198,7 +207,7 @@ const DashboardHome: React.FC = () => {
         case UserRole.STUDENT:
             return <StudentDashboard userName={user.full_name} view="dashboard" />;
         case UserRole.LECTURER:
-            return <LecturerDashboard userName={user.full_name} userProfile={user} view="dashboard" />;
+            return <LecturerHome userName={user.full_name} />;
         case UserRole.ADMIN:
             return <AdminDashboard userName={user.full_name} view="dashboard" />;
         case UserRole.CLASS_REP:
@@ -270,6 +279,13 @@ const LecturerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     }
 
     return <>{children}</>;
+};
+
+const OldReportLink: React.FC = () => {
+  const params = new URLSearchParams(useLocation().search);
+  const session = params.get('sessionId');
+  const course = params.get('courseId');
+  return <Navigate to={session ? `/dashboard/sessions/${session}` : course ? `/dashboard/courses/${course}` : '/dashboard/courses'} replace />;
 };
 
 // Class Rep Route Guard
@@ -396,16 +412,16 @@ const AppContent: React.FC = () => {
             }
           >
               <Route index element={<DashboardHome />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="sessions" element={<SessionsPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+              <Route path="profile" element={user?.role === UserRole.LECTURER ? <AccountPage /> : <ProfilePage />} />
+              <Route path="sessions" element={user?.role === UserRole.LECTURER ? <RegistersPage /> : user?.role === UserRole.STUDENT ? <RepAttendancePage /> : <SessionsPage />} />
+              <Route path="notifications" element={user?.role === UserRole.LECTURER ? <MessagesPage /> : <NotificationsPage />} />
+              <Route path="settings" element={user?.role === UserRole.LECTURER ? <Navigate to="/dashboard/profile" replace /> : <SettingsPage />} />
               <Route path="security" element={<DevicesPage />} />
               
               {/* Common Routes with RBAC */}
               <Route path="analytics" element={
                   user?.role === UserRole.LECTURER ? (
-                      <LecturerRoute><LecturerDashboard userName={user.full_name} userProfile={user} view="analytics" /></LecturerRoute>
+                      <Navigate to="/dashboard/courses" replace />
                   ) : user?.role === UserRole.STUDENT || user?.role === UserRole.CLASS_REP ? (
                       <ProtectedRoute><StudentDashboard userName={user?.full_name || ''} view="analytics" /></ProtectedRoute>
                   ) : (
@@ -425,7 +441,7 @@ const AppContent: React.FC = () => {
                   user?.role === UserRole.ADMIN ? (
                       <AdminRoute><CourseManagement /></AdminRoute>
                   ) : user?.role === UserRole.LECTURER ? (
-                      <LecturerRoute><LecturerDashboard userName={user.full_name} userProfile={user} view="courses" /></LecturerRoute>
+                      <LecturerRoute><LecturerCourses /></LecturerRoute>
                   ) : user?.role === UserRole.STUDENT || user?.role === UserRole.CLASS_REP ? (
                       <ProtectedRoute><StudentCoursesPage userName={user?.full_name || ''} /></ProtectedRoute>
                   ) : (
@@ -442,12 +458,16 @@ const AppContent: React.FC = () => {
               } />
 
               <Route path="sessions/new" element={
-                  <LecturerRoute><CreateSessionPage /></LecturerRoute>
+                  <LecturerRoute><TakeAttendancePage /></LecturerRoute>
               } />
+              <Route path="sessions/:sessionId" element={<LecturerRoute><RegisterPage /></LecturerRoute>} />
+              <Route path="courses/new" element={<LecturerRoute><CourseFormPage key="new" /></LecturerRoute>} />
+              <Route path="courses/:courseId" element={<LecturerRoute><CoursePage /></LecturerRoute>} />
+              <Route path="courses/:courseId/edit" element={<LecturerRoute><CourseFormPage key="edit" /></LecturerRoute>} />
 
               <Route path="timetable" element={
                   user?.role === UserRole.LECTURER ? (
-                      <LecturerRoute><LecturerDashboard userName={user.full_name} userProfile={user} view="timetable" /></LecturerRoute>
+                      <LecturerRoute><TimetablePage /></LecturerRoute>
                   ) : user?.role === UserRole.CLASS_REP ? (
                       <ClassRepRoute><ClassRepDashboard userName={user.full_name} view="timetable" /></ClassRepRoute>
                   ) : user?.role === UserRole.STUDENT ? (
@@ -490,7 +510,7 @@ const AppContent: React.FC = () => {
               <Route path="billing" element={<AdminRoute requiredPermission="billing.admin"><BillingAdmin /></AdminRoute>} />
 
               {/* Lecturer Specific Routes */}
-              <Route path="reports" element={<LecturerRoute><LecturerDashboard userName={user?.full_name || ''} userProfile={user} view="reports" /></LecturerRoute>} />
+              <Route path="reports" element={<LecturerRoute><OldReportLink /></LecturerRoute>} />
 
               {/* Class Rep Specific Routes */}
               <Route path="class-mgmt" element={<ClassRepRoute><ClassRepDashboard userName={user?.full_name || ''} view="class-mgmt" /></ClassRepRoute>} />
