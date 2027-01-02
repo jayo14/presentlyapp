@@ -35,6 +35,7 @@ export interface OnboardingData {
 }
 
 export interface UserProfile {
+  rep_courses?: Array<{ id: number; code: string }>;
   id: string;
   email: string;
   full_name: string;
