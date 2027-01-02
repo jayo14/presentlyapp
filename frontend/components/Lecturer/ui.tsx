@@ -75,11 +75,13 @@ const MARKS: Record<Mark, { label: string; icon: LucideIcon; tone: string }> = {
   EXCUSED: { label: 'Excused', icon: Check, tone: 'bg-[var(--sand)] text-text' },
 };
 
-export const MarkTag: React.FC<{ mark: Mark; label?: string }> = ({ mark, label }) => {
-  const { label: text, icon: Icon, tone } = MARKS[mark];
+const WAITING = { label: 'Not yet', icon: Clock, tone: 'bg-[var(--sand)] text-text' };
+
+export const MarkTag: React.FC<{ mark: Mark; waiting?: boolean }> = ({ mark, waiting }) => {
+  const { label, icon: Icon, tone } = waiting ? WAITING : MARKS[mark];
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-base font-semibold ${tone}`}>
-      <Icon size={18} aria-hidden="true" />{label || text}
+      <Icon size={18} aria-hidden="true" />{label}
     </span>
   );
 };
@@ -111,8 +113,9 @@ export const Confirm: React.FC<ConfirmProps> = ({ open, title, text, action, can
   </AlertDialog>
 );
 
-export const tell = (message: string) => toast.success(message, { duration: 8000 });
-export const tellProblem = (message: string) => toast.error(message, { duration: 10000 });
+const place = () => (window.matchMedia('(min-width: 1024px)').matches ? 'bottom-right' : 'top-center');
+export const tell = (message: string) => toast.success(message, { duration: 8000, position: place() });
+export const tellProblem = (message: string) => toast.error(message, { duration: 10000, position: place() });
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -129,6 +132,17 @@ export const useNow = (every = 1000) => {
     return () => window.clearInterval(timer);
   }, [every]);
   return now;
+};
+
+const FIRST_ROWS = 20;
+
+export const useShortList = <T,>(items: T[]) => {
+  const [all, setAll] = useState(false);
+  const hidden = all ? 0 : Math.max(0, items.length - FIRST_ROWS);
+  const more = hidden > 0 && (
+    <button type="button" onClick={() => setAll(true)} className={`${quiet} mt-3 w-full sm:w-auto`}>Show all {items.length} students</button>
+  );
+  return { shown: hidden ? items.slice(0, FIRST_ROWS) : items, more };
 };
 
 const SIZE_KEY = 'presently-text-size';

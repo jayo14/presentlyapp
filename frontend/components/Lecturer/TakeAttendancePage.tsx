@@ -135,7 +135,7 @@ export const TakeAttendancePage: React.FC = () => {
   return (
     <Page title="Take attendance" intro="Answer three questions. You then get a code to show your class.">
       <form onSubmit={submit} noValidate className="max-w-3xl space-y-5">
-        <Question id="course" number={1} title="Which course?" error={errors.course}>
+        <Question id="course" number={1} title="Which course?" error={course ? undefined : errors.course}>
           {active.length <= 8 ? (
             <div className="grid gap-3">
               {active.map(({ id, code, title }) => (
@@ -157,7 +157,7 @@ export const TakeAttendancePage: React.FC = () => {
           )}
         </Question>
 
-        <Question id="hall" number={2} title="Which hall are you in?" error={errors.hall}>
+        <Question id="hall" number={2} title="Which hall are you in?" error={hall ? undefined : errors.hall}>
           {usedHalls.length > 0 && (
             <div className="mb-5 grid gap-3">
               {usedHalls.map(({ id, name }) => <Choice key={id} name="hall" checked={hall === id} onChoose={() => pickHall(id)}><span className="text-xl font-bold">{name}</span></Choice>)}

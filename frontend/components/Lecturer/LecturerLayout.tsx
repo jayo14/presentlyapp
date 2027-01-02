@@ -17,7 +17,7 @@ const PLACES: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean
   { to: '/dashboard/courses', label: 'My courses', icon: BookOpen },
 ];
 
-const row = `flex min-h-14 w-full items-center gap-4 rounded-2xl px-4 text-left text-lg font-semibold ${focusRing}`;
+const row = `flex min-h-14 w-full lg:min-h-12 items-center gap-4 rounded-2xl px-4 text-left text-lg font-semibold ${focusRing}`;
 const idle = 'text-text hover:bg-[var(--sand)]';
 
 interface LecturerLayoutProps {
@@ -91,13 +91,13 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
     <div className="min-h-screen bg-background text-text lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
       <a href="#page" className="sr-only z-[70] rounded-full bg-text px-6 text-lg font-semibold text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:flex focus:items-center">Skip to the page</a>
 
-      <aside className="sticky top-0 hidden h-screen flex-col gap-6 overflow-y-auto border-r border-outline bg-surface p-5 lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-outline bg-surface p-5 lg:flex">
         <Link to="/dashboard" aria-label="Presently home" className={`flex h-12 items-center rounded-xl px-2 ${focusRing}`}><Wordmark className="!text-2xl" /></Link>
         <Link to={TAKE} aria-current={taking ? 'page' : undefined} className={`${primary} w-full`}><ClipboardCheck size={24} aria-hidden="true" />Take attendance</Link>
         <nav aria-label="Main" className="space-y-1">{PLACES.map(place)}{extras}</nav>
-        <div className="mt-auto space-y-5">
+        <div className="mt-auto space-y-4">
           <TextSizeControl size={size} onChange={setSize} />
-          <nav aria-label="Your account" className="space-y-1 border-t border-outline pt-4">{account}</nav>
+          <nav aria-label="Your account" className="space-y-1 border-t border-outline pt-3">{account}</nav>
         </div>
       </aside>
 

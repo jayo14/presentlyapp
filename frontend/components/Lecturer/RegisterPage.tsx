@@ -9,7 +9,7 @@ import { sessionApi, type AttendanceSession } from '../../services/api/attendanc
 import { FlaggedCheckIns } from '../Attendance/FlaggedCheckIns';
 import { buildRegister, isOpen, keys, useRecords, useRoster, useSession, type RegisterRow } from './data';
 import {
-  Confirm, LoadError, Loading, MarkTag, Page, card, clock, danger, field, focusRing, heading, link, longDay, plural, primary, quiet, strong, tell, tellProblem, useNow,
+  Confirm, LoadError, Loading, MarkTag, Page, card, clock, danger, field, focusRing, heading, link, longDay, plural, primary, quiet, strong, tell, tellProblem, useNow, useShortList,
 } from './ui';
 
 const EXTRA_MINUTES = 15;
@@ -26,11 +26,11 @@ const timeLeft = (ms: number) => {
 
 const SignInCode: React.FC<{ session: AttendanceSession; large?: boolean }> = ({ session, large }) => (
   <div className="text-center">
-    <div className={`mx-auto rounded-3xl bg-white p-4 ${large ? 'w-[min(90vw,62vh)]' : 'max-w-[20rem]'}`}>
+    <div className={`mx-auto rounded-3xl bg-white p-4 ${large ? 'w-[min(90vw,50vh)]' : 'max-w-[20rem]'}`}>
       <QRCodeSVG value={`${window.location.origin}/check-in/${session.session_code}`} title={`Sign-in code for ${session.course_code}`} level="M" size={320} style={{ width: '100%', height: 'auto' }} />
     </div>
     <p className={`mt-3 font-semibold ${large ? 'text-2xl' : 'text-lg'}`}>or type this code</p>
-    <p aria-label={session.session_code.split('').join(' ')} className={`whitespace-nowrap font-headline font-extrabold leading-tight !tracking-[0.04em] ${large ? 'text-[clamp(2.5rem,9vw,7rem)]' : 'text-[clamp(2rem,10vw,3.25rem)]'}`}>{spaced(session.session_code)}</p>
+    <p aria-label={session.session_code.split('').join(' ')} className={`whitespace-nowrap font-headline font-extrabold leading-tight !tracking-[0.04em] ${large ? 'text-[clamp(2.5rem,min(9vw,15vh),7rem)]' : 'text-[clamp(2rem,10vw,3.25rem)]'}`}>{spaced(session.session_code)}</p>
   </div>
 );
 
@@ -90,6 +90,7 @@ const StudentList: React.FC<{ rows: RegisterRow[]; open: boolean; onMark: (row: 
   const here = (row: RegisterRow) => row.mark !== 'ABSENT';
   const shown = rows.filter((row) =>
     (view === 'all' || here(row) === (view === 'here')) && (!term || row.name.toLowerCase().includes(term) || row.matric.toLowerCase().includes(term)));
+  const list = useShortList(shown);
   const missing = open ? 'Not yet' : 'Absent';
   const views: Array<[View, string, number]> = [
     ['all', 'Everyone', rows.length],
@@ -119,14 +120,14 @@ const StudentList: React.FC<{ rows: RegisterRow[]; open: boolean; onMark: (row: 
         <p role="status" className="mt-6 text-lg text-textMuted">{rows.length === 0 ? 'No students have registered for this course yet.' : 'No students to show here.'}</p>
       ) : (
         <ul className="mt-4 divide-y divide-outline">
-          {shown.map((row) => (
+          {list.shown.map((row) => (
             <li key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="break-words text-xl font-semibold leading-snug">{row.name}</p>
                 <p className="text-lg text-textMuted">{row.matric || 'No matric number'}{row.time && `, signed in ${clock(row.time)}`}</p>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <MarkTag mark={row.mark} label={row.mark === 'ABSENT' ? missing : undefined} />
+                <MarkTag mark={row.mark} waiting={open && row.mark === 'ABSENT'} />
                 {row.matric && row.mark !== 'FLAGGED' && (
                   <button
                     type="button"
@@ -143,6 +144,7 @@ const StudentList: React.FC<{ rows: RegisterRow[]; open: boolean; onMark: (row: 
           ))}
         </ul>
       )}
+      {list.more}
     </section>
   );
 };
@@ -224,7 +226,7 @@ export const RegisterPage: React.FC = () => {
     setBusy(true);
     try {
       await sessionApi.delete(id);
-      void queryClient.invalidateQueries({ queryKey: keys.all });
+      [keys.sessions, keys.flagged, keys.courses, keys.report(data.course)].forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
       tell('The register was deleted.');
       navigate('/dashboard/sessions', { replace: true });
     } catch {
@@ -279,15 +281,16 @@ export const RegisterPage: React.FC = () => {
 
       {records.data && <FlaggedCheckIns records={records.data} onSettled={() => void refresh()} />}
 
-      {records.isError || roster.isError ? <LoadError what="the students" onRetry={() => { void records.refetch(); void roster.refetch(); }} /> : ready ? <StudentList rows={rows} open={open} onMark={mark} /> : <Loading label="Loading students..." />}
-
       {!open && (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col gap-x-6 gap-y-3 sm:flex-row sm:items-center">
           <button type="button" onClick={() => setDialog('hand')} className={quiet}><UserPlus size={22} aria-hidden="true" />Add a student by hand</button>
-          <Link to={`/dashboard/courses/${data.course}`} className={link}>Download the full {data.course_code} register</Link>
-          <button type="button" onClick={() => setDialog('delete')} className={`${danger} sm:ml-auto`}>Delete this register</button>
+          <Link to={`/dashboard/courses/${data.course}`} className={link}>See all {data.course_code} percentages</Link>
         </div>
       )}
+
+      {records.isError || roster.isError ? <LoadError what="the students" onRetry={() => { void records.refetch(); void roster.refetch(); }} /> : ready ? <StudentList rows={rows} open={open} onMark={mark} /> : <Loading label="Loading students..." />}
+
+      {!open && <button type="button" onClick={() => setDialog('delete')} className={`${danger} w-full sm:w-auto`}>Delete this register</button>}
 
       <Dialog open={dialog === 'screen' && open} onOpenChange={(next) => setDialog(next ? 'screen' : null)}>
         <DialogContent className="left-0 top-0 flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col items-center justify-center gap-4 overflow-y-auto rounded-none border-0 bg-sungold p-6 text-[#1B1811] sm:rounded-none [&>button:last-child]:hidden">

@@ -460,3 +460,9 @@ body.lecturer .font-headline {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
+
+body.lecturer [data-sonner-toast] {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}

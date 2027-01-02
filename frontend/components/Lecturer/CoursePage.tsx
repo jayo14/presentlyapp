@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Check, Download, Search, TrendingDown } from 'lucide-react';
 import { dashboardApi } from '../../services/api/dashboard';
 import { useCourses, useReport } from './data';
-import { LoadError, Loading, Page, card, field, focusRing, heading, link, plural, primary, quiet, tell, tellProblem } from './ui';
+import { LoadError, Loading, Page, card, field, focusRing, heading, link, plural, primary, quiet, tell, tellProblem, useShortList } from './ui';
 
 const FORMATS = [
   { id: 'excel', label: 'Excel', file: 'xlsx' },
@@ -50,6 +50,11 @@ export const CoursePage: React.FC = () => {
   const report = useReport(id);
   const [belowOnly, setBelowOnly] = useState(false);
   const [search, setSearch] = useState('');
+  const limit = report.data?.benchmark ?? 75;
+  const students = report.data?.students ?? [];
+  const below = students.filter(({ attendance_rate }) => attendance_rate < limit);
+  const term = search.trim().toLowerCase();
+  const list = useShortList((belowOnly ? below : students).filter(({ full_name, matric_number }) => !term || full_name.toLowerCase().includes(term) || matric_number.toLowerCase().includes(term)));
   const course = courses.data?.find((item) => item.id === id);
   const back = { to: '/dashboard/courses', label: 'My courses' };
 
@@ -57,12 +62,7 @@ export const CoursePage: React.FC = () => {
   if (courses.isError) return <Page title="Course" back={back}><LoadError what="this course" onRetry={() => courses.refetch()} /></Page>;
   if (!course) return <Page title="We could not find that course" back={back}><p className="text-lg">Go back to your courses and choose one from the list.</p></Page>;
 
-  const students = report.data?.students ?? [];
   const held = report.data?.total_sessions ?? 0;
-  const limit = report.data?.benchmark ?? 75;
-  const below = students.filter(({ attendance_rate }) => attendance_rate < limit);
-  const term = search.trim().toLowerCase();
-  const shown = (belowOnly ? below : students).filter(({ full_name, matric_number }) => !term || full_name.toLowerCase().includes(term) || matric_number.toLowerCase().includes(term));
 
   return (
     <Page
@@ -95,9 +95,9 @@ export const CoursePage: React.FC = () => {
               <Search size={22} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a student by name or matric number" placeholder="Find a name or matric number" className={`${field} !pl-12`} />
             </div>
-            {shown.length === 0 ? <p role="status" className="mt-6 text-lg text-textMuted">No students to show here.</p> : (
+            {list.shown.length === 0 ? <p role="status" className="mt-6 text-lg text-textMuted">No students to show here.</p> : (
               <ul className="mt-4 divide-y divide-outline">
-                {shown.map((student) => {
+                {list.shown.map((student) => {
                   const ok = student.attendance_rate >= limit;
                   return (
                     <li key={student.id} className="flex items-center justify-between gap-4 py-4">
@@ -114,6 +114,7 @@ export const CoursePage: React.FC = () => {
                 })}
               </ul>
             )}
+            {list.more}
           </section>
           <DownloadRegister course={id} code={course.code} />
         </>
