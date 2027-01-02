@@ -643,6 +643,10 @@ class Venue(models.Model):
 
 
 
+# Leaves out I, L, O, 0 and 1, which are easy to misread on a projector
+SESSION_CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+
 class AttendanceSession(models.Model):
     """Attendance sessions (lectures/classes)"""
     
@@ -737,10 +741,8 @@ class AttendanceSession(models.Model):
         }
     def save(self, *args, **kwargs):
         if not self.session_code:
-            # Generate unique session code
             import secrets
-            import string
-            self.session_code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+            self.session_code = ''.join(secrets.choice(SESSION_CODE_LETTERS) for _ in range(8))
         
         # Check-in stays open until the session ends
         if not self.expiry_time:

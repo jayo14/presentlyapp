@@ -66,6 +66,11 @@ class GapTests(APITestCase):
         self.assertEqual(self.client.patch(url, {'end_time': later, 'expiry_time': later}, format='json').status_code, 200)
         self.assertEqual(self.check_in(session).status_code, 201)
 
+    def test_session_codes_avoid_letters_that_look_like_numbers(self):
+        codes = ''.join(self.session().session_code for _ in range(20))
+        self.assertEqual(len(codes), 160)
+        self.assertFalse(set(codes) & set('ILO01'))
+
     def test_students_marked_absent_are_not_counted_as_signed_in(self):
         session = self.session()
         self.check_in(session)
