@@ -106,7 +106,7 @@ export const BillingPage: React.FC = () => {
         {byDepartment && <p className="mt-6 text-lg leading-relaxed">Your department pays for this plan. You do not need to pay anything.</p>}
         {current?.code === PRO && !byDepartment && (
           <div className="mt-7 border-t border-outline pt-6">
-            <p className="mb-5 max-w-2xl text-lg leading-relaxed">Nothing is taken from you automatically. When the time runs out you go back to Free. Your courses and registers stay, but you cannot add another course until you pay again.</p>
+            <p className="mb-5 max-w-2xl text-lg leading-relaxed">Nothing is taken from you automatically. When the time runs out you go back to Free. Your courses and registers stay, but you cannot add another course or download registers until you pay again.</p>
             {price && <PayButton label={`Add 30 days for ${naira(price)}`} className={strong} />}
           </div>
         )}
@@ -119,7 +119,8 @@ export const BillingPage: React.FC = () => {
           <p className="mt-2 text-lg">for 30 days</p>
           <ul className="mb-7 mt-6 space-y-3">
             <Benefit>Add every course you teach, not only one</Benefit>
-            <Benefit>Unlimited students and classes</Benefit>
+            <Benefit>Download registers as Excel, PDF or CSV</Benefit>
+            <Benefit>See how full each class was, and the average attendance</Benefit>
             <Benefit>Pay once. It does not renew by itself</Benefit>
           </ul>
           <PayButton label={`Pay ${naira(price)}`} className={`inline-flex min-h-14 w-full items-center justify-center rounded-full bg-[#1B1811] px-9 py-3 text-lg font-semibold text-[#FBF9F4] hover:bg-[#363223] disabled:opacity-70 sm:w-auto ${focusRing}`} />
