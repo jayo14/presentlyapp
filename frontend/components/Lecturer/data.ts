@@ -32,6 +32,7 @@ export const keys = {
   flagged: ['lecturer', 'flagged'] as const,
   session: (id: number) => ['lecturer', 'session', id] as const,
   register: (id: number) => ['lecturer', 'register', id] as const,
+  reps: (id: number) => ['lecturer', 'reps', id] as const,
   report: (id: number) => ['lecturer', 'report', id] as const,
 };
 
@@ -89,7 +90,7 @@ export const useSession = (id: number) =>
     queryKey: keys.session(id),
     queryFn: () => sessionApi.getById(id),
     refetchOnMount: 'always',
-    refetchInterval: ({ state }) => (state.data && isOpen(state.data) ? 8000 : false),
+    refetchInterval: ({ state }) => (state.data && isOpen(state.data) ? 5000 : false),
   });
 
 export const useRecords = (id: number, count?: number) =>
@@ -108,6 +109,27 @@ export const useRoster = (course?: number) =>
     enabled: course !== undefined,
     refetchOnMount: 'always',
   });
+
+export const useReps = (course: number) =>
+  useQuery({
+    queryKey: keys.reps(course),
+    queryFn: async (): Promise<Array<{ user: string; user_name: string }>> =>
+      (await apiClient.get(`/courses/${course}/memberships/`)).data.memberships.filter(({ role }: { role: string }) => role === 'CLASS_REP'),
+    refetchOnMount: 'always',
+  });
+
+export type StudentOrder = 'low' | 'high' | 'name' | 'matric';
+
+export const sortStudents = <T extends { full_name: string; matric_number: string; attendance_rate: number }>(students: T[], order: StudentOrder): T[] => {
+  const byName = (a: T, b: T) => a.full_name.localeCompare(b.full_name);
+  const compare: Record<StudentOrder, (a: T, b: T) => number> = {
+    low: (a, b) => a.attendance_rate - b.attendance_rate || byName(a, b),
+    high: (a, b) => b.attendance_rate - a.attendance_rate || byName(a, b),
+    name: byName,
+    matric: (a, b) => a.matric_number.localeCompare(b.matric_number, undefined, { numeric: true }),
+  };
+  return [...students].sort(compare[order]);
+};
 
 export const useReport = (course: number) =>
   useQuery({ queryKey: keys.report(course), queryFn: () => analyticsApi.getCourseAttendance(course), refetchOnMount: 'always' });

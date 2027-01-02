@@ -159,14 +159,18 @@ export const RegisterPage: React.FC = () => {
   const roster = useRoster(session.data?.course);
   const [dialog, setDialog] = useState<'screen' | 'hand' | 'close' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
-  const rows = useMemo(() => buildRegister(roster.data ?? [], records.data ?? []), [roster.data, records.data]);
+  const live = session.data ? isOpen(session.data, now) : false;
+  const rows = useMemo(() => {
+    const list = buildRegister(roster.data ?? [], records.data ?? []);
+    return live ? [...list].sort((a, b) => (b.time ?? '').localeCompare(a.time ?? '')) : list;
+  }, [roster.data, records.data, live]);
 
   const back = { to: '/dashboard/sessions', label: 'All registers' };
   if (session.isPending) return <Page title="Register" back={back}><Loading label="Opening the register..." /></Page>;
   if (session.isError || !session.data) return <Page title="Register" back={back}><LoadError what="this register" onRetry={() => session.refetch()} /></Page>;
 
   const data = session.data;
-  const open = isOpen(data, now);
+  const open = live;
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.session(id) }),
     queryClient.invalidateQueries({ queryKey: keys.register(id) }),
@@ -259,7 +263,7 @@ export const RegisterPage: React.FC = () => {
             <section aria-label="Students signed in" className={`${card} flex-1`}>
               <p className="font-headline text-7xl font-extrabold leading-none">{data.attendee_count ?? 0}</p>
               <p aria-live="polite" className="mt-2 text-xl font-semibold">signed in{roster.data && roster.data.length > 0 && ` of ${plural(roster.data.length, 'student')}`}</p>
-              <p className="mt-1 text-lg text-textMuted">This number updates by itself.</p>
+              <p className="mt-1 text-lg text-textMuted">This number and the list below update by themselves.</p>
             </section>
             <section aria-label="What you can do" className={`${card} grid gap-3`}>
               <button type="button" onClick={share} className={quiet}><Share2 size={22} aria-hidden="true" />Send the link to my class</button>

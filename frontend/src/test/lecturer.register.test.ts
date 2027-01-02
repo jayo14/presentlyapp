@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRegister, isOpen } from '../../components/Lecturer/data';
+import { buildRegister, isOpen, sortStudents } from '../../components/Lecturer/data';
 import type { Attendance } from '../../services/api/attendance';
 
 const record = (student: string, status: Attendance['status'], name = student) =>
@@ -26,5 +26,16 @@ describe('isOpen', () => {
     expect(isOpen({ is_active: true, end_time: '2027-01-02T09:59:00Z' }, now)).toBe(false);
     expect(isOpen({ is_active: true, end_time: '2027-01-02T10:01:00Z' }, now)).toBe(true);
     expect(isOpen({ is_active: false, end_time: '2027-01-02T10:01:00Z' }, now)).toBe(false);
+  });
+});
+
+describe('student order', () => {
+  const people = [['Bola', 'M/10', 80], ['Ada', 'M/2', 40], ['Chidi', 'M/1', 40]].map(([full_name, matric_number, attendance_rate]) => ({ full_name, matric_number, attendance_rate }) as { full_name: string; matric_number: string; attendance_rate: number });
+  const names = (order: Parameters<typeof sortStudents>[1]) => sortStudents(people, order).map(({ full_name }) => full_name);
+  it('sorts by attendance, name and matric number', () => {
+    expect(names('low')).toEqual(['Ada', 'Chidi', 'Bola']);
+    expect(names('high')).toEqual(['Bola', 'Ada', 'Chidi']);
+    expect(names('name')).toEqual(['Ada', 'Bola', 'Chidi']);
+    expect(names('matric')).toEqual(['Chidi', 'Ada', 'Bola']);
   });
 });

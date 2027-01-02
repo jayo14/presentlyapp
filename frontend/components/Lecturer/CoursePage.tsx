@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Download, Search, TrendingDown } from 'lucide-react';
 import { dashboardApi } from '../../services/api/dashboard';
-import { useCourses, useReport } from './data';
-import { LoadError, Loading, Page, card, field, focusRing, heading, link, plural, primary, quiet, tell, tellProblem, useShortList } from './ui';
+import { ClassRepSection } from './ClassRepSection';
+import { sortStudents, useCourses, useReport, useSessions, type StudentOrder } from './data';
+import { LoadError, Loading, Page, card, field, focusRing, heading, link, longDay, plural, primary, quiet, tell, tellProblem, useShortList } from './ui';
 
 const FORMATS = [
   { id: 'excel', label: 'Excel', file: 'xlsx' },
@@ -44,17 +45,52 @@ const DownloadRegister: React.FC<{ course: number; code: string }> = ({ course, 
   );
 };
 
+const ORDERS: Array<[StudentOrder, string]> = [
+  ['low', 'Lowest attendance first'],
+  ['high', 'Highest attendance first'],
+  ['name', 'Name, A to Z'],
+  ['matric', 'Matric number'],
+];
+
+const Turnout: React.FC<{ course: number; registered: number; average: number }> = ({ course, registered, average }) => {
+  const sessions = useSessions(course);
+  const recent = (sessions.data?.pages[0].results ?? []).slice(0, 6);
+  if (recent.length === 0) return null;
+
+  return (
+    <section aria-labelledby="turnout-heading" className={card}>
+      <h2 id="turnout-heading" className={heading}>How full were your classes?</h2>
+      <p className="mt-2 text-lg text-textMuted">On average, each student was present for {Number(average.toFixed(1))}% of classes. These are your latest {recent.length === 1 ? 'class' : `${recent.length} classes`}.</p>
+      <ul className="mt-5 space-y-4">
+        {recent.map((session) => {
+          const count = session.attendee_count ?? 0;
+          const share = registered ? Math.min(100, Math.round((count / registered) * 100)) : 0;
+          return (
+            <li key={session.id}>
+              <Link to={`/dashboard/sessions/${session.id}`} className={`block rounded-2xl p-2 hover:bg-[var(--sand)] ${focusRing}`}>
+                <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-lg"><span className="font-semibold">{longDay(session.start_time)}</span><span>{count} of {registered} signed in</span></span>
+                <span aria-hidden="true" className="mt-2 block h-4 overflow-hidden rounded-full bg-[var(--sand-deep)]"><span className="block h-full rounded-full bg-text" style={{ width: `${share}%` }} /></span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+};
+
 export const CoursePage: React.FC = () => {
   const id = Number(useParams().courseId);
   const courses = useCourses();
   const report = useReport(id);
+  const [order, setOrder] = useState<StudentOrder>('low');
   const [belowOnly, setBelowOnly] = useState(false);
   const [search, setSearch] = useState('');
   const limit = report.data?.benchmark ?? 75;
   const students = report.data?.students ?? [];
   const below = students.filter(({ attendance_rate }) => attendance_rate < limit);
   const term = search.trim().toLowerCase();
-  const list = useShortList((belowOnly ? below : students).filter(({ full_name, matric_number }) => !term || full_name.toLowerCase().includes(term) || matric_number.toLowerCase().includes(term)));
+  const list = useShortList(sortStudents(belowOnly ? below : students, order).filter(({ full_name, matric_number }) => !term || full_name.toLowerCase().includes(term) || matric_number.toLowerCase().includes(term)));
   const course = courses.data?.find((item) => item.id === id);
   const back = { to: '/dashboard/courses', label: 'My courses' };
 
@@ -91,9 +127,20 @@ export const CoursePage: React.FC = () => {
                 <button key={label} type="button" aria-pressed={belowOnly === value} onClick={() => setBelowOnly(value)} className={`min-h-12 rounded-full px-5 text-lg font-semibold ${focusRing} ${belowOnly === value ? 'bg-text text-background' : 'bg-[var(--sand)] hover:bg-[var(--sand-deep)]'}`}>{label}</button>
               ))}
             </div>
-            <div className="relative mt-4 max-w-lg">
-              <Search size={22} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a student by name or matric number" placeholder="Name or matric number" className={`${field} !pl-12`} />
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="student-search" className="mb-2 block text-lg font-semibold">Find a student</label>
+                <div className="relative">
+                  <Search size={22} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
+                  <input id="student-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or matric number" className={`${field} !pl-12`} />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="student-order" className="mb-2 block text-lg font-semibold">Order</label>
+                <select id="student-order" value={order} onChange={(event) => setOrder(event.target.value as StudentOrder)} className={field}>
+                  {ORDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
             </div>
             {list.shown.length === 0 ? <p role="status" className="mt-6 text-lg text-textMuted">No students to show here.</p> : (
               <ul className="mt-4 divide-y divide-outline">
@@ -117,8 +164,10 @@ export const CoursePage: React.FC = () => {
             {list.more}
           </section>
           <DownloadRegister course={id} code={course.code} />
+          <Turnout course={id} registered={course.enrolled_students_count ?? 0} average={report.data?.avg_attendance ?? 0} />
         </>
       )}
+      <ClassRepSection course={id} code={course.code} />
     </Page>
   );
 };

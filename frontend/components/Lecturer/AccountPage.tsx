@@ -1,15 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Camera, LogOut, Upload } from 'lucide-react';
+import { Bell, Camera, LogOut } from 'lucide-react';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useAvatarUpload } from '../../hooks/useAvatarUpload';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { authApi } from '../../services/api/auth';
-import { dashboardApi } from '../../services/api/dashboard';
-import { queryKeys } from '../../services/api/queryClient';
 import { isFirebaseConfigured } from '../../services/firebase/config';
-import { Loading, Page, card, danger, field, heading, link, quiet, strong, tell, tellProblem } from './ui';
+import { Loading, Page, card, danger, field, heading, link, quiet, strong, tell } from './ui';
 
 const PasswordForm: React.FC = () => {
   const [current, setCurrent] = useState('');
@@ -82,31 +79,12 @@ export const AccountPage: React.FC = () => {
   const { data: user } = useCurrentUser();
   const { onLogout } = useOutletContext<{ onLogout: () => void }>();
   const { uploadAvatar, isUploading } = useAvatarUpload();
-  const queryClient = useQueryClient();
-  const signature = useRef<HTMLInputElement>(null);
-  const [signing, setSigning] = useState(false);
 
   if (!user) return <Page title="My account"><Loading label="Loading your account..." /></Page>;
 
   const details: Array<[string, string | undefined | null]> = [
     ['Name', user.full_name], ['Email', user.email], ['University', user.institution_name], ['Department', user.department_name], ['Staff ID', user.staff_id],
   ];
-
-  const sendSignature = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setSigning(true);
-    try {
-      await dashboardApi.uploadSignature(file);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.currentUser });
-      tell('Your signature is saved.');
-    } catch {
-      tellProblem('Your signature was not saved. Please try again.');
-    } finally {
-      setSigning(false);
-    }
-  };
 
   return (
     <Page title="My account">
@@ -127,14 +105,6 @@ export const AccountPage: React.FC = () => {
       <section aria-labelledby="password-heading" className={card}>
         <h2 id="password-heading" className={heading}>Change my password</h2>
         <PasswordForm />
-      </section>
-
-      <section aria-labelledby="signature-heading" className={card}>
-        <h2 id="signature-heading" className={heading}>My signature</h2>
-        <p className="mt-2 text-lg text-textMuted">A photo or scan of your signature, kept with your account.</p>
-        {user.signature_url && <img src={user.signature_url} alt="Your signature" className="mt-4 max-h-28 rounded-2xl bg-white p-3" />}
-        <input ref={signature} type="file" accept="image/*" onChange={sendSignature} aria-label="Signature picture" tabIndex={-1} className="hidden" />
-        <button type="button" disabled={signing} onClick={() => signature.current?.click()} className={`${quiet} mt-5`}><Upload size={22} aria-hidden="true" />{signing ? 'Saving...' : user.signature_url ? 'Change my signature' : 'Add my signature'}</button>
       </section>
 
       <Alerts />
