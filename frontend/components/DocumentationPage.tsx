@@ -47,8 +47,8 @@ const guideSections = [
     id: 'guide-lecturer',
     title: 'For lecturers',
     items: [
-      { id: 'guide-lecturer-5', text: 'Add a missing hall: open New session, choose Add it, and save while you stand in the hall' },
-      { id: 'guide-lecturer-6', text: 'Settle flagged check-ins: open Reports, choose the session, then mark each student present or absent' },
+      { id: 'guide-lecturer-5', text: 'Add a missing hall: open Take attendance, choose Add a hall, and save while you stand in the hall' },
+      { id: 'guide-lecturer-6', text: 'Settle flagged check-ins: open Registers, choose the class, then mark each student present or absent' },
       { id: 'guide-lecturer-1', text: 'Ask your administrator to widen the boundary of a difficult hall' },
       { id: 'guide-lecturer-2', text: 'Mark a student by name and matric number' },
       { id: 'guide-lecturer-3', text: 'Download attendance as PDF, Excel or CSV' },
