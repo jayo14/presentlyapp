@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  Bell, BookOpen, ClipboardCheck, ClipboardList, Download, HelpCircle, House, LogOut, Menu, Moon, Settings, Sun, User, type LucideIcon,
+  Bell, BookOpen, ClipboardCheck, ClipboardList, Download, HelpCircle, House, LogOut, Menu, Moon, Sun, User, type LucideIcon,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useUnreadCount } from '../../hooks/useNotifications';
@@ -11,10 +11,10 @@ import { TextSizeControl, focusRing, primary, useTextSize } from './ui';
 
 const TAKE = '/dashboard/sessions/new';
 
-const PLACES: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
+const PLACES: Array<{ to: string; label: string; short?: string; icon: LucideIcon; end?: boolean }> = [
   { to: '/dashboard', label: 'Home', icon: House, end: true },
   { to: '/dashboard/sessions', label: 'Registers', icon: ClipboardList },
-  { to: '/dashboard/courses', label: 'My courses', icon: BookOpen },
+  { to: '/dashboard/courses', label: 'My courses', short: 'Courses', icon: BookOpen },
 ];
 
 const row = `flex min-h-14 w-full lg:min-h-12 items-center gap-4 rounded-2xl px-4 text-left text-lg font-semibold ${focusRing}`;
@@ -65,10 +65,7 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
   const account = (
     <>
       <NavLink to="/dashboard/profile" className={({ isActive }) => `${row} ${isActive ? 'bg-text text-background' : idle}`}>
-        <User size={24} aria-hidden="true" className="shrink-0" /><span className="min-w-0 truncate">{userName}</span>
-      </NavLink>
-      <NavLink to="/dashboard/settings" className={({ isActive }) => `${row} ${isActive ? 'bg-text text-background' : idle}`}>
-        <Settings size={24} aria-hidden="true" />Settings
+        <User size={24} aria-hidden="true" className="shrink-0" />My account<span className="sr-only">, {userName}</span>
       </NavLink>
       <button type="button" onClick={() => setTheme(isDark ? 'light' : 'dark')} className={`${row} ${idle}`}>
         {isDark ? <Sun size={24} aria-hidden="true" /> : <Moon size={24} aria-hidden="true" />}{isDark ? 'Use light colours' : 'Use dark colours'}
@@ -85,7 +82,7 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
   );
 
   const tab = (active: boolean) =>
-    `flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.9375rem] font-semibold leading-tight ${focusRing} ${active ? 'bg-text text-background' : 'text-text'}`;
+    `flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[min(0.9375rem,4.1vw)] font-semibold leading-tight ${focusRing} ${active ? 'bg-text text-background' : 'text-text'}`;
 
   return (
     <div className="min-h-screen bg-background text-text lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
@@ -121,10 +118,10 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
         <div id="page" tabIndex={-1} className="mx-auto w-full max-w-[72rem] px-4 pb-36 pt-7 outline-none sm:px-8 lg:px-12 lg:pb-20 lg:pt-12">{children}</div>
       </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-outline bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1.3fr_1.15fr_1fr] gap-1 border-t border-outline bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
         {[PLACES[0], null, PLACES[1], PLACES[2]].map((item) => item ? (
           <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => tab(isActive && !taking)}>
-            <item.icon size={24} aria-hidden="true" />{item.label}
+            <item.icon size={24} aria-hidden="true" />{item.short ?? item.label}
           </NavLink>
         ) : (
           <Link key={TAKE} to={TAKE} aria-current={taking ? 'page' : undefined} className={`${tab(false)} bg-sungold !text-[#1B1811]`}>

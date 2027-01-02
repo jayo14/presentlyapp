@@ -114,7 +114,7 @@ const StudentList: React.FC<{ rows: RegisterRow[]; open: boolean; onMark: (row: 
       </div>
       <div className="relative mt-4 max-w-lg">
         <Search size={22} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" />
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a student by name or matric number" placeholder="Find a name or matric number" className={`${field} !pl-12`} />
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a student by name or matric number" placeholder="Name or matric number" className={`${field} !pl-12`} />
       </div>
       {shown.length === 0 ? (
         <p role="status" className="mt-6 text-lg text-textMuted">{rows.length === 0 ? 'No students have registered for this course yet.' : 'No students to show here.'}</p>
