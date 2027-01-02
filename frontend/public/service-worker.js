@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'presently-static-v10';
-const RUNTIME_CACHE = 'presently-runtime-v10';
-const API_CACHE = 'presently-api-v10';
+const STATIC_CACHE = 'presently-static-v11';
+const RUNTIME_CACHE = 'presently-runtime-v11';
+const API_CACHE = 'presently-api-v11';
 const CACHE_PREFIX = 'presently-';
 
 const ASSETS_TO_CACHE = ['/', '/index.html', '/offline.html', '/manifest.json', '/logo.png', '/favicon.ico'];
@@ -18,8 +18,6 @@ const STALE_API_PATHS = [
   '/api/institutions/',
   '/api/colleges/',
   '/api/departments/',
-  '/api/courses/',
-  '/api/sessions/',
   '/api/timetables/',
 ];
 
