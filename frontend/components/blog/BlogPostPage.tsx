@@ -5,7 +5,6 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { Check, Copy } from 'lucide-react';
 import highlightLightCss from 'highlight.js/styles/github.css?url';
-import highlightDarkCss from 'highlight.js/styles/github-dark.css?url';
 
 import { getPostBySlug } from '../../src/lib/blog';
 import { getPrerenderData } from '../../src/lib/prerenderData';
@@ -18,10 +17,10 @@ import { RelatedPosts } from './RelatedPosts';
 import { TableOfContents } from './TableOfContents';
 import { TagBadge } from './TagBadge';
 import { ShareButtons } from './ShareButtons';
-import { StartFree, StartFreeButton, bandLink } from '../marketing/blocks';
-import { inlineLink } from '../PublicPage';
-import { LandingHeader } from '../LandingHeader';
-import { LandingFooter } from '../LandingFooter';
+import { closingLink } from '../LandingPage/Closing';
+import { ink, wrap } from '../LandingPage/ui';
+import { StartFreeButton } from '../marketing/blocks';
+import { PageHero, SiteShell, inlineLink } from '../PublicPage';
 
 const slugify = (value: string): string =>
   value
@@ -61,25 +60,7 @@ export const BlogPostPage: React.FC = () => {
       document.head.appendChild(linkElement);
     }
 
-    const applyTheme = () => {
-      const isDark = document.documentElement.classList.contains('dark');
-      const nextHref = isDark ? highlightDarkCss : highlightLightCss;
-      if (linkElement && linkElement.href !== nextHref) {
-        linkElement.href = nextHref;
-      }
-    };
-
-    applyTheme();
-
-    const observer = new MutationObserver(applyTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
-    return () => {
-      observer.disconnect();
-    };
+    linkElement.href = highlightLightCss;
   }, []);
 
   useEffect(() => {
@@ -117,32 +98,30 @@ export const BlogPostPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        <p className="mt-4 text-textMuted text-lg font-medium">Coming presently...</p>
-      </div>
+      <SiteShell closing={null}>
+        <p role="status" className="flex min-h-[60vh] items-center justify-center text-lg text-textMuted">Loading the post...</p>
+      </SiteShell>
     );
   }
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-background">
-        <LandingHeader />
-        <div className="mx-auto max-w-7xl px-4 py-32 text-center">
-          <BlogSEO
-            title="Blog Post Not Found"
-            description="Requested article could not be found."
-            canonicalPath={`/blog/${slug}`}
-            noIndex
+      <>
+        <BlogSEO
+          title="Blog Post Not Found"
+          description="Requested article could not be found."
+          canonicalPath={`/blog/${slug}`}
+          noIndex
+        />
+        <SiteShell closing={null}>
+          <PageHero
+            parent={{ name: 'Blog', to: '/blog' }}
+            title="We could not find that post."
+            intro="It may have been moved or removed."
+            actions={<Link to="/blog" className={ink}>See all posts</Link>}
           />
-          <h1 className="font-headline text-4xl font-bold text-text">Article Not Found</h1>
-          <p className="mt-4 text-textMuted">The post you are looking for doesn't exist or has been moved.</p>
-          <Link className="mt-8 inline-flex btn-presently-primary px-6 py-3 rounded-full" to="/blog">
-            Back to Blog
-          </Link>
-        </div>
-        <LandingFooter />
-      </div>
+        </SiteShell>
+      </>
     );
   }
 
@@ -161,9 +140,8 @@ export const BlogPostPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text">
+    <>
       <div aria-hidden="true" className="reading-progress" />
-      {/* SEO: Per-article metadata and Article schema */}
       <BlogSEO
         title={resolvedSeoTitle}
         description={resolvedSeoDescription}
@@ -178,12 +156,16 @@ export const BlogPostPage: React.FC = () => {
         ]}
       />
 
-      <LandingHeader />
-
-      <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-32">
+      <SiteShell
+        closing={{
+          title: 'Try it in one course.',
+          text: 'Presently is free for one course, with unlimited students and sessions. Students never pay.',
+          actions: <><StartFreeButton /><Link to="/for-lecturers" className={closingLink}>See it for lecturers</Link></>,
+        }}
+      >
         <PostHeader post={post} />
 
-        <div className="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-16">
+        <div className={`${wrap} mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[minmax(0,68ch)_240px] lg:justify-center lg:gap-20`}>
           <div className="min-w-0 max-w-[68ch]">
             <article>
               <ReactMarkdown
@@ -241,7 +223,7 @@ export const BlogPostPage: React.FC = () => {
                     );
                   },
                   pre: ({ children, ...props }: any) => (
-                    <div className="my-6 sm:my-8 overflow-hidden rounded-lg sm:rounded-2xl border border-outline/20 bg-white dark:bg-[#0d1117] shadow-lg sm:shadow-xl">
+                    <div className="my-6 sm:my-8 overflow-hidden rounded-lg sm:rounded-2xl border border-outline/20 bg-white shadow-lg sm:shadow-xl">
                       <div className="flex items-center justify-between border-b border-white/10 px-3 sm:px-4 py-2">
                         <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] text-textMuted">Code</span>
                         <button
@@ -310,23 +292,16 @@ export const BlogPostPage: React.FC = () => {
           </aside>
         </div>
 
-        <StartFree title="Try it in one course." text="Presently is free for one course, with unlimited students and sessions. Students never pay.">
-          <StartFreeButton />
-          <Link to="/for-lecturers" className={bandLink}>See how it works for lecturers</Link>
-        </StartFree>
-
-        <section className="mt-20">
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <h2 className="font-headline text-3xl font-bold text-text">Read next</h2>
+        <section className={`${wrap} pt-24 md:pt-36`}>
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="font-headline text-[36px] font-bold leading-[1.02] md:text-[52px]">Read next</h2>
             <Link to="/blog" className={`${inlineLink} inline-flex items-center`}>View all posts</Link>
           </div>
           <RelatedPosts currentSlug={post.slug} tags={post.tags.map((tag) => tag.slug)} />
         </section>
 
-        <div className="mt-20"><NewsletterSignup source={post.slug} /></div>
-      </div>
-
-      <LandingFooter />
-    </div>
+        <div className={`${wrap} pt-20 md:pt-28`}><NewsletterSignup source={post.slug} /></div>
+      </SiteShell>
+    </>
   );
 };

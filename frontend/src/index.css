@@ -399,3 +399,21 @@ html { scroll-behavior: smooth; }
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+.site {
+  --background: #FBF9F4;
+  --surface: #FFFFFF;
+  --on-surface: #1B1811;
+  --on-surface-variant: #4A4637;
+  --outline: rgba(27, 24, 17, 0.15);
+  color-scheme: light;
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.site .font-headline {
+  font-family: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}

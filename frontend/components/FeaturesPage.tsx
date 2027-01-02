@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { DataTable, PublicPage, Section, mainAction, textLink } from './PublicPage';
+import { ink, quiet } from './LandingPage/ui';
+import { RelatedLinks, SampleRegister } from './marketing/blocks';
+import { DataTable, PublicPage, Section } from './PublicPage';
 import { SEO } from './SEO';
 
 export const FeaturesPage: React.FC = () => (
@@ -13,10 +15,12 @@ export const FeaturesPage: React.FC = () => (
     />
     <PublicPage
       name="Features"
-      title="Attendance software features for Nigerian universities"
-      intro="Presently records lecture attendance from students’ own phones. It compares each phone’s location with the lecture venue, flags check-ins that look doubtful, and keeps a register you can export. No fingerprint scanner or other classroom hardware is needed."
+      title="Everything the paper register cannot do."
+      visual={<SampleRegister />}
+      actions={<><Link to="/register" className={ink}>Start free as a lecturer</Link><Link to="/how-it-works" className={quiet}>See how it works</Link></>}
+      intro="Attendance software for Nigerian universities. Students check in on their own phones, Presently compares each one with the hall, and you get a register you can export."
     >
-      <Section title="At a glance">
+      <Section wide title="At a glance.">
         <DataTable
           caption="Presently features and who uses them"
           head={['Feature', 'What it does', 'Who uses it']}
@@ -36,7 +40,7 @@ export const FeaturesPage: React.FC = () => (
         title="How does Presently reduce proxy attendance?"
         answer="A student has to check in from their own account, be registered for the course, and be near the venue while the session is open. Presently then looks at the whole check-in, not only the distance. A faked location is refused, and a weak or unusual check-in can be flagged for the lecturer."
       >
-        <ul className="mt-6 max-w-3xl list-disc space-y-2 pl-5 text-textMuted">
+        <ul className="mt-6 list-disc space-y-3 pl-5 text-lg leading-relaxed text-textMuted">
           <li>Location accuracy and distance from the venue</li>
           <li>Sudden jumps between location readings</li>
           <li>Signs of a fake GPS app or an emulator</li>
@@ -44,7 +48,7 @@ export const FeaturesPage: React.FC = () => (
           <li>One phone used to check in two students</li>
           <li>Network changes since the last successful check-in</li>
         </ul>
-        <p className="mt-6 max-w-3xl leading-relaxed text-textMuted">
+        <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
           This makes cheating harder, not impossible. Some signals come from the student’s phone, and a modified phone can lie. Treat the register as strong evidence, not proof.
         </p>
       </Section>
@@ -67,12 +71,13 @@ export const FeaturesPage: React.FC = () => (
         answer="Course attendance downloads as PDF, Excel or CSV, and you can limit it to a date range. Only people who manage the course can export it."
       />
 
-      <div className="mt-16 flex flex-wrap items-center gap-6">
-        <Link to="/register" className={mainAction}>Start free with one course</Link>
-        <Link to="/how-it-works" className={textLink}>See how a check-in works</Link>
-        <Link to="/pricing" className={textLink}>Compare plans and prices</Link>
-        <Link to="/compare/lecture-attendance-nigeria" className={textLink}>Compare attendance tools</Link>
-      </div>
+      <RelatedLinks
+        links={[
+          ['/how-it-works', 'See how a check-in works', 'From opening a session to the finished register'],
+          ['/pricing', 'Compare plans and prices', 'Free for one course, and students never pay'],
+          ['/compare/lecture-attendance-nigeria', 'Compare attendance tools', 'Presently beside the other tools for Nigerian universities'],
+        ]}
+      />
     </PublicPage>
   </>
 );

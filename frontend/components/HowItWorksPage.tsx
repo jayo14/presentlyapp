@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Steps } from './marketing/blocks';
-import { DataTable, PublicPage, Section, mainAction, textLink } from './PublicPage';
+import { ink, quiet } from './LandingPage/ui';
+import { Photo, RelatedLinks, Steps } from './marketing/blocks';
+import { DataTable, PublicPage, Section } from './PublicPage';
 import { SEO } from './SEO';
 
 const STEPS: Array<[string, string]> = [
@@ -19,16 +20,20 @@ export const HowItWorksPage: React.FC = () => (
       description="See how GPS lecture attendance works, from opening a session to the finished register, and what happens when GPS is weak or a phone is dead."
       canonicalPath="/how-it-works"
     />
+    {/* Photo from Pexels (Pexels licence), the same file as the landing page. */}
     <PublicPage
       name="How it works"
-      title="How does GPS attendance work in a lecture?"
-      intro="The lecturer opens a session for a course and venue. Students scan a QR code, type a code or open a link, and their phones share their location for that check-in. Presently’s server compares it with the venue and adds the student to the register, flags the check-in or refuses it."
+      title="From your phone to a finished register."
+      visual={<Photo src="/images/landing/student-phone-1800.webp" srcSet="/images/landing/student-phone-1100.webp 1100w, /images/landing/student-phone-1800.webp 1800w" width={1800} height={1200} position="object-[50%_22%]" alt="A smiling student checks his phone on a university staircase while two classmates talk behind him." />}
+      actions={<><Link to="/register" className={ink}>Start free as a lecturer</Link><Link to="/features" className={quiet}>See the features</Link></>}
+      intro="GPS attendance for lectures: you open a session, students check in on their phones, and the server compares each location with the hall."
     >
       <Section title="What are the steps?">
         <Steps items={STEPS} />
       </Section>
 
       <Section
+        wide
         title="What can happen to a check-in?"
         answer="Every check-in ends in one of four ways. The server makes the decision, not the phone."
       >
@@ -54,11 +59,13 @@ export const HowItWorksPage: React.FC = () => (
         answer="No. Presently reads the location when a student tries to check in, and compares it with the lecture venue. It does not follow students between lectures."
       />
 
-      <div className="mt-16 flex flex-wrap items-center gap-6">
-        <Link to="/register" className={mainAction}>Try it with one course</Link>
-        <Link to="/features" className={textLink}>See all attendance features</Link>
-        <Link to="/documentation" className={textLink}>Read the setup guides</Link>
-      </div>
+      <RelatedLinks
+        links={[
+          ['/features', 'See all attendance features', 'Flags, marking by hand, the 75% rule and exports'],
+          ['/documentation', 'Read the setup guides', 'For lecturers, students and administrators'],
+          ['/blog/gps-attendance-in-concrete-lecture-halls', 'GPS inside concrete halls', 'Why it drifts, and what to do about it'],
+        ]}
+      />
     </PublicPage>
   </>
 );

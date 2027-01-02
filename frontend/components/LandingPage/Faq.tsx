@@ -14,14 +14,16 @@ export const FAQS = [
   ['Who can see the records?', 'Students see their own attendance. Lecturers see the courses they teach. Authorised administrators see records for their institution.'],
 ] as const;
 
-export function Faq() {
+export type FaqPair = readonly [string, string];
+
+export function Faq({ items = FAQS, title = 'Fair questions.', className = 'py-28 md:py-40' }: { items?: ReadonlyArray<FaqPair>; title?: string; className?: string }) {
   const [open, setOpen] = useState(0);
 
   return (
-    <section id="faq" className={`${wrap} grid scroll-mt-24 gap-10 py-28 md:py-40 lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
-      <h2 className={`${h2} lg:sticky lg:top-28 lg:self-start`}>Fair questions.</h2>
+    <section id="faq" className={`${wrap} grid scroll-mt-24 gap-10 ${className} lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
+      <h2 className={`${h2} lg:sticky lg:top-28 lg:self-start`}>{title}</h2>
       <div className="space-y-3">
-        {FAQS.map(([q, a], i) => {
+        {items.map(([q, a], i) => {
           const on = open === i;
           return (
             <div key={q} className={`rounded-[1.75rem] transition-colors duration-300 ${on ? 'bg-white' : 'bg-[#EFEADD]'}`}>

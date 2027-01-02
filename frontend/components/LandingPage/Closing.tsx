@@ -6,7 +6,20 @@ import { DEMO, display, gold } from './ui';
 const link = 'flex min-h-11 items-center text-[#D9D2BD] transition-colors hover:text-white';
 const credit = 'inline !min-h-0 !min-w-0 underline underline-offset-2 hover:text-white';
 
-export function Closing() {
+export interface ClosingCopy {
+  title: string;
+  text: string;
+  actions?: React.ReactNode;
+}
+
+const HOME_COPY: ClosingCopy = {
+  title: 'Try it in your next lecture.',
+  text: 'One course is free. If it works for your class, bring the department along. Presently was first built and tried out at LASUSTECH, Lagos.',
+};
+
+export const closingLink = 'inline-flex h-14 items-center justify-center rounded-full bg-[#363223] px-7 text-center font-semibold transition-colors hover:bg-[#4A4637]';
+
+export function Closing({ copy = HOME_COPY }: { copy?: ClosingCopy | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
@@ -14,13 +27,17 @@ export function Closing() {
 
   return (
     <footer className="mx-3 mb-3 overflow-hidden rounded-[2rem] bg-[#1B1811] text-[#FBF9F4] md:mx-5 md:mb-5">
-      <div className="grid gap-10 p-5 md:p-8 lg:grid-cols-2 lg:gap-16">
+      {copy && <div className="grid gap-10 p-5 md:p-8 lg:grid-cols-2 lg:gap-16">
         <div className="flex flex-col justify-center px-1 pt-8 lg:py-16 lg:pl-8">
-          <h2 className={`${display} text-[48px] leading-[0.98] md:text-[76px]`}>Try it in your next lecture.</h2>
-          <p className="mt-5 max-w-[440px] text-lg leading-relaxed text-[#D9D2BD]">One course is free. If it works for your class, bring the department along. Presently was first built and tried out at LASUSTECH, Lagos.</p>
+          <h2 className={`${display} text-[48px] leading-[0.98] md:text-[76px]`}>{copy.title}</h2>
+          <p className="mt-5 max-w-[440px] text-lg leading-relaxed text-[#D9D2BD]">{copy.text}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to="/register" className={`${gold} focus-visible:outline-white`}>Start free as a lecturer</Link>
-            <a href={DEMO} className="inline-flex h-14 items-center justify-center whitespace-nowrap rounded-full bg-[#363223] px-7 font-semibold transition-colors hover:bg-[#4A4637]">Request a campus demo</a>
+            {copy.actions ?? (
+              <>
+                <Link to="/register" className={`${gold} focus-visible:outline-white`}>Start free as a lecturer</Link>
+                <a href={DEMO} className={closingLink}>Request a campus demo</a>
+              </>
+            )}
           </div>
         </div>
         <div>
@@ -38,7 +55,7 @@ export function Closing() {
             />
           </div>
         </div>
-      </div>
+      </div>}
 
       <div className="grid grid-cols-2 gap-x-8 gap-y-6 px-6 pt-10 md:flex md:gap-20 md:px-16">
         <nav aria-label="Product">

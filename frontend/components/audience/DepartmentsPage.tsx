@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { DEPARTMENT_PLANS } from '../../data/plans';
+import { closingLink } from '../LandingPage/Closing';
+import { ink, quiet } from '../LandingPage/ui';
 import { DataTable, PublicPage, Section, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
-import { DemoButton, FaqSection, RelatedLinks, SampleRegister, StartFree, Steps, bandLink, type FaqItem } from '../marketing/blocks';
+import { CAMPUS_DEMO, DemoButton, FaqSection, RelatedLinks, SampleRegister, Steps, type FaqItem } from '../marketing/blocks';
 
 const STEPS: Array<[string, string]> = [
   ['Set up the halls', 'An administrator adds each lecture venue and draws its boundary on the map.'],
@@ -30,8 +32,19 @@ export const DepartmentsPage: React.FC = () => (
       software
     />
     <PublicPage
+      closing={{
+        title: 'Test it in your hardest hall first.',
+        text: 'Ask for a demo, or let one lecturer run a free course and report back to the department.',
+        actions: (
+          <>
+            <DemoButton />
+            <Link to="/register" className={closingLink}>Start free with one course</Link>
+          </>
+        ),
+      }}
       name="For departments"
       title="One kind of register for every course."
+      actions={<><a href={CAMPUS_DEMO} className={ink}>Request a campus demo</a><Link to="/register" className={quiet}>Try one course free</Link></>}
       intro="Each lecturer keeps attendance their own way, and the department has to make sense of it before exams. Presently gives every course the same location-checked record."
       visual={<SampleRegister />}
     >
@@ -49,23 +62,19 @@ export const DepartmentsPage: React.FC = () => (
         answer="Each phone check-in has a time, a result and the reasons it was flagged. Entries made by hand are stored as manual, so you can tell them apart. That gives you something to discuss, but it is strong evidence, not proof. Your department still decides who may sit an exam."
       />
 
-      <Section id="pricing" title="Department prices">
+      <Section wide id="pricing" title="Department prices.">
         <DataTable
           caption="Presently department plans"
           head={['Plan', 'Price', 'Lecturer seats']}
           rows={DEPARTMENT_PLANS.map(({ name, price, seats }) => [name, price, seats])}
         />
-        <p className="mt-4 max-w-3xl leading-relaxed text-textMuted">
+        <p className="mt-6 max-w-[720px] text-lg leading-relaxed text-textMuted">
           Every plan has unlimited courses and students. The school pays, never the students. Just one lecturer? <Link className={inlineLink} to="/for-lecturers">Start with the free plan</Link>.
         </p>
       </Section>
 
       <FaqSection items={FAQ} />
 
-      <StartFree title="Test it in your hardest hall first." text="Ask for a demo, or let one lecturer run a free course and report back to the department.">
-        <DemoButton />
-        <Link to="/register" className={bandLink}>Start free with one course</Link>
-      </StartFree>
 
       <RelatedLinks
         links={[

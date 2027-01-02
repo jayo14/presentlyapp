@@ -1,7 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { Check, MapPinOff } from 'lucide-react';
+import { WideReveal } from './WideReveal';
 import { DEMO, display, ink, quiet } from './ui';
 
 const floating = 'rounded-[20px] bg-white text-[#1B1811] shadow-[0_16px_40px_rgba(27,24,17,0.22)]';
@@ -21,12 +21,6 @@ function Notice({ ok, title, text }: { ok?: boolean; title: string; text: string
 }
 
 export function Hero() {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.6', 'start 0.05'] });
-  const inset = useTransform(scrollYProgress, [0, 1], [7, 0]);
-  const clipPath = useTransform(inset, (v) => `inset(0 ${v}% round 2rem)`);
-
   return (
     <section id="top" className="scroll-mt-28 pt-14 md:pt-20">
       <div className="px-5 text-center">
@@ -41,23 +35,9 @@ export function Hero() {
         <p className="mt-5 text-[15px] font-medium text-[#4A4637]">One course free. Students never pay. No app to install.</p>
       </div>
 
-      <div ref={ref} className="relative mx-3 mt-10 md:mx-5 md:mt-12">
-        <motion.div style={{ clipPath: reduce ? 'inset(0 0% round 2rem)' : clipPath }}>
-          <picture>
-            <source media="(max-width: 767px)" srcSet="/images/landing/student-phone-small.webp" />
-            <img
-              src="/images/landing/student-phone-1800.webp"
-              srcSet="/images/landing/student-phone-1100.webp 1100w, /images/landing/student-phone-1800.webp 1800w"
-              sizes="100vw"
-              width={1800}
-              height={1200}
-              fetchPriority="high"
-              alt="A smiling student checks his phone on a university staircase while two classmates talk behind him."
-              className="h-[520px] w-full object-cover object-top md:h-auto md:max-h-[92vh] md:min-h-[600px] md:object-[50%_18%]"
-            />
-          </picture>
-        </motion.div>
-
+      <WideReveal
+        className="mt-10 md:mt-12"
+        overlay={(
         <div role="img" aria-label="Example screens: one student checked in at LT-02, another turned away for being 212 metres from the venue, and a live count of 86 of 142 students." className="pointer-events-none absolute inset-0">
           <div className="absolute -bottom-10 left-1/2 flex -translate-x-1/2 flex-col gap-3 md:hidden">
             <Notice ok title="Checked in" text="CSC 301 at LT-02, 10:14 AM" />
@@ -75,7 +55,22 @@ export function Hero() {
             </div>
           </div>
         </div>
-      </div>
+        )}
+      >
+          <picture>
+            <source media="(max-width: 767px)" srcSet="/images/landing/student-phone-small.webp" />
+            <img
+              src="/images/landing/student-phone-1800.webp"
+              srcSet="/images/landing/student-phone-1100.webp 1100w, /images/landing/student-phone-1800.webp 1800w"
+              sizes="100vw"
+              width={1800}
+              height={1200}
+              fetchPriority="high"
+              alt="A smiling student checks his phone on a university staircase while two classmates talk behind him."
+              className="h-[520px] w-full object-cover object-top md:h-auto md:max-h-[92vh] md:min-h-[600px] md:object-[50%_18%]"
+            />
+          </picture>
+      </WideReveal>
       <p className="mt-14 px-5 text-center text-sm text-[#6B6657] md:mt-4">Screens on this page use example data.</p>
     </section>
   );

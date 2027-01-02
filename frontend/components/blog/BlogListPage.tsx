@@ -10,10 +10,10 @@ import { BlogSEO } from './BlogSEO';
 import { NewsletterSignup } from './NewsletterSignup';
 import { PostCard } from './PostCard';
 import { TagBadge } from './TagBadge';
-import { StartFree, StartFreeButton, bandLink } from '../marketing/blocks';
-import { mainAction } from '../PublicPage';
-import { LandingHeader } from '../LandingHeader';
-import { LandingFooter } from '../LandingFooter';
+import { closingLink } from '../LandingPage/Closing';
+import { ink, wrap } from '../LandingPage/ui';
+import { StartFreeButton } from '../marketing/blocks';
+import { PageHero, SiteShell } from '../PublicPage';
 
 const merge = <T extends { slug: string }>(items: T[]): T[] =>
   items.filter((item, i) => items.findIndex((other) => other.slug === item.slug) === i);
@@ -94,37 +94,42 @@ export const BlogListPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text selection:bg-primaryContainer selection:text-primary">
-      {/* SEO: Blog listing metadata and WebPage schema */}
+    <>
       <BlogSEO
         title="Blog on Attendance in Nigerian Universities"
         description="Articles on proxy attendance, lecture registers and how lecturers run attendance with Presently in Nigerian universities."
         canonicalPath="/blog"
       />
 
-      <LandingHeader />
-
-      <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-32">
-        <h1 className="max-w-4xl font-headline text-5xl font-bold leading-[1.02] text-text text-balance md:text-7xl">Take attendance you can trust.</h1>
-        <p className="mt-5 max-w-3xl text-lg leading-relaxed text-textMuted">
-          The Presently blog: practical guides for lecturers in Nigerian universities.
-        </p>
+      <SiteShell
+        closing={{
+          title: 'Try Presently in one course.',
+          text: 'One course is free, with unlimited students and sessions. Students never pay.',
+          actions: <><StartFreeButton /><Link to="/compare/lecture-attendance-nigeria" className={closingLink}>Compare tools</Link></>,
+        }}
+      >
+        <PageHero
+          name="Blog"
+          title="Take attendance you can trust."
+          intro="Practical guides for lecturers in Nigerian universities."
+        >
         <form
           role="search"
-          className="mt-8 flex max-w-xl gap-3"
+          className="mx-auto mt-8 flex max-w-xl gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             updateFilter('search', String(new FormData(event.currentTarget).get('search') ?? '').trim() || undefined);
           }}
         >
-          <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-outline bg-surface px-5 focus-within:outline focus-within:outline-2 focus-within:outline-text">
+          <div className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full border border-outline bg-surface px-5 focus-within:outline focus-within:outline-2 focus-within:outline-text">
             <Search size={18} aria-hidden="true" className="shrink-0 text-textMuted" />
             <input name="search" className="w-full min-w-0 bg-transparent text-base text-text placeholder:text-textMuted focus:outline-none" aria-label="Search the blog" placeholder="Search the blog" defaultValue={searchFilter} />
           </div>
-          <button type="submit" className={mainAction}>Search</button>
+          <button type="submit" className={ink}>Search</button>
         </form>
+        </PageHero>
 
-        <div className="mt-12 flex flex-wrap items-center gap-2">
+        <div className={`${wrap} mt-12 flex flex-wrap items-center justify-center gap-2`}>
           {[{ name: 'All posts', slug: '' }, ...categories].map(({ name, slug }) => (
             <button
               key={slug}
@@ -141,7 +146,7 @@ export const BlogListPage: React.FC = () => {
           ))}
         </div>
 
-        <section aria-label="Posts" className="mt-8">
+        <section aria-label="Posts" className={`${wrap} mt-8`}>
           {loading ? (
             <p role="status" className="text-textMuted">Loading posts...</p>
           ) : (
@@ -160,7 +165,7 @@ export const BlogListPage: React.FC = () => {
               <button
                 onClick={handleLoadMore}
                 disabled={loadingMore}
-                className={`${mainAction} disabled:cursor-not-allowed disabled:opacity-70`}
+                className={`${ink} disabled:cursor-not-allowed disabled:opacity-70`}
               >
                 {loadingMore ? 'Loading...' : 'Load more'}
               </button>
@@ -168,17 +173,8 @@ export const BlogListPage: React.FC = () => {
           )}
         </section>
 
-        <StartFree title="Try Presently in one course." text="One course is free, with unlimited students and sessions. Students never pay.">
-          <StartFreeButton />
-          <Link to="/compare/lecture-attendance-nigeria" className={bandLink}>Compare attendance tools</Link>
-        </StartFree>
-
-        <section className="mt-12">
-          <NewsletterSignup source="blog-list" />
-        </section>
-      </div>
-
-      <LandingFooter />
-    </div>
+        <div className={`${wrap} pt-24 md:pt-36`}><NewsletterSignup source="blog-list" /></div>
+      </SiteShell>
+    </>
   );
 };

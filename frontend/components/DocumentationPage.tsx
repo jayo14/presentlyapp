@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { LandingFooter } from './LandingFooter';
-import { LandingHeader } from './LandingHeader';
-import { inlineLink, mainAction } from './PublicPage';
+import { closingLink } from './LandingPage/Closing';
+import { ink, wrap } from './LandingPage/ui';
+import { PageHero, SiteShell, inlineLink } from './PublicPage';
 import { SEO } from './SEO';
-import { StartFree, StartFreeButton, bandLink } from './marketing/blocks';
+import { StartFreeButton } from './marketing/blocks';
 
 const quickStartTracks = [
   {
@@ -161,7 +161,7 @@ const ENTRIES = [
   { id: 'resource-support', title: 'Contact us', detail: 'Email the Presently team.' },
 ];
 
-const heading = 'font-headline text-3xl font-bold leading-tight text-text md:text-4xl';
+const heading = 'font-headline text-[36px] font-bold leading-[1.02] text-text md:text-[52px]';
 const found = 'scroll-mt-32 rounded-lg transition-colors duration-500 motion-reduce:transition-none';
 
 export const DocumentationPage: React.FC = () => {
@@ -203,23 +203,27 @@ export const DocumentationPage: React.FC = () => {
   const mark = (id: string) => `${found} ${target === id ? 'bg-sungold/40' : ''}`;
 
   return (
-    <div className="min-h-screen bg-background text-text">
+    <>
       <SEO
         title="Attendance Setup Guides and Help"
         description="Set up Presently, run a lecture check-in and fix common problems such as weak GPS, dead phones or a missing session. For lecturers and students."
         canonicalPath="/documentation"
         faq={faqItems}
       />
-      <LandingHeader />
-
-      <div className="mx-auto max-w-5xl px-6 pb-24 pt-32">
-        <h1 className="max-w-4xl font-headline text-5xl font-bold leading-[1.02] text-balance md:text-7xl">How to set up and use Presently</h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-textMuted">
-          Short guides for lecturers, students and administrators, and help when a check-in goes wrong.
-        </p>
-
-        <form role="search" className="relative z-20 mt-8 max-w-2xl" onSubmit={(event) => { event.preventDefault(); if (results[0]) goTo(results[0].id); }}>
-          <div className="flex h-14 items-center gap-3 rounded-full border border-outline bg-surface px-6 focus-within:outline focus-within:outline-2 focus-within:outline-text">
+      <SiteShell
+        closing={{
+          title: 'Set up your first session.',
+          text: 'One course is free, with unlimited students and sessions. Students never pay.',
+          actions: <><StartFreeButton /><Link to="/for-lecturers" className={closingLink}>See it for lecturers</Link></>,
+        }}
+      >
+        <PageHero
+          name="Help"
+          title="How to set up and use Presently"
+          intro="Short guides for lecturers, students and administrators, and help when a check-in goes wrong."
+        >
+        <form role="search" className="relative z-20 mx-auto mt-8 max-w-2xl text-left" onSubmit={(event) => { event.preventDefault(); if (results[0]) goTo(results[0].id); }}>
+          <div className="flex h-16 items-center gap-3 rounded-full border border-outline bg-surface px-6 focus-within:outline focus-within:outline-2 focus-within:outline-text">
             <Search size={20} aria-hidden="true" className="shrink-0 text-textMuted" />
             <input
               ref={inputRef}
@@ -251,8 +255,9 @@ export const DocumentationPage: React.FC = () => {
             </div>
           )}
         </form>
+        </PageHero>
 
-        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-16">
+        <div className={`${wrap} mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-20`}>
           <nav aria-label="On this page" className="lg:sticky lg:top-28 lg:self-start">
             <ul className="flex flex-wrap gap-2 lg:block">
               {SECTIONS.map(([id, label]) => (
@@ -263,7 +268,7 @@ export const DocumentationPage: React.FC = () => {
             </ul>
           </nav>
 
-          <div className="min-w-0 space-y-20">
+          <div className="min-w-0 space-y-24 md:space-y-32">
             <section id="quick-start" className="scroll-mt-28">
               <h2 className={heading}>Getting started</h2>
               <div className="mt-8 space-y-5">
@@ -341,17 +346,11 @@ export const DocumentationPage: React.FC = () => {
             <section id="resource-support" className="scroll-mt-28">
               <h2 className={heading}>Contact us</h2>
               <p className="mt-4 max-w-xl leading-relaxed text-textMuted">Send the course code and a screenshot of what you see. It helps us find the problem faster.</p>
-              <a href="mailto:support@getpresently.com.ng" className={`${mainAction} mt-6 max-w-full`}>Email support</a>
+              <a href="mailto:support@getpresently.com.ng" className={`${ink} mt-6`}>Email support</a>
             </section>
           </div>
         </div>
-
-        <StartFree title="Set up your first session." text="One course is free, with unlimited students and sessions. Students never pay.">
-          <StartFreeButton />
-          <Link to="/for-lecturers" className={bandLink}>See how it works for lecturers</Link>
-        </StartFree>
-      </div>
-      <LandingFooter />
-    </div>
+      </SiteShell>
+    </>
   );
 };

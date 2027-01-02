@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { closingLink } from '../LandingPage/Closing';
 import { PublicPage, Section, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
-import { CheckList, FaqSection, Photo, RelatedLinks, StartFree, StartFreeButton, Steps, bandLink, type FaqItem } from '../marketing/blocks';
+import { CheckList, FaqSection, Photo, RelatedLinks, StartFreeButton, Steps, type FaqItem } from '../marketing/blocks';
 
 const STEPS: Array<[string, string]> = [
   ['Your lecturer opens the session', 'They choose the course, the hall and how long the session lasts. Reps cannot open a session.'],
@@ -29,10 +30,20 @@ export const ClassRepsPage: React.FC = () => (
     />
     {/* Photo from Pexels (Pexels licence), the same file as the landing page. */}
     <PublicPage
+      closing={{
+        title: 'Want this in your class?',
+        text: 'Send this page to your lecturer. They can start free with one course, and your whole class can use it.',
+        actions: (
+          <>
+            <StartFreeButton label="Create a free account" />
+            <Link to="/for-lecturers" className={closingLink}>The page for lecturers</Link>
+          </>
+        ),
+      }}
       name="For class reps"
       title="No more carrying the attendance sheet."
       intro="Your coursemates check in on their own phones. You help the few who cannot, and nobody has a reason to beg you to write their name."
-      visual={<Photo src="/images/landing/students-outside-900.webp" width={900} height={600} position="object-[44%_50%]" alt="Three students laughing together as they leave a campus building." />}
+      visual={<Photo src="/images/landing/students-outside-1800.webp" srcSet="/images/landing/students-outside-900.webp 900w, /images/landing/students-outside-1800.webp 1800w" width={1800} height={1200} position="object-[44%_50%]" alt="Three students laughing together as they leave a campus building." />}
     >
       <Section
         title="The part of the job nobody wants"
@@ -44,17 +55,16 @@ export const ClassRepsPage: React.FC = () => (
       </Section>
 
       <Section title="How to mark someone by hand" answer="Use this for a dead phone, no phone, or a location that will not settle. First check that the person is really in the hall.">
-        <CheckList
+        <div className="mt-6"><CheckList
           items={[
             'Sign in, add /dashboard/sessions to the site address, and open the live session.',
             'Choose manual attendance.',
             'Enter the student’s full name and matric number, then save.',
             'If you are told the student is not registered for the course, send them to the lecturer.',
           ]}
-        />
+        /></div>
       </Section>
 
-      <div className="grid gap-x-12 md:grid-cols-2">
         <Section title="What you can do">
           <CheckList
             items={[
@@ -65,7 +75,7 @@ export const ClassRepsPage: React.FC = () => (
           />
         </Section>
         <Section title="What stays with your lecturer">
-          <ul className="mt-5 list-disc space-y-3 pl-5 leading-relaxed text-textMuted">
+          <ul className="list-disc space-y-4 pl-5 text-lg leading-relaxed text-textMuted md:text-xl md:leading-relaxed">
             <li>Opening and ending sessions</li>
             <li>Marking anyone after the session has ended</li>
             <li>Marking you, if your own check-in fails</li>
@@ -73,7 +83,6 @@ export const ClassRepsPage: React.FC = () => (
             <li>The full register. Ask your lecturer if you need a copy</li>
           </ul>
         </Section>
-      </div>
 
       <Section
         id="pricing"
@@ -83,10 +92,6 @@ export const ClassRepsPage: React.FC = () => (
 
       <FaqSection items={FAQ} />
 
-      <StartFree title="Want this in your class?" text="Send this page to your lecturer. They can start free with one course, and your whole class can use it.">
-        <StartFreeButton label="Create a free account" />
-        <Link to="/for-lecturers" className={bandLink}>The page for lecturers</Link>
-      </StartFree>
 
       <RelatedLinks
         links={[

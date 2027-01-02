@@ -15,7 +15,7 @@ import { Worry } from './LandingPage/Worry';
 const LANDING_FAQ = FAQS.map(([q, a]) => ({ q, a }));
 
 const LandingPage: React.FC = () => (
-  <div className="min-h-screen overflow-x-clip bg-[#FBF9F4] pt-3 font-['DM_Sans'] text-[#1B1811] md:pt-5">
+  <div className="site min-h-screen overflow-x-clip pt-3 md:pt-5">
     <SEO
       canonicalPath="/"
       software

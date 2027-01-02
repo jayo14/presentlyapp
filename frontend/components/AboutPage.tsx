@@ -1,6 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { PublicPage, Section, mainAction, textLink } from './PublicPage';
+import { Photo, RelatedLinks } from './marketing/blocks';
+import { PublicPage, Section, inlineLink } from './PublicPage';
 import { SEO } from './SEO';
 
 export const AboutPage: React.FC = () => (
@@ -11,9 +11,11 @@ export const AboutPage: React.FC = () => (
       canonicalPath="/about"
       pageType="AboutPage"
     />
+    {/* Photo from Pexels (Pexels licence), the same file as the landing page. */}
     <PublicPage
       name="About"
-      title="About Presently"
+      title="Built by a student who saw the empty seats."
+      visual={<Photo src="/images/landing/students-outside-1800.webp" srcSet="/images/landing/students-outside-900.webp 900w, /images/landing/students-outside-1800.webp 1800w" width={1800} height={1200} position="object-[44%_35%]" alt="Three students laughing together as they leave a campus building." />}
       intro="Presently is lecture attendance software for Nigerian universities. It was started by John Samuel, a computer science student at Lagos State University of Science and Technology (LASUSTECH) in Ikorodu, after watching paper registers fill up with the names of absent students."
     >
       <Section
@@ -27,13 +29,15 @@ export const AboutPage: React.FC = () => (
       <Section
         id="contact"
         title="How do I contact the team?"
-        answer={<>Email <a className={textLink} href="mailto:support@getpresently.com.ng">support@getpresently.com.ng</a> for help, privacy requests or a campus demo. You can also find us on X as <a className={textLink} href="https://x.com/PresentlyNG">@PresentlyNG</a>.</>}
+        answer={<>Email <a className={inlineLink} href="mailto:support@getpresently.com.ng">support@getpresently.com.ng</a> for help, privacy requests or a campus demo. You can also find us on X as <a className={inlineLink} href="https://x.com/PresentlyNG">@PresentlyNG</a>.</>}
       />
-      <div className="mt-16 flex flex-wrap items-center gap-6">
-        <Link to="/register" className={mainAction}>Start free with one course</Link>
-        <Link to="/blog" className={textLink}>Read the Presently blog</Link>
-        <Link to="/volunteers" className={textLink}>Volunteer with us</Link>
-      </div>
+      <RelatedLinks
+        links={[
+          ['/for-lecturers', 'Presently for lecturers', 'How a session runs, what it costs and its limits'],
+          ['/blog', 'Read the blog', 'Practical guides to lecture attendance'],
+          ['/volunteers', 'Volunteer with us', 'Help build or design Presently'],
+        ]}
+      />
     </PublicPage>
   </>
 );

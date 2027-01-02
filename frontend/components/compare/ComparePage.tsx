@@ -4,7 +4,7 @@ import { CHECKED_ON, COMPETITORS, OTHER_TOOLS } from '../../data/competitors';
 import { PublicPage, Section, inlineLink } from '../PublicPage';
 import { SEO } from '../SEO';
 import { SITE_URL } from '../seo/seoConfig';
-import { FaqSection, RelatedLinks, StartFree, type FaqItem } from '../marketing/blocks';
+import { FaqSection, RelatedLinks, StartFreeButton, type FaqItem } from '../marketing/blocks';
 import { HUB } from './AlternativePage';
 
 const SUMMARY: Record<string, { fit: string; pay: string }> = {
@@ -39,16 +39,17 @@ export const ComparePage: React.FC = () => (
       ]}
     />
     <PublicPage
+      closing={{ title: 'Test Presently in your own hall.', text: 'One course is free, with unlimited students. Try it next to whatever you use now.', actions: <StartFreeButton /> }}
       name={HUB.name}
       title="Lecture attendance tools for Nigerian universities"
       intro={<>We make Presently, so this is not a neutral ranking. It is a list of what each option suits, based on what each provider says on its own website. Checked {CHECKED_ON}. Confirm with the provider before you decide.</>}
     >
-      <Section title="What each option suits">
-        <ul className="mt-6 divide-y divide-outline border-y border-outline">
+      <Section wide title="What each option suits.">
+        <ul className="mt-8 divide-y divide-outline border-y border-outline">
           {OPTIONS.map(({ name, to, link, fit, pay }) => (
-            <li key={name} className="grid gap-x-8 gap-y-3 py-7 md:grid-cols-[1fr_2.4fr]">
-              <h3 className="font-headline text-xl font-bold">{name}</h3>
-              <div>
+            <li key={name} className="grid gap-x-8 gap-y-3 py-9 md:grid-cols-[1fr_2fr]">
+              <h3 className="font-headline text-[32px] font-bold leading-none md:text-[40px]">{name}</h3>
+              <div className="text-lg">
                 <p className="leading-relaxed text-textMuted"><span className="font-semibold text-text">Suits:</span> {fit}</p>
                 <p className="mt-1 leading-relaxed text-textMuted"><span className="font-semibold text-text">Who pays:</span> {pay}</p>
                 <Link to={to} className={`${inlineLink} mt-2 inline-flex items-center`}>{link}</Link>
@@ -59,10 +60,10 @@ export const ComparePage: React.FC = () => (
       </Section>
 
       <Section title="Two more to know about">
-        <div className="mt-6 grid gap-8 md:grid-cols-2">
+        <div className="grid gap-10 md:grid-cols-2">
           {OTHER_TOOLS.map(({ name, site, text }) => (
             <div key={name}>
-              <h3 className="font-headline text-xl font-bold">{name}</h3>
+              <h3 className="font-headline text-[28px] font-bold leading-tight">{name}</h3>
               <p className="mt-2 leading-relaxed text-textMuted">{text}</p>
               <p className="mt-2 text-sm text-textMuted">Source: {site.replace('https://', '').replace(/\/$/, '')}, checked {CHECKED_ON}</p>
             </div>
@@ -74,7 +75,7 @@ export const ComparePage: React.FC = () => (
         title="Four questions that settle it"
         answer="Ask these before you look at any feature list."
       >
-        <dl className="mt-6 grid max-w-4xl gap-x-12 gap-y-8 md:grid-cols-2">
+        <dl className="mt-8 grid gap-x-12 gap-y-10 md:grid-cols-2">
           {[
             ['Who pays?', 'If students pay, decide now what happens to the ones who cannot.'],
             ['Can you start alone?', 'Some tools need the university to join first. That can take weeks.'],
@@ -82,8 +83,8 @@ export const ComparePage: React.FC = () => (
             ['Can you take the records out?', 'You will need a PDF or Excel file when the department asks for it.'],
           ].map(([q, a]) => (
             <div key={q}>
-              <dt className="font-headline text-lg font-semibold">{q}</dt>
-              <dd className="mt-1 leading-relaxed text-textMuted">{a}</dd>
+              <dt className="font-headline text-[28px] font-bold leading-tight">{q}</dt>
+              <dd className="mt-2 text-lg leading-relaxed text-textMuted">{a}</dd>
             </div>
           ))}
         </dl>
@@ -91,7 +92,6 @@ export const ComparePage: React.FC = () => (
 
       <FaqSection items={FAQ} />
 
-      <StartFree title="Test Presently in your own hall." text="One course is free, with unlimited students. Try it next to whatever you use now." />
 
       <RelatedLinks
         links={[
