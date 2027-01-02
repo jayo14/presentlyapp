@@ -8,7 +8,7 @@ const floating = 'rounded-[20px] bg-white text-[#1B1811] shadow-[0_16px_40px_rgb
 
 function Notice({ ok, title, text }: { ok?: boolean; title: string; text: string }) {
   return (
-    <div className={`${floating} flex w-[296px] items-center gap-3 p-3`}>
+    <div className={`${floating} flex w-[min(296px,calc(100vw-4.5rem))] items-center gap-3 p-3`}>
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-[#15803D]' : 'bg-[#B91C1C]'} text-white`}>
         {ok ? <Check size={20} /> : <MapPinOff size={20} />}
       </span>
@@ -22,21 +22,21 @@ function Notice({ ok, title, text }: { ok?: boolean; title: string; text: string
 
 export function Hero() {
   return (
-    <section id="top" className="scroll-mt-28 pt-14 md:pt-20">
-      <div className="px-5 text-center">
-        <h1 className={`${display} mx-auto max-w-[1100px] text-[56px] leading-[0.95] md:text-[clamp(72px,7.6vw,112px)]`}>Know who is in the hall.</h1>
-        <p className="mx-auto mt-5 max-w-[640px] text-lg leading-relaxed text-[#4A4637] md:text-xl">
+    <section id="top" className="scroll-mt-28 pt-9 sm:pt-14 md:pt-20">
+      <div className="px-4 text-center sm:px-6">
+        <h1 className={`${display} mx-auto max-w-[1100px] text-[clamp(2.75rem,14.2vw,4.25rem)] leading-[0.96] md:text-[clamp(72px,7.6vw,112px)]`}>Know who is in the hall.</h1>
+        <p className="mx-auto mt-4 max-w-[640px] sm:mt-5 text-lg leading-relaxed text-[#4A4637] md:text-xl">
           Lecture attendance for Nigerian universities. Students check in on their phones, and Presently checks each one against your venue.
         </p>
-        <div className="mx-auto mt-7 flex max-w-[340px] flex-col justify-center gap-3 sm:max-w-none sm:flex-row">
+        <div className="mx-auto mt-6 flex max-w-[420px] flex-col justify-center gap-3 sm:max-w-none sm:flex-row">
           <Link to="/register" className={ink}>Start free as a lecturer</Link>
           <a href={DEMO} className={quiet}>Request a campus demo</a>
         </div>
-        <p className="mt-5 text-[15px] font-medium text-[#4A4637]">One course free. Students never pay. No app to install.</p>
+        <p className="mx-auto mt-4 max-w-[300px] text-balance text-[15px] font-medium text-[#4A4637] sm:max-w-none">One course free. Students never pay. No app to install.</p>
       </div>
 
       <WideReveal
-        className="mt-10 md:mt-12"
+        className="mt-8 md:mt-12"
         overlay={(
         <div role="img" aria-label="Example screens: one student checked in at LT-02, another turned away for being 212 metres from the venue, and a live count of 86 of 142 students." className="pointer-events-none absolute inset-0">
           <div className="absolute -bottom-10 left-1/2 flex -translate-x-1/2 flex-col gap-3 md:hidden">
@@ -67,11 +67,11 @@ export function Hero() {
               height={1200}
               fetchPriority="high"
               alt="A smiling student checks his phone on a university staircase while two classmates talk behind him."
-              className="h-[520px] w-full object-cover object-top md:h-auto md:max-h-[92vh] md:min-h-[600px] md:object-[50%_18%]"
+              className="h-[clamp(360px,62svh,540px)] w-full object-cover object-top md:h-auto md:max-h-[92vh] md:min-h-[600px] md:object-[50%_18%]"
             />
           </picture>
       </WideReveal>
-      <p className="mt-14 px-5 text-center text-sm text-[#6B6657] md:mt-4">Screens on this page use example data.</p>
+      <p className="mt-14 px-4 text-center text-sm text-[#6B6657] md:mt-4">Screens on this page use example data.</p>
     </section>
   );
 }
