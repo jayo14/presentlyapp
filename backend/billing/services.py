@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
+from rest_framework.response import Response
 
 from .models import (
     Subscription, SubscriptionStatus, BillingOwner,
@@ -176,6 +177,28 @@ def get_active_subscription_for_user(user):
     ).select_related('plan').order_by('-current_period_end').first()
 
     return active
+
+
+def has_paid_features(user, course_id=None):
+    """Downloads and course analytics need a paid plan, held by the caller or by the course lecturer."""
+    from institutions.models import Course, UserRole
+
+    if getattr(user, 'is_superuser', False) or user.role == UserRole.ADMIN:
+        return True
+    if user.role == UserRole.LECTURER and get_active_subscription_for_user(user):
+        return True
+    course = Course.objects.select_related('lecturer').filter(pk=course_id).first() if course_id else None
+    return bool(course and course.lecturer and get_active_subscription_for_user(course.lecturer))
+
+
+def downloads_need_plan():
+    return Response(
+        {
+            'error': 'Downloads are part of Lecturer Pro. Your registers are still here to read.',
+            'code': 'plan_required',
+        },
+        status=402,
+    )
 
 
 @transaction.atomic
