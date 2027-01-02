@@ -41,6 +41,7 @@ export interface CourseAttendanceAnalytics {
   at_risk_count: number;
   good_standing_count: number;
   benchmark: number;
+  paid_features?: boolean;
   date_from?: string | null;
   date_to?: string | null;
 }

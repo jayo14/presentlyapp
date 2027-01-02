@@ -64,7 +64,7 @@ const TABS = [
     id: 'exports',
     label: 'Exports',
     title: 'Hand the department a file.',
-    text: 'Download the attendance for a course whenever the department asks for it.',
+    text: 'Download the attendance for a course whenever the department asks for it. Part of Lecturer Pro and department plans.',
     ui: (
       <div className="grid grid-cols-3 gap-3">
         {([[FileText, 'PDF'], [FileSpreadsheet, 'Excel'], [Table, 'CSV']] as const).map(([Icon, k]) => (

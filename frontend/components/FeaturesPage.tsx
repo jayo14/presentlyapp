@@ -18,7 +18,7 @@ export const FeaturesPage: React.FC = () => (
       title="Everything the paper register cannot do."
       visual={<SampleRegister />}
       actions={<><Link to="/register" className={ink}>Start free as a lecturer</Link><Link to="/how-it-works" className={quiet}>See how it works</Link></>}
-      intro="Attendance software for Nigerian universities. Students check in on their own phones, Presently compares each one with the hall, and you get a register you can export."
+      intro="Attendance software for Nigerian universities. Students check in on their own phones, Presently compares each one with the hall, and you get a register you can trust."
     >
       <Section wide title="At a glance.">
         <DataTable
@@ -30,7 +30,7 @@ export const FeaturesPage: React.FC = () => (
             ['Flagged check-ins', 'Gives a reason for each unusual check-in, for you to accept or reject', 'Lecturers'],
             ['Manual marking', 'Records a student by name and matric number', 'Lecturers and class reps'],
             ['75% attendance tracking', 'Shows which students are below the usual exam minimum', 'Lecturers and students'],
-            ['Exports', 'Downloads course attendance as PDF, Excel or CSV', 'Lecturers and administrators'],
+            ['Exports', 'Downloads course attendance as PDF, Excel or CSV', 'Lecturers on a paid plan, and administrators'],
           ]}
         />
       </Section>
@@ -68,7 +68,7 @@ export const FeaturesPage: React.FC = () => (
       <Section
         id="exports"
         title="Which report formats can I download?"
-        answer="Course attendance downloads as PDF, Excel or CSV, and you can limit it to a date range. Only people who manage the course can export it."
+        answer="With Lecturer Pro or a department plan, course attendance downloads as PDF, Excel or CSV. Only people who manage the course can download it. On the free plan you can still read every register and percentage on screen."
       />
 
       <RelatedLinks

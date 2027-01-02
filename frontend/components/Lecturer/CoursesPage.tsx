@@ -13,7 +13,7 @@ export const CoursesPage: React.FC = () => {
   return (
     <Page
       title="My courses"
-      intro="Open a course to see each student’s attendance or download the register."
+      intro="Open a course to see each student’s attendance."
       actions={courses && courses.length > 0 && allowed && <Link to="/dashboard/courses/new" className={primary}><Plus size={22} aria-hidden="true" />Add a course</Link>}
     >
       {isPending ? <Loading label="Loading your courses..." /> : isError ? <LoadError what="your courses" onRetry={() => refetch()} /> : courses.length === 0 ? (

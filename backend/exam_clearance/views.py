@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from institutions.models import Course, UserRole
 from utils.sanitize import safe_row
+from billing.services import downloads_need_plan, has_paid_features
 from utils.tenancy import user_can_manage_course
 from . import services
 from .models import ExamClearance
@@ -167,6 +168,8 @@ class ClearanceReportView(APIView):
         course_id = request.query_params.get('course')
         if not course_id or not _can_manage(request.user, course_id):
             return _denied()
+        if not has_paid_features(request.user, course_id):
+            return downloads_need_plan()
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="exam_clearance_{course_id}.csv"'
         writer = csv.writer(response)

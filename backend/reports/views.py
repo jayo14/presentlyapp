@@ -37,6 +37,7 @@ class DeleteReportView(APIView):
         return _not_implemented()
 
 
+from billing.services import downloads_need_plan, has_paid_features
 from utils.tenancy import user_can_manage_course as _user_can_export_course
 
 
@@ -77,6 +78,8 @@ class GenerateAttendanceReportView(APIView):
 
         if not _user_can_export_course(request.user, course_id):
             return Response({'error': 'You do not have access to this course.'}, status=403)
+        if not has_paid_features(request.user, course_id):
+            return downloads_need_plan()
 
         try:
             resp = _export_attendance_response(course_id, fmt, date_from, date_to)
@@ -119,6 +122,8 @@ class GenerateCourseReportView(APIView):
 
         if not _user_can_export_course(request.user, course_id):
             return Response({'error': 'You do not have access to this course.'}, status=403)
+        if not has_paid_features(request.user, course_id):
+            return downloads_need_plan()
 
         try:
             resp = _export_attendance_response(course_id, fmt, date_from, date_to)
@@ -184,6 +189,8 @@ class ExportAttendanceView(APIView):
 
         if not _user_can_export_course(request.user, course_id):
             return Response({'error': 'You do not have access to this course.'}, status=403)
+        if not has_paid_features(request.user, course_id):
+            return downloads_need_plan()
 
         try:
             resp = _export_attendance_response(course_id, fmt, date_from, date_to)

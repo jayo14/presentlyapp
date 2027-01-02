@@ -1,9 +1,13 @@
+from datetime import timedelta
+
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from rest_framework import status
 from .views import CourseAttendanceAnalyticsView, StudentDashboardAnalyticsView
-from institutions.models import Attendance, AttendanceSession, User, Course, CourseEnrollment, Institution, College, Department, UserRole
+from billing.models import BillingOwner, Plan, Subscription
+from institutions.models import Attendance, AttendanceSession, User, Course, CourseEnrollment, CourseMembership, Institution, College, Department, UserRole
 
 
 class StudentDashboardAnalyticsTests(TestCase):
@@ -100,7 +104,50 @@ class CourseReportCountTests(TestCase):
         self.assertEqual(data['students'][0]['attendance_rate'], 25.0)
         self.assertEqual(data['at_risk_count'], 1)
 
+    def subscribe(self, user):
+        owner = BillingOwner.objects.create(owner_type='SELF', owner_user=user)
+        return Subscription.objects.create(
+            billing_owner=owner, plan=Plan.objects.get(code='lecturer_pro_monthly'), status='ACTIVE',
+            current_period_start=timezone.now(), current_period_end=timezone.now() + timedelta(days=30),
+        )
+
+    def report(self, user):
+        request = APIRequestFactory().get('/')
+        force_authenticate(request, user=user)
+        return CourseAttendanceAnalyticsView.as_view()(request, course_id=self.course.id).data
+
+    def test_downloads_need_a_plan_that_has_not_run_out(self):
+        client = APIClient()
+        client.force_authenticate(self.lecturer)
+        urls = [f'/api/analytics/attendance/course/{self.course.id}/export/pdf/']
+        urls += [f'/api/reports/export/attendance/{fmt}/?course_id={self.course.id}' for fmt in ('csv', 'excel', 'pdf')]
+        send = lambda: [client.get(url).status_code for url in urls] + [
+            client.get(f'/api/exam-clearance/report/?course={self.course.id}').status_code,
+            client.post('/api/reports/generate/attendance/', {'course_id': self.course.id, 'format': 'csv'}, format='json').status_code,
+        ]
+        self.assertEqual(send(), [402] * 6)
+        plan = self.subscribe(self.lecturer)
+        self.assertEqual(send(), [200] * 6)
+        Subscription.objects.filter(pk=plan.pk).update(current_period_end=timezone.now() - timedelta(days=1))
+        self.assertEqual(send(), [402] * 6)
+
+    def test_percentages_stay_free_and_a_paid_course_covers_co_lecturers(self):
+        now = timezone.now()
+        AttendanceSession.objects.create(course=self.course, start_time=now, end_time=now)
+        helper = User.objects.create_user(
+            email='co@report.com', password='password', full_name='Helper', role=UserRole.LECTURER,
+        )
+        CourseMembership.objects.create(course=self.course, user=helper, role='CO_LECTURER', is_active=True)
+        cache.clear()
+        free = self.report(self.lecturer)
+        self.assertEqual((free['paid_features'], len(free['students'])), (False, 1))
+        self.subscribe(self.lecturer)
+        cache.clear()
+        self.assertTrue(self.report(self.lecturer)['paid_features'])
+        self.assertTrue(self.report(helper)['paid_features'])
+
     def test_register_downloads_for_its_lecturer_only(self):
+        self.subscribe(self.lecturer)
         other = User.objects.create_user(
             email='other@report.com', password='password', full_name='Other', role=UserRole.LECTURER,
         )

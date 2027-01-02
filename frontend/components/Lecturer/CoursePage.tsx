@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, Download, Search, TrendingDown } from 'lucide-react';
+import { BarChart3, Check, Download, Lock, Search, TrendingDown } from 'lucide-react';
+import { useCurrentPlan } from '../../hooks/useBilling';
 import { dashboardApi } from '../../services/api/dashboard';
 import { Dropdown } from '../Dropdown';
 import { ClassRepSection } from './ClassRepSection';
@@ -80,10 +81,23 @@ const Turnout: React.FC<{ course: number; registered: number; average: number }>
   );
 };
 
+const ProFeatures: React.FC = () => (
+  <section aria-labelledby="pro-features" className={`${card} border-2 border-dashed border-[var(--line-strong)]`}>
+    <h2 id="pro-features" className={`${heading} flex items-center gap-3`}><Lock size={26} aria-hidden="true" className="shrink-0" />With Lecturer Pro</h2>
+    <ul className="mt-4 space-y-3 text-lg leading-snug">
+      <li className="flex gap-3"><Download size={24} aria-hidden="true" className="shrink-0" />Download this register as Excel, PDF or CSV</li>
+      <li className="flex gap-3"><BarChart3 size={24} aria-hidden="true" className="shrink-0" />See how full each class was, and the average attendance</li>
+    </ul>
+    <Link to="/dashboard/billing" className={`${quiet} mt-6`}>See Lecturer Pro</Link>
+  </section>
+);
+
 export const CoursePage: React.FC = () => {
   const id = Number(useParams().courseId);
   const courses = useCourses();
   const report = useReport(id);
+  const plan = useCurrentPlan();
+  const paid = Boolean(report.data?.paid_features || plan.data?.plan);
   const [order, setOrder] = useState<StudentOrder>('low');
   const [belowOnly, setBelowOnly] = useState(false);
   const [search, setSearch] = useState('');
@@ -162,8 +176,12 @@ export const CoursePage: React.FC = () => {
             )}
             {list.more}
           </section>
-          <DownloadRegister course={id} code={course.code} />
-          <Turnout course={id} registered={course.enrolled_students_count ?? 0} average={report.data?.avg_attendance ?? 0} />
+          {paid ? (
+            <>
+              <DownloadRegister course={id} code={course.code} />
+              <Turnout course={id} registered={course.enrolled_students_count ?? 0} average={report.data?.avg_attendance ?? 0} />
+            </>
+          ) : !plan.isPending && <ProFeatures />}
         </>
       )}
       <ClassRepSection course={id} code={course.code} />

@@ -1,5 +1,6 @@
 import csv
 import io
+from billing.services import downloads_need_plan, has_paid_features
 from utils.tenancy import scope_courses, scope_for_admin, user_can_manage_course
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -387,6 +388,7 @@ class CourseAttendanceAnalyticsView(APIView):
                 'at_risk_count': 0,
                 'good_standing_count': 0,
                 'benchmark': benchmark,
+                'paid_features': has_paid_features(user, course.id),
                 'date_from': date_from,
                 'date_to': date_to,
             })
@@ -460,6 +462,7 @@ class CourseAttendanceAnalyticsView(APIView):
             'at_risk_count': at_risk_count,
             'good_standing_count': good_standing_count,
             'benchmark': benchmark,
+            'paid_features': has_paid_features(user, course.id),
             'date_from': date_from,
             'date_to': date_to,
         })
@@ -478,6 +481,8 @@ class CourseAttendanceTableExportView(APIView):
 
         if not user_can_manage_course(request.user, course_id):
             return Response({'error': 'You do not have access to this course.'}, status=403)
+        if not has_paid_features(request.user, course_id):
+            return downloads_need_plan()
 
         fmt = fmt.lower()
         date_from = request.query_params.get('date_from')
