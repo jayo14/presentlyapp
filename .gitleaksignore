@@ -58,3 +58,4 @@ edd9c25858613f70c868fb4b4cdbd16a10499a9e:services/supabase/client.ts:jwt:33
 885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:166
 885e1f5f50ea8c60adb51e14089cc0a7700493d0:backend/institutions/test_security_hardening.py:generic-api-key:171
 c710bec8b993cb7322d2f9d9af26ce8133663391:frontend/public/service-worker.js:generic-api-key:3
+924d1fd19590411cfbed8841b01984211d575ef3:frontend/public/service-worker.js:generic-api-key:3
