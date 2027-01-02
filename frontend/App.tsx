@@ -121,7 +121,7 @@ const isPublicPath = (pathname: string): boolean =>
   );
 
 // Loading fallback component - for authenticated/protected routes only
-const LoadingFallback: React.FC = () => <LoadingScreen message="Loading..." showOnPublicPages={false} />;
+const LoadingFallback: React.FC = () => <LoadingScreen />;
 
 // Public routes should not display the preloader.
 const PublicLoadingFallback: React.FC = () => null;
@@ -577,7 +577,7 @@ const App: React.FC = () => {
   }, []);
 
   if (isBootstrapping && !isPublicPath(initialPathname)) {
-    return <LoadingScreen message="Preparing your dashboard..." />;
+    return <LoadingScreen message="Opening your dashboard" />;
   }
 
   return (
