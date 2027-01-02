@@ -344,6 +344,27 @@ def google_auth_view(request):
             'error': 'An unexpected error occurred during authentication.'
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+def _google_exchange_error(response, redirect_uri):
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    reason = body.get('error') if isinstance(body, dict) else None
+    auth_logger.error(
+        "Google refused the sign-in code: status=%s error=%s description=%s redirect_uri=%s",
+        response.status_code, reason, body.get('error_description') if isinstance(body, dict) else None, redirect_uri,
+    )
+    if reason == 'invalid_grant':
+        return Response(
+            {'error': 'This Google sign-in has expired or was already used. Please sign in with Google again.', 'code': 'google_code_expired'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    return Response(
+        {'error': 'Google sign-in is not working right now. Please use your email and password.', 'code': 'google_rejected'},
+        status=status.HTTP_502_BAD_GATEWAY
+    )
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @cookie_tokens
@@ -355,6 +376,14 @@ def google_callback_view(request):
     code = request.data.get('code')
     if not code:
         return Response({'error': 'No code provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+    missing = [name for name in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET') if not getattr(settings, name, '')]
+    if missing:
+        auth_logger.error("Google sign-in is not set up on this server. Missing: %s", ', '.join(missing))
+        return Response(
+            {'error': 'Google sign-in is not available right now. Please use your email and password.', 'code': 'google_not_configured'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE
+        )
 
     # Exchange code for access token
     token_url = "https://oauth2.googleapis.com/token"
@@ -372,17 +401,19 @@ def google_callback_view(request):
     try:
         # Exchange code for access token with 10-second timeout
         response = requests.post(token_url, data=data, timeout=10)
-        response.raise_for_status()  # Raise for 4xx/5xx status codes
+        if not response.ok:
+            return _google_exchange_error(response, redirect_uri)
         token_data = response.json()
     except requests.Timeout:
         return Response(
             {'error': 'Google token exchange timeout. Please try again.'},
             status=status.HTTP_504_GATEWAY_TIMEOUT
         )
-    except requests.RequestException as e:
+    except requests.RequestException:
+        auth_logger.exception("Could not reach Google to finish sign-in")
         return Response(
-            {'error': f'Failed to exchange code with Google: {str(e)}'},
-            status=status.HTTP_400_BAD_REQUEST
+            {'error': 'We could not reach Google. Please try again.', 'code': 'google_unreachable'},
+            status=status.HTTP_502_BAD_GATEWAY
         )
     except ValueError as e:
         return Response(
