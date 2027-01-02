@@ -28,17 +28,17 @@ export function useCheckout() {
   });
 }
 
-export function useCanCreateCourse() {
+export function useCanCreateCourse(activeCourses: number) {
   const { data: plan } = useCurrentPlan();
 
   if (!plan || !plan.is_active) return { allowed: true, reason: null };
 
   const limit = plan.course_limit;
 
-  if (limit === null) return { allowed: true, reason: null };
+  if (limit === null || activeCourses < limit) return { allowed: true, reason: null };
 
   return {
     allowed: false,
-    reason: `You've reached the ${limit}-course limit. Upgrade to create more.`,
+    reason: `Your plan covers ${limit === 1 ? 'one course' : `${limit} courses`}. Upgrade to add more.`,
   };
 }
