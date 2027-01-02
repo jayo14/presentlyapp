@@ -66,6 +66,14 @@ class GapTests(APITestCase):
         self.assertEqual(self.client.patch(url, {'end_time': later, 'expiry_time': later}, format='json').status_code, 200)
         self.assertEqual(self.check_in(session).status_code, 201)
 
+    def test_students_marked_absent_are_not_counted_as_signed_in(self):
+        session = self.session()
+        self.check_in(session)
+        self.check_in(session, self.other)
+        Attendance.objects.filter(student=self.other).update(status='ABSENT')
+        self.client.force_authenticate(self.lecturer)
+        self.assertEqual(self.client.get(f'/api/sessions/{session.id}/').data['attendee_count'], 1)
+
     def test_second_student_on_the_same_phone_is_flagged(self):
         session = self.session()
         self.check_in(session, installId='phone-1')

@@ -784,7 +784,7 @@ class AttendanceSessionSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_at', 'updated_at', 'session_code', 'qr_code_url', 'is_valid', 'invalidation_reason']
     
     def get_attendee_count(self, obj):
-        return obj.attendances.count()
+        return obj.attendances.exclude(status='ABSENT').count()
     
     def get_location_data(self, obj):
         """Get complete location data including venue boundary"""
