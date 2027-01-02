@@ -412,6 +412,7 @@ class CourseAttendanceAnalyticsView(APIView):
             attended_count = Attendance.objects.filter(
                 student=student,
                 session__in=sessions_qs,
+                status='PRESENT',
             ).count()
 
             attendance_rate = round((attended_count / total_sessions) * 100, 1) if total_sessions > 0 else 0.0
