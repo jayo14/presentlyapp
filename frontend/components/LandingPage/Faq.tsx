@@ -16,11 +16,11 @@ export const FAQS = [
 
 export type FaqPair = readonly [string, string];
 
-export function Faq({ items = FAQS, title = 'Fair questions.', className = 'py-28 md:py-40' }: { items?: ReadonlyArray<FaqPair>; title?: string; className?: string }) {
+export function Faq({ items = FAQS, title = 'Fair questions.', className = 'py-20 md:py-40' }: { items?: ReadonlyArray<FaqPair>; title?: string; className?: string }) {
   const [open, setOpen] = useState(0);
 
   return (
-    <section id="faq" className={`${wrap} grid scroll-mt-24 gap-10 ${className} lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
+    <section id="faq" className={`${wrap} grid scroll-mt-24 gap-8 ${className} lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
       <h2 className={`${h2} lg:sticky lg:top-28 lg:self-start`}>{title}</h2>
       <div className="space-y-3">
         {items.map(([q, a], i) => {
@@ -31,7 +31,7 @@ export function Faq({ items = FAQS, title = 'Fair questions.', className = 'py-2
                 <button
                   type="button"
                   id={`faq-q-${i}`}
-                  className="flex min-h-[76px] w-full items-center justify-between gap-4 rounded-[1.75rem] px-6 py-4 text-left text-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8A6A00] md:px-7 md:text-xl"
+                  className="flex min-h-[68px] w-full items-center justify-between gap-4 rounded-[1.75rem] px-5 sm:px-6 py-4 text-left text-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8A6A00] md:px-7 md:text-xl"
                   aria-expanded={on}
                   aria-controls={`faq-a-${i}`}
                   onClick={() => setOpen(on ? -1 : i)}
@@ -48,7 +48,7 @@ export function Faq({ items = FAQS, title = 'Fair questions.', className = 'py-2
                 className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
               >
                 <div className="overflow-hidden">
-                  <p className="max-w-[620px] px-6 pb-7 text-lg leading-relaxed text-[#4A4637] md:px-7">{a}</p>
+                  <p className="max-w-[620px] px-5 pb-6 text-lg sm:px-6 leading-relaxed text-[#4A4637] md:px-7">{a}</p>
                 </div>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { Dropdown } from '../Dropdown';
 import React, { useState, useRef } from 'react';
 import { StudentDashboard } from './StudentDashboard';
 import {
@@ -229,13 +230,13 @@ export const ClassRepDashboard: React.FC<ClassRepDashboardProps> = ({ userName, 
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-textMuted mb-1.5">Day</label>
-                                <select
-                                    className="w-full bg-surfaceLow border border-outline rounded-lg px-3 py-2.5 text-sm text-text focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                                <Dropdown
+                                    aria-label="Day"
                                     value={newEntry.day}
-                                    onChange={e => setNewEntry({...newEntry, day: e.target.value})}
-                                >
-                                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(d => <option key={d} value={d}>{d}</option>)}
-                                </select>
+                                    onChange={(day) => setNewEntry({ ...newEntry, day })}
+                                    options={['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((day) => ({ value: day, label: day }))}
+                                    className="min-h-11 rounded-lg border border-outline bg-surfaceLow px-3 text-base"
+                                />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>

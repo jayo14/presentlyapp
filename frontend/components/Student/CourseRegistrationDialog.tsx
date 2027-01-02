@@ -1,3 +1,4 @@
+import { Dropdown } from '../Dropdown';
 import React, { useState, useEffect } from 'react';
 import { X, Search, BookOpen, Check, Loader2, AlertCircle, ChevronRight, GraduationCap, LayoutGrid, Info, HelpCircle, CheckCircle2 } from 'lucide-react';
 import { studentApi, AvailableCourse } from '../../services/api/student';
@@ -134,16 +135,13 @@ export const CourseRegistrationDialog: React.FC<CourseRegistrationDialogProps> =
                 />
               </div>
               <div className="relative">
-                <LayoutGrid className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" size={18} />
-                <select
+                <Dropdown
+                  aria-label="Semester"
                   value={selectedSemester}
-                  onChange={(e) => setSelectedSemester(e.target.value)}
-                  className="w-full bg-surfaceLow/50 border border-outline/10 h-14 pl-12 pr-4 rounded-2xl text-sm font-bold focus:outline-none appearance-none cursor-pointer"
-                >
-                  <option value="all">All Semesters</option>
-                  <option value="1st Semester">1st Semester</option>
-                  <option value="2nd Semester">2nd Semester</option>
-                </select>
+                  onChange={setSelectedSemester}
+                  options={[{ value: 'all', label: 'All semesters' }, { value: '1st Semester', label: '1st semester' }, { value: '2nd Semester', label: '2nd semester' }]}
+                  className="h-14 border border-outline bg-surfaceLow/50 text-base"
+                />
               </div>
             </div>
           </div>

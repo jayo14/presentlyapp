@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Search, Edit2, Trash2, ArrowLeft, Save, X, ChevronDown, BookOpen, Layers, MapPin, Users } from 'lucide-react';
 import { Button } from '../Button';
 import { Input } from '../Input';
+import { Dropdown } from '../Dropdown';
+import { RoundCheckbox } from '../RoundCheckbox';
 import { Course, Department, College, Institution } from '../../types';
 import { coursesApi } from '../../services/api/courses';
 import { institutionsApi } from '../../services/api/institutions';
@@ -293,38 +295,12 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({ userInstitut
                     <div className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium text-textMuted mb-1.5">Institution <span className="text-red-500">*</span></label>
-                            <div className="relative">
-                                <select
-                                    value={selectedInstitution || ''}
-                                    onChange={(e) => setSelectedInstitution(e.target.value ? Number(e.target.value) : null)}
-                                    className="w-full bg-surfaceLow border border-outline rounded-lg p-2.5 text-text focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none appearance-none"
-                                    required
-                                >
-                                    <option value="">Select Institution</option>
-                                    {institutions.map(inst => (
-                                        <option key={inst.id} value={inst.id}>{inst.full_name}</option>
-                                    ))}
-                                </select>
-                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" size={16} />
-                            </div>
+                            <Dropdown aria-label="Institution" value={selectedInstitution ? String(selectedInstitution) : ''} onChange={(value) => setSelectedInstitution(Number(value))} placeholder="Select institution" options={institutions.map((item) => ({ value: String(item.id), label: item.full_name }))} className="min-h-11 rounded-lg border border-outline bg-surfaceLow text-base" />
                         </div>
 
                         <div>
                             <label className="block text-sm font-medium text-textMuted mb-1.5">College / Faculty</label>
-                            <div className="relative">
-                                <select
-                                    value={selectedCollege || ''}
-                                    onChange={(e) => setSelectedCollege(e.target.value ? Number(e.target.value) : null)}
-                                    className="w-full bg-surfaceLow border border-outline rounded-lg p-2.5 text-text focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none appearance-none disabled:opacity-50"
-                                    disabled={!selectedInstitution}
-                                >
-                                    <option value="">Select College (Optional)</option>
-                                    {colleges.map(col => (
-                                        <option key={col.id} value={col.id}>{col.name}</option>
-                                    ))}
-                                </select>
-                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" size={16} />
-                            </div>
+                            <Dropdown aria-label="College or faculty" value={selectedCollege ? String(selectedCollege) : ''} onChange={(value) => setSelectedCollege(value ? Number(value) : null)} disabled={!selectedInstitution} options={[{ value: '', label: 'Any college' }, ...colleges.map((item) => ({ value: String(item.id), label: item.name }))]} className="min-h-11 rounded-lg border border-outline bg-surfaceLow text-base" />
                             <p className="text-xs text-textMuted mt-1">Optional: Select a college to filter departments</p>
                         </div>
 
@@ -428,37 +404,12 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({ userInstitut
 
                         <div>
                             <label className="block text-sm font-medium text-textMuted mb-1.5">Level</label>
-                            <div className="relative">
-                                <select
-                                    value={formData.level}
-                                    onChange={(e) => setFormData({...formData, level: e.target.value})}
-                                    className="w-full bg-surfaceLow border border-outline rounded-lg p-2.5 text-text focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none appearance-none"
-                                >
-                                    <option value="">Select Level</option>
-                                    <option value="100">100 Level</option>
-                                    <option value="200">200 Level</option>
-                                    <option value="300">300 Level</option>
-                                    <option value="400">400 Level</option>
-                                    <option value="500">500 Level</option>
-                                </select>
-                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" size={16} />
-                            </div>
+                            <Dropdown aria-label="Level" value={formData.level ?? ''} onChange={(level) => setFormData({ ...formData, level })} options={[{ value: '', label: 'Any level' }, ...['100', '200', '300', '400', '500'].map((level) => ({ value: level, label: `${level} level` }))]} className="min-h-11 rounded-lg border border-outline bg-surfaceLow text-base" />
                         </div>
 
                         <div>
                             <label className="block text-sm font-medium text-textMuted mb-1.5">Semester</label>
-                            <div className="relative">
-                                <select
-                                    value={formData.semester}
-                                    onChange={(e) => setFormData({...formData, semester: e.target.value})}
-                                    className="w-full bg-surfaceLow border border-outline rounded-lg p-2.5 text-text focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none appearance-none"
-                                >
-                                    <option value="">Select Semester</option>
-                                    <option value="FIRST">First Semester</option>
-                                    <option value="SECOND">Second Semester</option>
-                                </select>
-                                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" size={16} />
-                            </div>
+                            <Dropdown aria-label="Semester" value={formData.semester ?? ''} onChange={(semester) => setFormData({ ...formData, semester })} options={[{ value: '', label: 'Not set' }, { value: 'FIRST', label: 'First semester' }, { value: 'SECOND', label: 'Second semester' }]} className="min-h-11 rounded-lg border border-outline bg-surfaceLow text-base" />
                         </div>
 
                         <div className="md:col-span-2">
@@ -484,12 +435,7 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({ userInstitut
                     <div className="flex items-center justify-between p-3 bg-surfaceLow rounded-lg border border-outline">
                         <span className="text-sm font-medium text-textMuted">Status</span>
                         <div className="flex items-center gap-2">
-                            <input 
-                                type="checkbox" 
-                                checked={formData.is_active} 
-                                onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
-                                className="w-4 h-4 rounded border-outline text-primary focus:ring-primary"
-                            />
+                            <RoundCheckbox aria-label="Course is active" checked={Boolean(formData.is_active)} onChange={(is_active) => setFormData({ ...formData, is_active })} className="h-6 w-6" />
                             <span className={`text-xs font-bold ${formData.is_active ? 'text-green-500' : 'text-muted-foreground'}`}>
                                 {formData.is_active ? 'ACTIVE' : 'DRAFT'}
                             </span>

@@ -3,9 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { sessionApi } from '../../services/api/attendance';
 import type { Venue } from '../../types';
+import { Dropdown } from '../Dropdown';
 import { AddHall } from '../Attendance/AddHall';
 import { isOpen, keys, useCourses, useSessions, useVenues } from './data';
-import { LoadError, Loading, Page, card, clock, field, heading, link, primary, useNow } from './ui';
+import { LoadError, Loading, Page, card, clock, heading, link, primary, useNow } from './ui';
 
 const LENGTHS = [
   { minutes: 30, label: '30 minutes' },
@@ -145,10 +146,7 @@ export const TakeAttendancePage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <select aria-label="Course" value={course ?? ''} onChange={(event) => setCourse(Number(event.target.value) || null)} className={field}>
-              <option value="">Choose a course</option>
-              {active.map(({ id, code, title }) => <option key={id} value={id}>{code}, {title}</option>)}
-            </select>
+            <Dropdown aria-label="Course" value={course ? String(course) : ''} onChange={(value) => setCourse(Number(value))} placeholder="Choose a course" options={active.map(({ id, code, title }) => ({ value: String(id), label: `${code}, ${title}` }))} />
           )}
           {alreadyOpen && (
             <p role="status" className="mt-4 rounded-2xl bg-[var(--warn-soft)] p-4 text-lg">
@@ -166,10 +164,13 @@ export const TakeAttendancePage: React.FC = () => {
           {halls.length > usedHalls.length && (
             <>
               <label htmlFor="other-hall" className="mb-2 block text-lg font-semibold">{usedHalls.length ? 'Or choose another hall' : 'Choose your hall'}</label>
-              <select id="other-hall" value={hall && !usedHalls.some(({ id }) => id === hall) ? hall : ''} onChange={(event) => pickHall(Number(event.target.value) || null)} className={field}>
-                <option value="">Choose from the list</option>
-                {[...halls].filter(({ id }) => !usedHalls.some((used) => used.id === id)).sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
+              <Dropdown
+                id="other-hall"
+                value={hall && !usedHalls.some(({ id }) => id === hall) ? String(hall) : ''}
+                onChange={(value) => pickHall(Number(value))}
+                placeholder="Choose from the list"
+                options={halls.filter(({ id }) => !usedHalls.some((used) => used.id === id)).sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => ({ value: String(id), label: name }))}
+              />
             </>
           )}
           <AddHall onAdded={addHall} />

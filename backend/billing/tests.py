@@ -203,3 +203,68 @@ class PaidPlanTests(APITestCase):
         self.add_course('CSC101')
         self.charge(self.pro, self.owner)
         self.assertEqual(self.add_course('CSC102').status_code, 201)
+
+    def verify(self, user=None, reference='paid-1', owner=None, state='success', **data):
+        self.client.force_authenticate(user or self.lecturer)
+        body = {'data': {
+            'reference': reference, 'status': state, 'amount': 300_000, 'currency': 'NGN',
+            'metadata': {'plan_code': self.pro.code, 'billing_owner_id': str((owner or self.owner).id)}, **data,
+        }}
+        with patch('billing.views.verify_transaction', return_value=body):
+            return self.client.post('/api/billing/verify/', {'reference': reference}, format='json')
+
+    def test_returning_from_paystack_activates_without_the_webhook(self):
+        response = self.verify()
+        self.assertEqual(response.data['status'], 'success')
+        self.assertEqual(self.days_left(Subscription.objects.get()), 30)
+        self.assertEqual(self.verify().data['status'], 'success')
+        self.charge(self.pro, self.owner, 'paid-1')
+        self.assertEqual(self.days_left(Subscription.objects.get()), 30)
+        self.assertEqual(Payment.objects.count(), 1)
+
+    def test_unfinished_and_short_payments_activate_nothing(self):
+        self.assertEqual(self.verify(state='abandoned').data['status'], 'not_paid')
+        self.assertEqual(self.verify(state='pending').data['status'], 'pending')
+        self.assertEqual(Payment.objects.count(), 0)
+        self.assertEqual(self.verify(amount=100).data['status'], 'needs_help')
+        self.assertEqual(Subscription.objects.count(), 0)
+
+    def test_nobody_can_claim_another_persons_payment(self):
+        other = get_user_model().objects.create_user(
+            email='o@test.com', password='x', full_name='Other', role=UserRole.LECTURER,
+        )
+        self.assertEqual(self.verify(user=other).status_code, 404)
+        self.verify()
+        self.assertEqual(self.verify(user=other).status_code, 404)
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get('/api/billing/payments/').data, [])
+
+    def test_odd_references_never_reach_paystack(self):
+        self.client.force_authenticate(self.lecturer)
+        with patch('billing.views.verify_transaction') as ask:
+            for reference in ('', '../customer', 'a b', 'x' * 101):
+                self.assertEqual(self.client.post('/api/billing/verify/', {'reference': reference}, format='json').status_code, 400)
+        ask.assert_not_called()
+
+    def test_plan_summary_and_payment_list(self):
+        self.client.force_authenticate(self.lecturer)
+        free = self.client.get('/api/billing/me/').data
+        self.assertEqual((free['status'], free['course_limit'], free['course_count'], free['pro_price_kobo']), ('FREE', 1, 0, 300_000))
+        self.verify()
+        paid = self.client.get('/api/billing/me/').data
+        self.assertEqual((paid['plan']['code'], paid['course_limit']), (self.pro.code, None))
+        self.assertIsNotNone(paid['current_period_end'])
+        self.assertEqual([item['reference'] for item in self.client.get('/api/billing/payments/').data], ['paid-1'])
+
+    @patch('billing.views.initialize_transaction')
+    def test_only_lecturers_who_are_not_covered_can_pay(self, initialize):
+        initialize.return_value = {'data': {'authorization_url': 'https://pay.test', 'reference': 'r'}}
+        send = lambda: self.client.post('/api/billing/checkout/', {'plan_code': self.pro.code}, format='json').status_code
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(send(), 403)
+        self.client.force_authenticate(self.lecturer)
+        self.assertEqual(send(), 200)
+        self.charge(self.starter, self.dept_owner, 'dept')
+        DepartmentSeat.objects.create(subscription=Subscription.objects.get(plan=self.starter), user=self.lecturer)
+        self.client.force_authenticate(self.lecturer)
+        self.assertEqual(send(), 409)

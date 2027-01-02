@@ -44,6 +44,7 @@ const simpleLazy = (componentImport: () => Promise<any>) =>
 
 const StudentDashboard = simpleLazy(() => import('./components/Dashboard/StudentDashboard').then(m => ({ default: m.StudentDashboard })));
 const RepAttendancePage = simpleLazy(() => import('./components/Student/RepAttendancePage').then(m => ({ default: m.RepAttendancePage })));
+const BillingPage = simpleLazy(() => import('./components/Lecturer/BillingPage').then(m => ({ default: m.BillingPage })));
 const LecturerHome = simpleLazy(() => import('./components/Lecturer/HomePage').then(m => ({ default: m.HomePage })));
 const TakeAttendancePage = simpleLazy(() => import('./components/Lecturer/TakeAttendancePage').then(m => ({ default: m.TakeAttendancePage })));
 const RegistersPage = simpleLazy(() => import('./components/Lecturer/RegistersPage').then(m => ({ default: m.RegistersPage })));
@@ -505,7 +506,7 @@ const AppContent: React.FC = () => {
               <Route path="blog/new" element={<AdminRoute requiredPermission="blog.view"><BlogManagement /></AdminRoute>} />
               <Route path="logs" element={<AdminRoute requiredPermission="system.analytics.view"><AdminDashboard userName={user?.full_name || ''} view="logs" /></AdminRoute>} />
               <Route path="email-monitor" element={<AdminRoute requiredPermission="system.analytics.view"><EmailMonitor /></AdminRoute>} />
-              <Route path="billing" element={<AdminRoute requiredPermission="billing.admin"><BillingAdmin /></AdminRoute>} />
+              <Route path="billing" element={user?.role === UserRole.LECTURER ? <BillingPage /> : <AdminRoute requiredPermission="billing.admin"><BillingAdmin /></AdminRoute>} />
 
               {/* Lecturer Specific Routes */}
               <Route path="reports" element={<LecturerRoute><OldReportLink /></LecturerRoute>} />

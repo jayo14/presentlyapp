@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { SEO } from '../SEO';
 import { display } from '../LandingPage/ui';
+import { RoundCheckbox } from '../RoundCheckbox';
 import { AuthShell, Divider, Field, GoogleButton, Notice, OverlayCard, PasswordField, Waiting, primary, textLink } from './AuthShell';
 
 export const Login: React.FC = () => {
@@ -115,7 +116,7 @@ export const Login: React.FC = () => {
               action={<Link to="/forgot-password" className={`${textLink} text-[15px]`}>Forgot password?</Link>}
             />
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-              <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-5 !min-h-0 w-5 !min-w-0 cursor-pointer accent-[#1B1811]" />
+              <RoundCheckbox checked={rememberMe} onChange={setRememberMe} className="h-6 w-6" />
               Keep me signed in
             </label>
             <button type="submit" disabled={loginMutation.isPending} className={primary}>

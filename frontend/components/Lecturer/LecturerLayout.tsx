@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  Bell, BookOpen, ClipboardCheck, ClipboardList, Download, HelpCircle, House, LogOut, Menu, Moon, Sun, User, type LucideIcon,
+  Bell, BookOpen, ClipboardCheck, ClipboardList, CreditCard, Download, HelpCircle, House, LogOut, Menu, Moon, Sun, User, type LucideIcon,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useUnreadCount } from '../../hooks/useNotifications';
@@ -11,10 +11,10 @@ import { TextSizeControl, focusRing, primary, useTextSize } from './ui';
 
 const TAKE = '/dashboard/sessions/new';
 
-const PLACES: Array<{ to: string; label: string; short?: string; icon: LucideIcon; end?: boolean }> = [
+const PLACES: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
   { to: '/dashboard', label: 'Home', icon: House, end: true },
   { to: '/dashboard/sessions', label: 'Registers', icon: ClipboardList },
-  { to: '/dashboard/courses', label: 'My courses', short: 'Courses', icon: BookOpen },
+  { to: '/dashboard/courses', label: 'My courses', icon: BookOpen },
 ];
 
 const row = `flex min-h-14 w-full lg:min-h-12 items-center gap-4 rounded-2xl px-4 text-left text-lg font-semibold ${focusRing}`;
@@ -67,6 +67,9 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
       <NavLink to="/dashboard/profile" className={({ isActive }) => `${row} ${isActive ? 'bg-text text-background' : idle}`}>
         <User size={24} aria-hidden="true" className="shrink-0" />My account<span className="sr-only">, {userName}</span>
       </NavLink>
+      <NavLink to="/dashboard/billing" className={({ isActive }) => `${row} ${isActive ? 'bg-text text-background' : idle}`}>
+        <CreditCard size={24} aria-hidden="true" />Billing
+      </NavLink>
       <button type="button" onClick={() => setTheme(isDark ? 'light' : 'dark')} className={`${row} ${idle}`}>
         {isDark ? <Sun size={24} aria-hidden="true" /> : <Moon size={24} aria-hidden="true" />}{isDark ? 'Use light colours' : 'Use dark colours'}
       </button>
@@ -81,8 +84,15 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
     </>
   );
 
-  const tab = (active: boolean) =>
-    `flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[min(0.9375rem,4.1vw)] font-semibold leading-tight ${focusRing} ${active ? 'bg-text text-background' : 'text-text'}`;
+  const tab = (to: string, label: string, Icon: LucideIcon, active: boolean, accent = false) => (
+    <li key={to}>
+      <Link to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl ${focusRing}`}>
+        <span className={`flex h-9 w-16 items-center justify-center rounded-full transition-colors ${active ? 'bg-text text-background' : accent ? 'bg-sungold text-[#1B1811]' : 'text-textMuted'}`}><Icon size={24} aria-hidden="true" /></span>
+        <span className={`text-[min(0.875rem,3.9vw)] leading-tight ${active ? 'font-bold text-text' : 'font-medium text-textMuted'}`}>{label}</span>
+      </Link>
+    </li>
+  );
+  const at = (to: string, end?: boolean) => !taking && (end ? pathname.replace(/\/$/, '') === to : pathname.startsWith(to));
 
   return (
     <div className="min-h-screen bg-background text-text lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
@@ -115,19 +125,16 @@ export const LecturerLayout: React.FC<LecturerLayoutProps> = ({ userName, onLogo
           </Sheet>
         </header>
 
-        <div id="page" tabIndex={-1} className="mx-auto w-full max-w-[72rem] px-4 pb-36 pt-7 outline-none sm:px-8 lg:px-12 lg:pb-20 lg:pt-12">{children}</div>
+        <div id="page" tabIndex={-1} className="mx-auto w-full max-w-[72rem] px-4 pb-32 pt-7 outline-none sm:px-8 lg:px-12 lg:pb-20 lg:pt-12">{children}</div>
       </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1.3fr_1.15fr_1fr] gap-1 border-t border-outline bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
-        {[PLACES[0], null, PLACES[1], PLACES[2]].map((item) => item ? (
-          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => tab(isActive && !taking)}>
-            <item.icon size={24} aria-hidden="true" />{item.short ?? item.label}
-          </NavLink>
-        ) : (
-          <Link key={TAKE} to={TAKE} aria-current={taking ? 'page' : undefined} className={`${tab(false)} bg-sungold !text-[#1B1811]`}>
-            <ClipboardCheck size={24} aria-hidden="true" />Attendance
-          </Link>
-        ))}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-outline bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
+        <ul className="mx-auto grid max-w-lg grid-cols-4">
+          {tab('/dashboard', 'Home', House, at('/dashboard', true))}
+          {tab(TAKE, 'Attendance', ClipboardCheck, taking, true)}
+          {tab('/dashboard/sessions', 'Registers', ClipboardList, at('/dashboard/sessions'))}
+          {tab('/dashboard/courses', 'Courses', BookOpen, at('/dashboard/courses'))}
+        </ul>
       </nav>
     </div>
   );

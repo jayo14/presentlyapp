@@ -82,12 +82,12 @@ export function Coverage() {
   const scale = useTransform(scrollYProgress, [0, 1], [1.14, 1]);
 
   return (
-    <section id="features" className={`${wrap} scroll-mt-24 pt-28 md:pt-40`}>
+    <section id="features" className={`${wrap} scroll-mt-24 pt-20 md:pt-40`}>
       <h2 className={`${h2} max-w-[820px]`}>For the lecture that does not go to plan.</h2>
-      <Tabs.Root defaultValue={TABS[0].id} className="mt-10 md:mt-14">
-        <Tabs.List aria-label="What Presently covers" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-4 [scrollbar-width:none] md:mx-0 md:px-0">
+      <Tabs.Root defaultValue={TABS[0].id} className="mt-7 md:mt-14">
+        <Tabs.List aria-label="What Presently covers" className="flex flex-wrap gap-2 pb-4">
           {TABS.map((t) => (
-            <Tabs.Trigger key={t.id} value={t.id} className="h-12 shrink-0 rounded-full bg-[#EFEADD] px-5 text-[15px] font-semibold text-[#4A4637] transition-colors hover:bg-[#E5DECC] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#8A6A00] data-[state=active]:bg-[#1B1811] data-[state=active]:text-[#FBF9F4]">
+            <Tabs.Trigger key={t.id} value={t.id} className="h-12 shrink-0 rounded-full bg-[#EFEADD] px-4 sm:px-5 text-[15px] font-semibold text-[#4A4637] transition-colors hover:bg-[#E5DECC] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#8A6A00] data-[state=active]:bg-[#1B1811] data-[state=active]:text-[#FBF9F4]">
               {t.label}
             </Tabs.Trigger>
           ))}
@@ -95,16 +95,16 @@ export function Coverage() {
         <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
           <div className="rounded-[2rem] bg-[#EFEADD]">
             {TABS.map((t) => (
-              <Tabs.Content key={t.id} value={t.id} className="grid items-center gap-8 rounded-[2rem] p-6 data-[state=inactive]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8A6A00] md:min-h-[520px] md:grid-cols-2 md:p-10">
+              <Tabs.Content key={t.id} value={t.id} className="grid items-center gap-6 rounded-[2rem] p-5 sm:p-7 data-[state=inactive]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8A6A00] md:min-h-[520px] md:grid-cols-2 md:p-10">
                 <div className="md:self-end">
-                  <h3 className={`${display} text-[34px] leading-[1.03] md:text-[42px]`}>{t.title}</h3>
+                  <h3 className={`${display} text-[clamp(1.75rem,8vw,2.125rem)] leading-[1.05] md:text-[42px]`}>{t.title}</h3>
                   <p className="mt-4 text-lg leading-relaxed text-[#4A4637]">{t.text}</p>
                 </div>
                 <div>{t.ui}</div>
               </Tabs.Content>
             ))}
           </div>
-          <div ref={ref} className="relative h-[340px] overflow-hidden rounded-[2rem] lg:h-auto">
+          <div ref={ref} className="relative h-[240px] overflow-hidden sm:h-[340px] rounded-[2rem] lg:h-auto">
             <motion.img
               style={{ scale: reduce ? 1 : scale }}
               src="/images/landing/student-hall-1100.webp"

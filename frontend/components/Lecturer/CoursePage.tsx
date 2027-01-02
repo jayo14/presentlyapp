@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Download, Search, TrendingDown } from 'lucide-react';
 import { dashboardApi } from '../../services/api/dashboard';
+import { Dropdown } from '../Dropdown';
 import { ClassRepSection } from './ClassRepSection';
 import { sortStudents, useCourses, useReport, useSessions, type StudentOrder } from './data';
 import { LoadError, Loading, Page, card, field, focusRing, heading, link, longDay, plural, primary, quiet, tell, tellProblem, useShortList } from './ui';
@@ -137,9 +138,7 @@ export const CoursePage: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="student-order" className="mb-2 block text-lg font-semibold">Order</label>
-                <select id="student-order" value={order} onChange={(event) => setOrder(event.target.value as StudentOrder)} className={field}>
-                  {ORDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                <Dropdown id="student-order" value={order} onChange={(value) => setOrder(value as StudentOrder)} options={ORDERS.map(([value, label]) => ({ value, label }))} />
               </div>
             </div>
             {list.shown.length === 0 ? <p role="status" className="mt-6 text-lg text-textMuted">No students to show here.</p> : (

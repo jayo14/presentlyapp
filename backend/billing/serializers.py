@@ -119,3 +119,6 @@ class CurrentPlanSerializer(serializers.Serializer):
     course_limit = serializers.IntegerField(allow_null=True)
     seat_limit = serializers.IntegerField(allow_null=True)
     is_active = serializers.BooleanField()
+    current_period_end = serializers.DateTimeField(allow_null=True)
+    course_count = serializers.IntegerField()
+    pro_price_kobo = serializers.IntegerField(allow_null=True)

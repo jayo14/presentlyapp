@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { coursesApi } from '../../services/api/courses';
 import { institutionsApi } from '../../services/api/institutions';
+import { Dropdown } from '../Dropdown';
+import { RoundCheckbox } from '../RoundCheckbox';
 import { keys, useCourses } from './data';
 import { LoadError, Loading, Page, card, field, focusRing, primary, quiet, tell } from './ui';
 
@@ -109,7 +111,7 @@ export const CourseFormPage: React.FC = () => {
               const on = form.department.includes(item.id);
               return (
                 <label key={item.id} className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-2 text-lg leading-snug focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-text ${on ? 'border-[#1B1811] bg-sungold text-[#1B1811]' : 'border-[var(--line-strong)]'}`}>
-                  <input type="checkbox" checked={on} onChange={() => set({ department: on ? form.department.filter((value) => value !== item.id) : [...form.department, item.id] })} className="h-6 !min-h-0 w-6 !min-w-0 shrink-0 accent-[#1B1811] outline-none" />
+                  <RoundCheckbox checked={on} onChange={() => set({ department: on ? form.department.filter((value) => value !== item.id) : [...form.department, item.id] })} />
                   {item.name}
                 </label>
               );
@@ -123,28 +125,21 @@ export const CourseFormPage: React.FC = () => {
         <div className="grid gap-6 sm:grid-cols-3">
           <div>
             <Label htmlFor="course-level">Level</Label>
-            <select id="course-level" value={form.level} onChange={(event) => set({ level: event.target.value })} className={field}>
-              <option value="">Any level</option>
-              {[...new Set([...LEVELS, ...(form.level ? [form.level] : [])])].map((level) => <option key={level} value={level}>{level} level</option>)}
-            </select>
+            <Dropdown id="course-level" value={form.level} onChange={(level) => set({ level })} options={[{ value: '', label: 'Any level' }, ...[...new Set([...LEVELS, ...(form.level ? [form.level] : [])])].map((level) => ({ value: level, label: `${level} level` }))]} />
           </div>
           <div>
             <Label htmlFor="course-semester">Semester</Label>
-            <select id="course-semester" value={form.semester} onChange={(event) => set({ semester: event.target.value })} className={field}>
-              <option value="">Not set</option><option value="FIRST">First</option><option value="SECOND">Second</option>
-            </select>
+            <Dropdown id="course-semester" value={form.semester} onChange={(semester) => set({ semester })} options={[{ value: '', label: 'Not set' }, { value: 'FIRST', label: 'First' }, { value: 'SECOND', label: 'Second' }]} />
           </div>
           <div>
             <Label htmlFor="course-units">Units</Label>
-            <select id="course-units" value={form.credit_units} onChange={(event) => set({ credit_units: Number(event.target.value) })} className={field}>
-              {[...new Set([1, 2, 3, 4, 5, 6, form.credit_units])].sort((a, b) => a - b).map((units) => <option key={units} value={units}>{units}</option>)}
-            </select>
+            <Dropdown id="course-units" value={String(form.credit_units)} onChange={(units) => set({ credit_units: Number(units) })} options={[...new Set([1, 2, 3, 4, 5, 6, form.credit_units])].sort((a, b) => a - b).map((units) => ({ value: String(units), label: String(units) }))} />
           </div>
         </div>
 
         {id && (
           <label className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl bg-[var(--sand)] px-4 py-3 text-lg ${focusRing}`}>
-            <input type="checkbox" checked={form.is_active} onChange={(event) => set({ is_active: event.target.checked })} className="h-6 !min-h-0 w-6 !min-w-0 shrink-0 accent-[#1B1811]" />
+            <RoundCheckbox checked={form.is_active} onChange={(is_active) => set({ is_active })} />
             <span><span className="block font-semibold">I am teaching this course now</span>Untick it to hide the course from students. Old registers stay.</span>
           </label>
         )}

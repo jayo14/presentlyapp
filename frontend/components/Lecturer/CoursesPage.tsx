@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useCanCreateCourse } from '../../hooks/useBilling';
 import { useCourses } from './data';
-import { LoadError, Loading, Page, card, focusRing, heading, link, plural, primary } from './ui';
+import { LoadError, Loading, Page, card, focusRing, heading, plural, primary } from './ui';
 
 export const CoursesPage: React.FC = () => {
   const { data: courses, isPending, isError, refetch } = useCourses();
@@ -42,7 +42,7 @@ export const CoursesPage: React.FC = () => {
         <div className={card}>
           <h2 className={heading}>Teaching more than one course?</h2>
           <p className="mt-2 text-lg text-textMuted">{reason}</p>
-          <Link to="/pricing" className={`${link} mt-2`}>See plans and prices</Link>
+          <Link to="/dashboard/billing" className={`${primary} mt-5`}>See Lecturer Pro</Link>
         </div>
       )}
     </Page>

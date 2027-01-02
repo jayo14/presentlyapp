@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserRole, Course, Institution, College, Department } from '../../types';
 import { useCompleteOnboarding, useCurrentUser } from '../../hooks/useAuth';
+import { Dropdown } from '../Dropdown';
 import { coursesApi } from '../../services/api';
 import { authApi } from '../../services/api/auth';
 import { institutionsApi } from '../../services/api/institutions';
@@ -328,22 +329,17 @@ const SelectField: React.FC<SelectFieldProps> = ({
     ) : (
       <div className="relative">
         <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true">{icon}</span>
-        <select
+        <Dropdown
           id={id}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+          value={value ? String(value) : ''}
+          onChange={(next) => onChange(next ? Number(next) : null)}
+          options={options.map((option) => ({ value: String(option.value), label: option.label }))}
+          placeholder={placeholder}
           disabled={disabled}
-          aria-required="true"
           aria-label={ariaLabel}
           aria-invalid={Boolean(error)}
-          className={`${fieldBase} ${fieldTone(error)} cursor-pointer appearance-none pl-12 pr-12`}
-        >
-          <option value="">{placeholder}</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-textMuted" aria-hidden="true" />
+          className={`pl-12 ${error ? 'border-error' : ''}`}
+        />
       </div>
     )}
     {error ? (

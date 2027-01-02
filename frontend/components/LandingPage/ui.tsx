@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 
 export const DEMO = 'mailto:support@getpresently.com.ng?subject=Campus%20demo%20request';
 
-export const wrap = 'mx-auto w-full max-w-[1240px] px-5 md:px-8';
+export const wrap = 'mx-auto w-full max-w-[1240px] px-4 sm:px-6 md:px-8';
 export const display = "font-['Bricolage_Grotesque'] font-bold tracking-[-0.035em] text-balance";
-export const h2 = `${display} text-[40px] leading-[1.02] md:text-[64px]`;
+export const h2 = `${display} text-[clamp(2rem,9.6vw,2.75rem)] leading-[1.03] md:text-[64px]`;
 
 const pill = 'inline-flex h-14 items-center justify-center whitespace-nowrap rounded-full px-7 text-base font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1811]';
 export const gold = `${pill} bg-[#F9C406] text-[#1B1811] hover:bg-[#E9B600]`;

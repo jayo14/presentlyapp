@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Dropdown } from '../Dropdown';
 import { isOpen, useCourses, useFlagged, useSessions } from './data';
 import { RegisterLink } from './HomePage';
-import { LoadError, Loading, Page, card, field, heading, primary, quiet, useNow } from './ui';
+import { LoadError, Loading, Page, card, heading, primary, quiet, useNow } from './ui';
 
 export const RegistersPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -24,10 +25,12 @@ export const RegistersPage: React.FC = () => {
       {(courses.data?.length ?? 0) > 1 && (
         <div className="max-w-md">
           <label htmlFor="register-course" className="mb-2 block text-lg font-semibold">Show</label>
-          <select id="register-course" value={course ?? ''} onChange={(event) => setParams(event.target.value ? { course: event.target.value } : {})} className={field}>
-            <option value="">All my courses</option>
-            {courses.data?.map(({ id, code, title }) => <option key={id} value={id}>{code}, {title}</option>)}
-          </select>
+          <Dropdown
+            id="register-course"
+            value={course ? String(course) : ''}
+            onChange={(value) => setParams(value ? { course: value } : {})}
+            options={[{ value: '', label: 'All my courses' }, ...(courses.data ?? []).map(({ id, code, title }) => ({ value: String(id), label: `${code}, ${title}` }))]}
+          />
         </div>
       )}
 
