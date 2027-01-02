@@ -9,7 +9,7 @@ from institutions.models import (
     AttendanceSession, College, Course, CourseEnrollment, Department, Institution, User, UserRole,
 )
 from institutions.tasks.session_tasks import notify_session_created_task
-from notifications.models import Notification
+from notifications.models import Notification, NotificationPreference
 
 
 class SessionNotificationTaskTests(TestCase):
@@ -58,6 +58,15 @@ class SessionNotificationTaskTests(TestCase):
                 patch('utils.email.send_session_live_email', side_effect=[RuntimeError('smtp'), None, None]) as email:
             notify_session_created_task.apply(args=[self.session.id]).get()
         self.assertEqual(email.call_count, 3)
+        self.assertEqual(Notification.objects.count(), 3)
+
+    def test_students_who_turned_off_emails_still_get_the_notification(self):
+        NotificationPreference.objects.create(user=self.students[0], email_notifications=False)
+        with patch('notifications.services.NotificationService.send_push_notification') as push, \
+                patch('utils.email.send_session_live_email') as email:
+            notify_session_created_task.apply(args=[self.session.id]).get()
+        self.assertEqual({call.kwargs['to'] for call in email.call_args_list}, {'s1@test.com', 's2@test.com'})
+        self.assertEqual(push.call_count, 3)
         self.assertEqual(Notification.objects.count(), 3)
 
     def test_missing_session_is_a_noop(self):

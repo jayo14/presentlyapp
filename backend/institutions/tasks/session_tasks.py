@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
     timeout=600,
 )
 def notify_session_created_task(self, session_id):
-    from notifications.models import Notification, NotificationType
+    from notifications.models import Notification, NotificationPreference, NotificationType
     from notifications.services import NotificationService
     from utils.email import send_session_live_email
 
@@ -58,6 +58,11 @@ def notify_session_created_task(self, session_id):
         for student in students
     ])
 
+    no_email = set(
+        NotificationPreference.objects.filter(
+            user__in=students, email_notifications=False
+        ).values_list('user_id', flat=True)
+    )
     minutes_remaining = max(int((session.end_time - timezone.now()).total_seconds() // 60), 0)
     for student in students:
         try:
@@ -68,6 +73,8 @@ def notify_session_created_task(self, session_id):
                 data=data,
                 notification_type=NotificationType.SESSION_STARTED,
             )
+            if student.pk in no_email:
+                continue
             send_session_live_email(
                 to=student.email,
                 first_name=student.full_name.split(' ')[0],
