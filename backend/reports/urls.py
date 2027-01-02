@@ -26,6 +26,6 @@ urlpatterns = [
     
     # Quick exports
     path('export/attendance/', views.QuickExportAttendanceView.as_view(), name='export-attendance-quick'),
-    path('export/attendance/<str:format>/', views.ExportAttendanceView.as_view(), name='export-attendance-format'),
+    path('export/attendance/<str:fmt>/', views.ExportAttendanceView.as_view(), name='export-attendance-format'),
     path('export/students/', views.QuickExportStudentsView.as_view(), name='export-students'),
 ]

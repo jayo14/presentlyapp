@@ -7,6 +7,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
 from utils.sanitize import safe_row
 from openpyxl.styles import Font, Border, Side, Alignment, PatternFill
 from institutions.models import Course, Attendance, AttendanceSession, CourseEnrollment
@@ -117,8 +118,8 @@ def generate_attendance_excel(course_id, date_from=None, date_to=None):
             percent_cell.font = Font(color="22C55E")
 
     # Column widths
-    for i, column_cells in enumerate(ws.columns):
-        ws.column_dimensions[column_cells[0].column_letter].width = 15
+    for index in range(1, ws.max_column + 1):
+        ws.column_dimensions[get_column_letter(index)].width = 15
 
     output = io.BytesIO()
     wb.save(output)

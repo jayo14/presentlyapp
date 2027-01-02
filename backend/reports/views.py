@@ -174,7 +174,7 @@ class QuickExportStudentsView(APIView):
 class ExportAttendanceView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request, format):
+    def get(self, request, fmt):
         course_id = request.query_params.get('course_id')
         date_from = request.query_params.get('date_from')
         date_to = request.query_params.get('date_to')
@@ -186,7 +186,7 @@ class ExportAttendanceView(APIView):
             return Response({'error': 'You do not have access to this course.'}, status=403)
 
         try:
-            resp = _export_attendance_response(course_id, format, date_from, date_to)
+            resp = _export_attendance_response(course_id, fmt, date_from, date_to)
             if resp is None:
                 return Response({'error': 'Invalid format'}, status=400)
             return resp

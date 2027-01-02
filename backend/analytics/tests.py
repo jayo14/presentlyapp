@@ -1,6 +1,6 @@
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from rest_framework import status
 from .views import CourseAttendanceAnalyticsView, StudentDashboardAnalyticsView
 from institutions.models import Attendance, AttendanceSession, User, Course, CourseEnrollment, Institution, College, Department, UserRole
@@ -99,3 +99,17 @@ class CourseReportCountTests(TestCase):
         self.assertEqual(data['students'][0]['sessions_attended'], 1)
         self.assertEqual(data['students'][0]['attendance_rate'], 25.0)
         self.assertEqual(data['at_risk_count'], 1)
+
+    def test_register_downloads_for_its_lecturer_only(self):
+        other = User.objects.create_user(
+            email='other@report.com', password='password', full_name='Other', role=UserRole.LECTURER,
+        )
+        client = APIClient()
+        for user, expected in ((self.lecturer, 200), (other, 403), (self.student, 403)):
+            client.force_authenticate(user)
+            for fmt in ('csv', 'excel', 'pdf'):
+                for url in (
+                    f'/api/reports/export/attendance/{fmt}/?course_id={self.course.id}',
+                    f'/api/analytics/attendance/course/{self.course.id}/export/{fmt}/',
+                ):
+                    self.assertEqual(client.get(url).status_code, expected, url)

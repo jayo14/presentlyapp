@@ -1,6 +1,6 @@
 import csv
 import io
-from utils.tenancy import scope_courses, scope_for_admin
+from utils.tenancy import scope_courses, scope_for_admin, user_can_manage_course
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -474,6 +474,9 @@ class CourseAttendanceTableExportView(APIView):
 
     def get(self, request, course_id, fmt):
         from reports.export_services import generate_attendance_csv, generate_attendance_excel, generate_attendance_pdf
+
+        if not user_can_manage_course(request.user, course_id):
+            return Response({'error': 'You do not have access to this course.'}, status=403)
 
         fmt = fmt.lower()
         date_from = request.query_params.get('date_from')
