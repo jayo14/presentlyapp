@@ -57,6 +57,15 @@ class GapTests(APITestCase):
         self.assertEqual(self.check_in(old, recordedAt=self.minutes_ago(60 * 29)).status_code, 400)
         self.assertEqual(Attendance.objects.count(), 0)
 
+    def test_lecturer_can_keep_check_in_open_for_longer(self):
+        session = self.session(start=-60, end=-1)
+        self.assertEqual(self.check_in(session).status_code, 400)
+        later = (self.now + datetime.timedelta(minutes=14)).isoformat()
+        self.client.force_authenticate(self.lecturer)
+        url = f'/api/sessions/{session.id}/'
+        self.assertEqual(self.client.patch(url, {'end_time': later, 'expiry_time': later}, format='json').status_code, 200)
+        self.assertEqual(self.check_in(session).status_code, 201)
+
     def test_second_student_on_the_same_phone_is_flagged(self):
         session = self.session()
         self.check_in(session, installId='phone-1')
