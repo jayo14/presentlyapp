@@ -25,19 +25,11 @@ class PlanLimitExceeded(APIException):
     status_code = 402
 
 
-def check_course_limit(user):
-    """Raise when the user's plan has no room for another course."""
-    from django.contrib.auth import get_user_model
+def active_course_count(user):
     from django.db.models import Q
     from institutions.models import Course
 
-    get_user_model().objects.select_for_update().get(pk=user.pk)
-    sub = get_active_subscription_for_user(user)
-    limit = sub.plan.course_limit if sub else FREE_COURSE_LIMIT
-    if limit is None:
-        return
-
-    count = Course.objects.filter(
+    return Course.objects.filter(
         Q(lecturer=user) | Q(
             memberships__user=user,
             memberships__role__in=['LECTURER', 'CO_LECTURER'],
@@ -45,7 +37,19 @@ def check_course_limit(user):
         ),
         is_active=True,
     ).distinct().count()
-    if count >= limit:
+
+
+def check_course_limit(user):
+    """Raise when the user's plan has no room for another course."""
+    from django.contrib.auth import get_user_model
+
+    get_user_model().objects.select_for_update().get(pk=user.pk)
+    sub = get_active_subscription_for_user(user)
+    limit = sub.plan.course_limit if sub else FREE_COURSE_LIMIT
+    if limit is None:
+        return
+
+    if active_course_count(user) >= limit:
         allowance = f'{limit} course' if limit == 1 else f'{limit} courses'
         raise PlanLimitExceeded({
             'error': f'Your plan covers {allowance}. Upgrade to Lecturer Pro to add more.',
@@ -54,19 +58,22 @@ def check_course_limit(user):
         })
 
 
-@transaction.atomic
-def record_successful_charge(event_data):
-    """Record a verified Paystack charge and activate what was paid for."""
-    data = event_data.get('data') or {}
-    reference = data.get('reference')
+def charge_metadata(data):
     metadata = data.get('metadata') or {}
     if isinstance(metadata, str):
         try:
             metadata = json.loads(metadata)
         except ValueError:
             metadata = {}
-    if not isinstance(metadata, dict):
-        metadata = {}
+    return metadata if isinstance(metadata, dict) else {}
+
+
+@transaction.atomic
+def record_successful_charge(event_data):
+    """Record a verified Paystack charge and activate what was paid for."""
+    data = event_data.get('data') or {}
+    reference = data.get('reference')
+    metadata = charge_metadata(data)
 
     plan = Plan.objects.filter(code=metadata.get('plan_code')).first()
     owner_id = str(metadata.get('billing_owner_id') or '')

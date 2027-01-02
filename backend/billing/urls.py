@@ -4,6 +4,8 @@ from . import views, admin_views
 urlpatterns = [
     path('checkout/', views.checkout_view, name='billing-checkout'),
     path('webhook/', views.webhook_view, name='billing-webhook'),
+    path('verify/', views.verify_view, name='billing-verify'),
+    path('payments/', views.payments_view, name='billing-payments'),
     path('me/', views.me_view, name='billing-me'),
     path('department/<int:department_id>/subscribe/', views.department_subscribe_view, name='billing-dept-subscribe'),
     path('department/<int:department_id>/seats/', views.department_assign_seat_view, name='billing-dept-assign-seat'),

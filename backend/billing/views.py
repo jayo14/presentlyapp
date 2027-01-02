@@ -1,5 +1,8 @@
 import json
+import logging
+import re
 
+import requests as http
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -10,23 +13,27 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 
-from institutions.models import Department
+from institutions.models import Department, UserRole
 from institutions.rbac import user_has_permission
 
 from .models import (
     Plan, BillingOwner, BillingOwnerType, Subscription,
-    SubscriptionStatus, DepartmentSeat,
+    SubscriptionStatus, DepartmentSeat, Payment, PaymentStatus,
 )
 from .serializers import (
     CheckoutRequestSerializer, CurrentPlanSerializer,
     DepartmentSeatSerializer,
 )
 from .services import (
-    get_active_subscription_for_user, record_successful_charge,
-    set_status_by_paystack_code, transition_billing_owner,
+    active_course_count, charge_metadata, get_active_subscription_for_user, record_successful_charge,
+    set_status_by_paystack_code, transition_billing_owner, FREE_COURSE_LIMIT,
 )
-from .paystack import initialize_transaction, verify_webhook_signature
+from .paystack import initialize_transaction, verify_transaction, verify_webhook_signature
 
+logger = logging.getLogger(__name__)
+
+PRO_PLAN_CODE = 'lecturer_pro_monthly'
+REFERENCE_PATTERN = re.compile(r'[A-Za-z0-9_.=-]{1,100}')
 CHECKOUT_CALLBACK_URL = f'{settings.FRONTEND_URL.rstrip("/")}/billing/callback'
 
 
@@ -59,6 +66,14 @@ def checkout_view(request):
         return Response({'error': 'Invalid plan code.'}, status=status.HTTP_400_BAD_REQUEST)
 
     user = request.user
+    if user.role != UserRole.LECTURER:
+        return Response({'error': 'Lecturer Pro is for lecturer accounts.'}, status=status.HTTP_403_FORBIDDEN)
+    current = get_active_subscription_for_user(user)
+    if current and current.billing_owner.owner_type != BillingOwnerType.SELF:
+        return Response(
+            {'error': 'Your department already pays for your plan.', 'code': 'covered_by_department'},
+            status=status.HTTP_409_CONFLICT,
+        )
 
     with transaction.atomic():
         billing_owner, _ = BillingOwner.objects.get_or_create(
@@ -121,27 +136,88 @@ def me_view(request):
     user = request.user
     sub = get_active_subscription_for_user(user)
 
-    if sub:
-        plan = sub.plan
-        serializer = CurrentPlanSerializer({
-            'billing_owner': sub.billing_owner,
-            'plan': plan,
-            'status': sub.status,
-            'course_limit': plan.course_limit,
-            'seat_limit': plan.seat_limit,
-            'is_active': True,
-        })
-    else:
-        serializer = CurrentPlanSerializer({
-            'billing_owner': None,
-            'plan': None,
-            'status': 'FREE',
-            'course_limit': 1,
-            'seat_limit': None,
-            'is_active': True,
-        })
+    plan = sub.plan if sub else None
+    pro = Plan.objects.filter(code=PRO_PLAN_CODE, is_active=True).first()
+    return Response(CurrentPlanSerializer({
+        'billing_owner': sub.billing_owner if sub else None,
+        'plan': plan,
+        'status': sub.status if sub else 'FREE',
+        'course_limit': plan.course_limit if plan else FREE_COURSE_LIMIT,
+        'seat_limit': plan.seat_limit if plan else None,
+        'is_active': True,
+        'current_period_end': sub.current_period_end if sub else None,
+        'course_count': active_course_count(user),
+        'pro_price_kobo': pro.price_kobo if pro else None,
+    }).data)
 
-    return Response(serializer.data)
+
+def _payment_result(subscription):
+    if subscription is None:
+        return Response({'status': 'needs_help'})
+    return Response({
+        'status': 'success',
+        'plan_name': subscription.plan.name,
+        'current_period_end': subscription.current_period_end,
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_view(request):
+    """Ask Paystack about one of the caller's payments and activate it if it went through."""
+    reference = str(request.data.get('reference') or '').strip()
+    if not REFERENCE_PATTERN.fullmatch(reference):
+        return Response({'error': 'Enter the reference from your Paystack receipt.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    def belongs_to_caller(owner):
+        if owner.owner_type == BillingOwnerType.SELF:
+            return owner.owner_user_id == request.user.id
+        return bool(owner.owner_department) and _user_can_manage_department_billing(request.user, owner.owner_department)
+
+    not_found = Response(
+        {'error': 'We could not find that payment on your account.'}, status=status.HTTP_404_NOT_FOUND,
+    )
+    payment = Payment.objects.filter(paystack_reference=reference).select_related(
+        'billing_owner__owner_department', 'subscription__plan',
+    ).first()
+    if payment:
+        return _payment_result(payment.subscription) if belongs_to_caller(payment.billing_owner) else not_found
+
+    try:
+        data = verify_transaction(reference).get('data') or {}
+    except http.HTTPError as error:
+        if error.response is not None and error.response.status_code in (400, 404):
+            return not_found
+        logger.exception('billing.verify_failed reference=%s', reference)
+        return Response({'error': 'We could not reach Paystack. Please try again.'}, status=status.HTTP_502_BAD_GATEWAY)
+    except (http.RequestException, ValueError):
+        logger.exception('billing.verify_failed reference=%s', reference)
+        return Response({'error': 'We could not reach Paystack. Please try again.'}, status=status.HTTP_502_BAD_GATEWAY)
+
+    owner_id = str(charge_metadata(data).get('billing_owner_id') or '')
+    owner = BillingOwner.objects.select_related('owner_department').filter(id=owner_id).first() if owner_id.isdigit() else None
+    if owner is None or data.get('reference') != reference or not belongs_to_caller(owner):
+        return not_found
+    if data.get('status') != 'success':
+        waiting = data.get('status') in ('pending', 'processing', 'ongoing', 'queued')
+        return Response({'status': 'pending' if waiting else 'not_paid'})
+
+    return _payment_result(record_successful_charge({'event': 'charge.success', 'source': 'verify', 'data': data}))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def payments_view(request):
+    payments = Payment.objects.filter(
+        billing_owner__owner_user=request.user, status__in=[PaymentStatus.SUCCESS, PaymentStatus.REFUNDED],
+    ).select_related('subscription__plan').order_by('-paid_at')[:50]
+    return Response([{
+        'reference': payment.paystack_reference,
+        'amount_kobo': payment.amount_kobo,
+        'status': payment.status,
+        'paid_at': payment.paid_at,
+        'plan_name': payment.subscription.plan.name if payment.subscription else None,
+    } for payment in payments])
 
 
 @api_view(['POST'])
