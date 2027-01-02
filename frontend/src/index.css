@@ -417,3 +417,46 @@ html { scroll-behavior: smooth; }
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+
+body.lecturer {
+  --background: #FBF9F4;
+  --surface: #FFFFFF;
+  --on-surface: #1B1811;
+  --on-surface-variant: #4A4637;
+  --outline: rgba(27, 24, 17, 0.15);
+  --line-strong: #7A7463;
+  --sand: #EFEADD;
+  --sand-deep: #E3DBC6;
+  --good: #14532D;
+  --good-soft: #DCFCE7;
+  --warn: #7A3A08;
+  --warn-soft: #FDF0C4;
+  --bad: #991B1B;
+  --bad-soft: #FDE8E6;
+  background-color: var(--background);
+  color: var(--on-surface);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.dark body.lecturer {
+  --background: #14120D;
+  --surface: #201D16;
+  --on-surface: #FBF9F4;
+  --on-surface-variant: #D0C9B6;
+  --outline: rgba(251, 249, 244, 0.18);
+  --line-strong: #A39B86;
+  --sand: #332E23;
+  --sand-deep: #454031;
+  --good: #BBF7D0;
+  --good-soft: #143D24;
+  --warn: #FDE68A;
+  --warn-soft: #47340A;
+  --bad: #FECACA;
+  --bad-soft: #521A1A;
+}
+
+body.lecturer .font-headline {
+  font-family: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
