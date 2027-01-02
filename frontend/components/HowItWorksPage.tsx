@@ -10,7 +10,7 @@ const STEPS: Array<[string, string]> = [
   ['The class gets a code', 'Show the QR code, read out the 8-character code or share the link. Students can also get a notification when the session opens.'],
   ['Each student checks in', 'The student signs in on their phone and allows location access. Presently takes several readings and sends them to the server.'],
   ['The server decides', 'It confirms that the session is open and the student is registered for the course, then scores the location, device and network signals.'],
-  ['The register fills up', 'The lecturer sees who is present and who was flagged, marks anyone with a phone problem by hand, and exports the record.'],
+  ['The register fills up', 'The lecturer sees who is present and who was flagged, and marks anyone with a phone problem by hand.'],
 ];
 
 export const HowItWorksPage: React.FC = () => (

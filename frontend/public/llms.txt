@@ -12,7 +12,7 @@ Key facts:
 - Flagged check-ins show a reason, and the lecturer marks each one present or absent. One phone used for two students is flagged.
 - A student with Presently already open can scan without signal. The check-in is sent within 24 hours of class and the lecturer approves it.
 - Lecturers can mark a student by hand. Class reps can too while the session is open, but not for themselves.
-- Course attendance exports as PDF, Excel or CSV.
+- Course attendance exports as PDF, Excel or CSV, as part of Lecturer Pro and department plans.
 - Presently makes proxy attendance harder but cannot rule it out, because some signals come from the student's phone.
 - Prices: free for one course. Lecturer Pro is ₦3,000 a month for unlimited courses. Department plans are ₦200,000 a year for 10 lecturers, ₦450,000 for 25 and ₦800,000 for 50. Students are never charged.
 

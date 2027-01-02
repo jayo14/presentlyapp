@@ -16,7 +16,7 @@ const quickStartTracks = [
       { id: 'quick-lecturer-1', text: 'Create an account and complete your profile.' },
       { id: 'quick-lecturer-2', text: 'Open a session: choose the course, venue and how long check-in lasts.' },
       { id: 'quick-lecturer-3', text: 'Show the QR code, read out the 8-character code or share the link.' },
-      { id: 'quick-lecturer-4', text: 'Mark anyone with a phone problem by hand, then export the register.' },
+      { id: 'quick-lecturer-4', text: 'Mark anyone with a phone problem by hand, then close attendance.' },
     ],
   },
   {
@@ -51,7 +51,7 @@ const guideSections = [
       { id: 'guide-lecturer-6', text: 'Settle flagged check-ins: open Registers, choose the class, then mark each student present or absent' },
       { id: 'guide-lecturer-1', text: 'Ask your administrator to widen the boundary of a difficult hall' },
       { id: 'guide-lecturer-2', text: 'Mark a student by name and matric number' },
-      { id: 'guide-lecturer-3', text: 'Download attendance as PDF, Excel or CSV' },
+      { id: 'guide-lecturer-3', text: 'Download attendance as PDF, Excel or CSV, with Lecturer Pro or a department plan' },
       { id: 'guide-lecturer-4', text: 'Filter the report for students below 75%' },
     ],
   },

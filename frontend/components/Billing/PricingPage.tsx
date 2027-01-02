@@ -10,7 +10,7 @@ import { DataTable, PageHero, Section, SiteShell, inlineLink } from '../PublicPa
 import { UserRole } from '../../types';
 import { SEO } from '../SEO';
 
-const FREE_FEATURES = ['1 course', 'Unlimited students', 'Unlimited sessions'];
+const FREE_FEATURES = ['1 course', 'Unlimited students and sessions', 'Registers and the 75% list'];
 const PRO_FEATURES = ['Unlimited courses', 'Course analytics', 'PDF, Excel and CSV export'];
 const CAMPUS_FEATURES = ['₦450,000 for 25 lecturers', '₦800,000 for 50 lecturers', 'Unlimited courses and students'];
 
@@ -103,6 +103,9 @@ export default function PricingPage() {
               ['Price', '₦0', '₦3,000 a month', 'From ₦200,000 a year for 10 lecturers'],
               ['Courses', '1', 'Unlimited', 'Unlimited'],
               ['Students and sessions', 'Unlimited', 'Unlimited', 'Unlimited'],
+              ['Registers and the 75% list', 'Yes', 'Yes', 'Yes'],
+              ['Course analytics', 'No', 'Yes', 'Yes'],
+              ['PDF, Excel and CSV downloads', 'No', 'Yes', 'Yes'],
               ['Best for', 'Trying it with one class', 'Lecturers with several courses', 'Departments and universities'],
             ]}
           />
