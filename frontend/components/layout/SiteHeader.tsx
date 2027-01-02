@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   MagnifyingGlass,
   Bell,
@@ -6,7 +7,7 @@ import {
   List,
   Plus
 } from '@phosphor-icons/react';
-import { cn } from '@/lib/utils';
+import { useUnreadCount } from '../../hooks/useNotifications';
 import { SearchExpand } from '../Dashboard/SearchExpand';
 
 interface SiteHeaderProps {
@@ -26,6 +27,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   onProfileClick,
   isAdmin
 }) => {
+  const unread = useUnreadCount().data?.unread_count ?? 0;
   return (
     <header className="h-[80px] flex items-center justify-between px-6 md:px-8 border-b border-outline bg-surface/80 backdrop-blur-md sticky top-0 z-20">
       <div className="flex items-center gap-4">
@@ -44,13 +46,14 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
       <div className="flex items-center gap-2 md:gap-4">
         <SearchExpand />
 
-        <button
-          className="p-2 text-textMuted hover:bg-surface-highest/40 hover:text-text rounded-xl transition-all relative"
-          aria-label="View notifications"
+        <Link
+          to="/dashboard/notifications"
+          className="flex items-center justify-center p-2 text-textMuted hover:bg-surface-highest/40 hover:text-text rounded-xl transition-all relative"
+          aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         >
           <Bell size={20} weight="bold" />
-          <span className="absolute top-2 right-2 w-2 h-2 bg-sungold rounded-full border-2 border-surface" />
-        </button>
+          {unread > 0 && <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-sungold rounded-full border-2 border-surface" />}
+        </Link>
 
         <div className="h-8 w-px bg-outline mx-1 hidden md:block" />
 
