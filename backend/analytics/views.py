@@ -407,13 +407,14 @@ class CourseAttendanceAnalyticsView(APIView):
         if college_id:
             students_qs = students_qs.filter(college_id=college_id)
 
+        present_counts = dict(
+            Attendance.objects.filter(session__in=sessions_qs, status='PRESENT')
+            .values_list('student_id').annotate(total=Count('id'))
+        )
+
         student_analytics = []
-        for student in students_qs:
-            attended_count = Attendance.objects.filter(
-                student=student,
-                session__in=sessions_qs,
-                status='PRESENT',
-            ).count()
+        for student in students_qs.select_related('department'):
+            attended_count = present_counts.get(student.id, 0)
 
             attendance_rate = round((attended_count / total_sessions) * 100, 1) if total_sessions > 0 else 0.0
             status = 'Present' if attendance_rate >= benchmark else 'Absent'
