@@ -24,24 +24,9 @@ interface UsePushNotificationsReturn {
   token: string | null;
   
   // Actions
-  requestPermission: () => Promise<void>;
   subscribe: () => Promise<void>;
 }
 
-/**
- * Hook for managing push notifications
- * 
- * Usage:
- * ```tsx
- * const { permission, requestPermission, subscribe, isSupported } = usePushNotifications();
- * 
- * // Request permission and subscribe
- * const handleEnableNotifications = async () => {
- *   await requestPermission();
- *   await subscribe();
- * };
- * ```
- */
 export const usePushNotifications = (
   onMessageReceived?: (payload: any) => void
 ): UsePushNotificationsReturn => {
@@ -72,10 +57,9 @@ export const usePushNotifications = (
     setupHandler();
   }, [permission, onMessageReceived]);
 
-  // Request notification permission
-  const requestPermission = useCallback(async () => {
+  const subscribe = useCallback(async () => {
     if (!isSupported) {
-      setError('Push notifications are not supported in this browser');
+      setError('This browser cannot show alerts.');
       return;
     }
 
@@ -84,67 +68,26 @@ export const usePushNotifications = (
 
     try {
       const result = await subscribeToPushNotifications();
-      
       setPermission(result.permission);
-      
-      if (result.success && result.token) {
+
+      if (!result.success || !result.token) {
+        if (result.permission !== 'denied') setError('Alerts could not be turned on. Please try again.');
+        return;
+      }
+
+      const accessToken = await ensureAccessToken();
+      if (accessToken && (await sendTokenToServer(result.token, accessToken))) {
         setToken(result.token);
-      } else if (result.error) {
-        setError(result.error);
+      } else {
+        setError('Alerts could not be turned on. Please try again.');
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to request permission';
-      setError(errorMessage);
       console.error('[usePushNotifications] Error:', err);
+      setError('Alerts could not be turned on. Please try again.');
     } finally {
       setIsLoading(false);
     }
   }, [isSupported]);
-
-  // Subscribe to push notifications (gets token and sends to server)
-  const subscribe = useCallback(async () => {
-    if (!isSupported) {
-      setError('Push notifications are not supported in this browser');
-      return;
-    }
-
-    if (permission !== 'granted') {
-      setError('Notification permission not granted');
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const result = await subscribeToPushNotifications();
-      
-      if (result.success && result.token) {
-        setToken(result.token);
-        
-        // Send token to server
-        const accessToken = await ensureAccessToken();
-        if (accessToken) {
-          const sent = await sendTokenToServer(result.token, accessToken);
-          
-          if (!sent) {
-            setError('Failed to register device with server. Push notifications may not work properly.');
-            console.warn('[usePushNotifications] Token obtained but not sent to server');
-          }
-        } else {
-           console.warn('[usePushNotifications] No access token available. Cannot register device.');
-        }
-      } else if (result.error) {
-        setError(result.error);
-      }
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to subscribe';
-      setError(errorMessage);
-      console.error('[usePushNotifications] Error:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isSupported, permission]);
 
   return {
     permission,
@@ -152,7 +95,6 @@ export const usePushNotifications = (
     isLoading,
     error,
     token,
-    requestPermission,
     subscribe,
   };
 };
