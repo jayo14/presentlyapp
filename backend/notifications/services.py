@@ -2,6 +2,7 @@ import logging
 import firebase_admin
 from firebase_admin import messaging
 from django.conf import settings
+from django.utils import timezone
 from .models import FCMDevice, NotificationPreference
 from presently.firebase_config import initialize_firebase
 

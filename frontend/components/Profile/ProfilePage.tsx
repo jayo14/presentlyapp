@@ -208,7 +208,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             className="inline-flex h-12 items-center justify-center gap-2 self-start rounded-full border border-outline px-6 text-[15px] font-bold transition hover:bg-black/[0.05] dark:hover:bg-white/[0.08] md:mt-[4.75rem]"
           >
             <Settings size={17} aria-hidden="true" />
-            Edit in settings
+            Settings
           </Link>
         </header>
 
