@@ -15,7 +15,24 @@ export interface CurrentPlan {
   course_limit: number | null;
   seat_limit: number | null;
   is_active: boolean;
+  current_period_end: string | null;
+  course_count: number;
+  pro_price_kobo: number | null;
 }
+
+export type PaymentCheck =
+  | { status: 'success'; plan_name: string; current_period_end: string }
+  | { status: 'pending' | 'not_paid' | 'needs_help' };
+
+export interface OwnPayment {
+  reference: string;
+  amount_kobo: number;
+  status: string;
+  paid_at: string | null;
+  plan_name: string | null;
+}
+
+const handledByPage = { _skipGlobalErrorHandler: true } as object;
 
 export interface CheckoutResponse {
   authorization_url: string;
@@ -28,8 +45,14 @@ export const billingApi = {
 
   checkout: (planCode: string) =>
     apiClient
-      .post<CheckoutResponse>('/billing/checkout/', { plan_code: planCode })
+      .post<CheckoutResponse>('/billing/checkout/', { plan_code: planCode }, handledByPage)
       .then((r) => r.data),
+
+  verify: (reference: string) =>
+    apiClient.post<PaymentCheck>('/billing/verify/', { reference }, handledByPage).then((r) => r.data),
+
+  getPayments: () =>
+    apiClient.get<OwnPayment[]>('/billing/payments/').then((r) => r.data),
 
   // ─── Admin endpoints ────────────────────────────────────
 

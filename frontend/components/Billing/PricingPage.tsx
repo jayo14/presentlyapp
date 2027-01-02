@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Loader2 } from 'lucide-react';
-import { useCurrentPlan, useCheckout } from '../../hooks/useBilling';
+import { Check } from 'lucide-react';
+import { useCurrentUser } from '../../hooks/useAuth';
+import { useCurrentPlan } from '../../hooks/useBilling';
 import { authApi } from '../../services/api/auth';
 import { closingLink } from '../LandingPage/Closing';
 import { display, gold, quiet, wrap } from '../LandingPage/ui';
 import { CAMPUS_DEMO, StartFreeButton } from '../marketing/blocks';
 import { DataTable, PageHero, Section, SiteShell, inlineLink } from '../PublicPage';
+import { UserRole } from '../../types';
 import { SEO } from '../SEO';
 
 const FREE_FEATURES = ['1 course', 'Unlimited students', 'Unlimited sessions'];
@@ -36,23 +38,12 @@ function PlanDetails({ name, price, period, items, dark }: { name: string; price
 export default function PricingPage() {
   const navigate = useNavigate();
   const { data: currentPlan, isLoading: planLoading } = useCurrentPlan();
-  const checkout = useCheckout();
+  const { data: user } = useCurrentUser();
 
   const signedIn = authApi.isAuthenticated();
   const isPro = currentPlan?.plan?.code === 'lecturer_pro_monthly';
 
-  const handleUpgrade = async () => {
-    if (!signedIn) {
-      navigate('/register');
-      return;
-    }
-    try {
-      const result = await checkout.mutateAsync('lecturer_pro_monthly');
-      window.location.href = result.authorization_url;
-    } catch {
-      // error toast handled by api client interceptor
-    }
-  };
+  const isLecturer = user?.role === UserRole.LECTURER;
 
   return (
     <>
@@ -90,15 +81,11 @@ export default function PricingPage() {
           <div className={`${card} bg-[#1B1811] text-[#FBF9F4]`}>
             <PlanDetails dark name="Lecturer Pro" price="₦3,000" period="a month" items={PRO_FEATURES} />
             {isPro ? (
-              <button type="button" disabled className={`${gold} ${dimmed} mt-auto`}>Active plan</button>
+              <Link to="/dashboard/billing" className={`${gold} mt-auto focus-visible:outline-white`}>See my billing</Link>
+            ) : signedIn && user && !isLecturer ? (
+              <p className="mt-auto text-[17px] text-[#D9D2BD]">This plan is for lecturer accounts.</p>
             ) : (
-              <button type="button" onClick={handleUpgrade} disabled={checkout.isPending} className={`${gold} ${dimmed} mt-auto focus-visible:outline-white`}>
-                {checkout.isPending ? (
-                  <><Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />Redirecting…</>
-                ) : (
-                  'Upgrade to Pro'
-                )}
-              </button>
+              <Link to={signedIn ? '/dashboard/billing' : '/register'} className={`${gold} mt-auto focus-visible:outline-white`}>{signedIn ? 'Get Lecturer Pro' : 'Start free, then upgrade'}</Link>
             )}
           </div>
 
