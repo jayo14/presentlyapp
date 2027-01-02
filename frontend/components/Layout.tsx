@@ -210,6 +210,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, userRole, userName = "
             items: [
               { id: 'dashboard', icon: House, label: 'Home' },
               { id: 'courses', icon: GraduationCap, label: 'Courses' },
+              ...(currentUser?.rep_courses?.length ? [{ id: 'sessions', icon: Users, label: 'Mark attendance' }] : []),
               { id: 'timetable', icon: Calendar, label: 'Timetable' },
               { id: 'analytics', icon: ChartLineUp, label: 'Analytics' },
             ],

@@ -43,6 +43,7 @@ const simpleLazy = (componentImport: () => Promise<any>) =>
   });
 
 const StudentDashboard = simpleLazy(() => import('./components/Dashboard/StudentDashboard').then(m => ({ default: m.StudentDashboard })));
+const RepAttendancePage = simpleLazy(() => import('./components/Student/RepAttendancePage').then(m => ({ default: m.RepAttendancePage })));
 const AccountPage = simpleLazy(() => import('./components/Lecturer/AccountPage').then(m => ({ default: m.AccountPage })));
 const MessagesPage = simpleLazy(() => import('./components/Lecturer/MessagesPage').then(m => ({ default: m.MessagesPage })));
 const LecturerHome = simpleLazy(() => import('./components/Lecturer/HomePage').then(m => ({ default: m.HomePage })));
@@ -412,7 +413,7 @@ const AppContent: React.FC = () => {
           >
               <Route index element={<DashboardHome />} />
               <Route path="profile" element={user?.role === UserRole.LECTURER ? <AccountPage /> : <ProfilePage />} />
-              <Route path="sessions" element={user?.role === UserRole.LECTURER ? <RegistersPage /> : <SessionsPage />} />
+              <Route path="sessions" element={user?.role === UserRole.LECTURER ? <RegistersPage /> : user?.role === UserRole.STUDENT ? <RepAttendancePage /> : <SessionsPage />} />
               <Route path="notifications" element={user?.role === UserRole.LECTURER ? <MessagesPage /> : <NotificationsPage />} />
               <Route path="settings" element={user?.role === UserRole.LECTURER ? <Navigate to="/dashboard/profile" replace /> : <SettingsPage />} />
               <Route path="security" element={<DevicesPage />} />
