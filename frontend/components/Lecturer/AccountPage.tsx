@@ -96,10 +96,10 @@ export const AccountPage: React.FC = () => {
         <h2 id="details-heading" className={`${heading} mt-7`}>My details</h2>
         <dl className="mt-3 divide-y divide-outline">
           {details.filter(([, value]) => value).map(([label, value]) => (
-            <div key={label} className="py-3 sm:flex sm:gap-6"><dt className="text-lg text-textMuted sm:w-40 sm:shrink-0">{label}</dt><dd className="break-words text-lg font-semibold">{value}</dd></div>
+            <div key={label} className="py-3 sm:flex sm:gap-6"><dt className="text-lg text-textMuted sm:w-40 sm:shrink-0">{label}</dt><dd className="min-w-0 text-lg [overflow-wrap:anywhere] font-semibold">{value}</dd></div>
           ))}
         </dl>
-        <p className="mt-3 text-lg leading-relaxed text-textMuted">Is something wrong? Email <a href="mailto:support@getpresently.com.ng" className="font-semibold text-text underline decoration-sungold decoration-[3px] underline-offset-4">support@getpresently.com.ng</a> and we will correct it.</p>
+        <p className="mt-3 text-lg leading-relaxed text-textMuted">Is something wrong? Email <a href="mailto:support@getpresently.com.ng" className="break-all font-semibold text-text underline decoration-sungold decoration-[3px] underline-offset-4">support@getpresently.com.ng</a> and we will correct it.</p>
       </section>
 
       <section aria-labelledby="password-heading" className={card}>

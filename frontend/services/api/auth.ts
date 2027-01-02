@@ -192,7 +192,7 @@ export const authApi = {
       old_password: oldPassword,
       new_password: newPassword,
       new_password2: newPassword,
-    });
+    }, handledByPage);
   },
 
   // Check if user is authenticated

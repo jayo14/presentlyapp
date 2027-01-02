@@ -147,8 +147,8 @@ export const CoursePage: React.FC = () => {
                 {list.shown.map((student) => {
                   const ok = student.attendance_rate >= limit;
                   return (
-                    <li key={student.id} className="flex items-center justify-between gap-4 py-4">
-                      <div className="min-w-0">
+                    <li key={student.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
+                      <div className="min-w-[min(11rem,100%)] flex-1">
                         <p className="break-words text-xl font-semibold leading-snug">{student.full_name}</p>
                         <p className="text-lg text-textMuted">{student.matric_number}</p>
                         <p className="text-lg text-textMuted">Present in {student.sessions_attended} of {student.total_sessions}</p>

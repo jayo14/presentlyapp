@@ -126,7 +126,7 @@ const StudentList: React.FC<{ rows: RegisterRow[]; open: boolean; onMark: (row: 
                 <p className="break-words text-xl font-semibold leading-snug">{row.name}</p>
                 <p className="text-lg text-textMuted">{row.matric || 'No matric number'}{row.time && `, signed in ${clock(row.time)}`}</p>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <MarkTag mark={row.mark} waiting={open && row.mark === 'ABSENT'} />
                 {row.matric && row.mark !== 'FLAGGED' && (
                   <button
