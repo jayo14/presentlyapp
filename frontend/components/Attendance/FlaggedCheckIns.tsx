@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { toast } from 'sonner';
 import { attendanceApi, type Attendance } from '../../services/api/attendance';
+import { heading, plural, primary, quiet, tell } from '../Lecturer/ui';
 
 const REASONS: Array<[RegExp, string]> = [
   [/same phone/i, 'Another student already used this phone for this session.'],
@@ -36,7 +36,7 @@ export const FlaggedCheckIns: React.FC<FlaggedCheckInsProps> = ({ records, onSet
     setSaving(record.id);
     try {
       onSettled(await attendanceApi.review(record.id, decision));
-      toast.success(`${record.student_name || 'Student'} marked ${decision === 'accept' ? 'present' : 'absent'}`);
+      tell(`${record.student_name || 'Student'} marked ${decision === 'accept' ? 'present' : 'absent'}`);
     } catch {
       // the API client already shows the error
     } finally {
@@ -45,21 +45,20 @@ export const FlaggedCheckIns: React.FC<FlaggedCheckInsProps> = ({ records, onSet
   };
 
   return (
-    <section aria-labelledby="flagged-heading" className="rounded-3xl border border-outline bg-surface p-5 text-text sm:p-6">
-      <h3 id="flagged-heading" className="font-headline text-lg font-bold">{flagged.length} flagged to settle</h3>
-      <p className="mt-1 text-sm text-textMuted">These count as absent until you accept them.</p>
-      <ul className="mt-4 divide-y divide-outline">
+    <section aria-labelledby="flagged-heading" className="rounded-[1.75rem] bg-[var(--warn-soft)] p-5 text-text sm:p-7">
+      <h2 id="flagged-heading" className={heading}>{plural(flagged.length, 'student')} to check</h2>
+      <p className="mt-2 text-lg leading-relaxed">Were these students in the hall? They count as absent until you decide.</p>
+      <ul className="mt-5 space-y-3">
         {flagged.map((record) => (
-          <li key={record.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <li key={record.id} className="flex flex-col gap-4 rounded-3xl bg-surface p-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <p className="font-semibold">{record.student_name} <span className="font-normal text-textMuted">{record.student_matric}</span></p>
-              {flagReasons(record.verification_metadata?.flags).map((reason) => (
-                <p key={reason} className="mt-0.5 text-sm text-textMuted">{reason}</p>
-              ))}
+              <p className="break-words text-xl font-semibold leading-snug">{record.student_name}</p>
+              <p className="text-lg text-textMuted">{record.student_matric}</p>
+              {flagReasons(record.verification_metadata?.flags).map((reason) => <p key={reason} className="mt-1 text-lg leading-snug">{reason}</p>)}
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button type="button" disabled={saving === record.id} onClick={() => settle(record, 'accept')} className="h-11 rounded-full bg-sungold px-5 text-sm font-semibold text-presently-black disabled:opacity-60">Mark present</button>
-              <button type="button" disabled={saving === record.id} onClick={() => settle(record, 'reject')} className="h-11 rounded-full border border-outline px-5 text-sm font-semibold disabled:opacity-60">Mark absent</button>
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
+              <button type="button" disabled={saving === record.id} aria-label={`Yes, mark ${record.student_name} present`} onClick={() => settle(record, 'accept')} className={primary}>Yes, present</button>
+              <button type="button" disabled={saving === record.id} aria-label={`No, mark ${record.student_name} absent`} onClick={() => settle(record, 'reject')} className={quiet}>No, absent</button>
             </div>
           </li>
         ))}
