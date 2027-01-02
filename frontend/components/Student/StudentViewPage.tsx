@@ -1,3 +1,4 @@
+import { Dropdown } from '../Dropdown';
 import React, { useState, useEffect } from 'react';
 import { 
   Calendar, Clock, CheckCircle, XCircle, AlertCircle, TrendingUp, 
@@ -271,17 +272,19 @@ export const StudentViewPage: React.FC = () => {
           {/* Filter */}
           <div className="flex items-center gap-2 mb-4">
             <Filter size={16} className="text-textMuted" />
-            <select
+            <Dropdown
+              aria-label="Show courses"
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value as any)}
-              className="px-3 py-1.5 rounded-lg bg-surface border border-outline text-sm text-primary"
-            >
-              <option value="all">All Courses</option>
-              <option value="excellent">Excellent (&gt;90%)</option>
-              <option value="good">Good (75-90%)</option>
-              <option value="warning">Warning (60-75%)</option>
-              <option value="danger">Danger (&lt;60%)</option>
-            </select>
+              onChange={(value) => setFilterStatus(value as any)}
+              options={[
+                { value: 'all', label: 'All courses' },
+                { value: 'excellent', label: 'Excellent (above 90%)' },
+                { value: 'good', label: 'Good (75% to 90%)' },
+                { value: 'warning', label: 'Warning (60% to 75%)' },
+                { value: 'danger', label: 'Danger (below 60%)' },
+              ]}
+              className="min-h-11 max-w-xs rounded-lg border border-outline text-base"
+            />
           </div>
 
           <div className="space-y-3">

@@ -8,6 +8,7 @@ import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { authApi } from '../../services/api/auth';
 import { isFirebaseConfigured } from '../../services/firebase/config';
 import { UserRole } from '../../types';
+import { RoundCheckbox } from '../RoundCheckbox';
 import { useTheme } from '../ThemeProvider';
 import { LoadError, Loading, Page, card, danger, field, focusRing, heading, link, quiet, strong, tell, tellProblem } from '../Lecturer/ui';
 
@@ -52,7 +53,7 @@ const PasswordForm: React.FC = () => {
         <p id="password-help" className="mt-2 text-lg text-textMuted">At least 8 characters.</p>
       </div>
       <label className="flex min-h-12 w-fit cursor-pointer items-center gap-4 text-lg">
-        <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} className="h-6 !min-h-0 w-6 !min-w-0 accent-[#1B1811]" />Show what I type
+        <RoundCheckbox checked={visible} onChange={setVisible} />Show what I type
       </label>
       {error && <p role="alert" className="text-lg font-semibold text-[var(--bad)]">{error}</p>}
       <button type="submit" disabled={saving} className={strong}>{saving ? 'Saving...' : 'Change password'}</button>
@@ -102,7 +103,7 @@ const ClassEmails: React.FC = () => {
       <h2 id="emails-heading" className={heading}>Class emails</h2>
       {isPending ? <Loading label="Loading..." /> : isError ? <LoadError what="your email choice" onRetry={() => refetch()} /> : (
         <label className="mt-4 flex min-h-14 cursor-pointer items-center gap-4 text-lg">
-          <input type="checkbox" checked={on} disabled={update.isPending} onChange={change} className="h-6 !min-h-0 w-6 !min-w-0 shrink-0 accent-[#1B1811]" />
+          <RoundCheckbox checked={on} disabled={update.isPending} onChange={() => void change()} />
           <span>Email me when a lecturer opens attendance for my course</span>
         </label>
       )}
